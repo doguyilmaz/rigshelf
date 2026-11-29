@@ -7,6 +7,7 @@ import { Catalog } from './Catalog';
 
 interface Baseline {
   id: 'main';
+  version?: number;
   seenAt: string;
   assets: Record<string, { signature: string; name: string; kind: AssetKind }>;
 }
@@ -21,8 +22,11 @@ export interface ChangeSet {
 
 const MAX_LISTED = 200;
 
+const BASELINE_VERSION = 2;
+
 function signature(asset: IndexedAsset): string {
   const item = asset.summary;
+  if (item.installSignature !== undefined) return item.installSignature;
   return [
     item.entryId ?? item.documentId ?? item.ruleId,
     item.installCount,
@@ -55,14 +59,21 @@ export class ChangeFeed extends Context.Service<
       const assets = yield* Assets;
       const { store } = yield* Catalog;
       const save = (index: readonly IndexedAsset[]): Baseline => {
-        const baseline: Baseline = { id: 'main', seenAt: now(), assets: snapshot(index) };
+        const baseline: Baseline = {
+          id: 'main',
+          version: BASELINE_VERSION,
+          seenAt: now(),
+          assets: snapshot(index),
+        };
         store.put('inbox-baseline', baseline);
         return baseline;
       };
       return ChangeFeed.of({
         changes: Effect.fn('ChangeFeed.changes')(function* () {
           const index = yield* assets.all();
-          const baseline = store.get<Baseline>('inbox-baseline', 'main') ?? save(index);
+          const stored = store.get<Baseline>('inbox-baseline', 'main');
+          // An older baseline format would mark everything changed once; start fresh instead.
+          const baseline = stored?.version === BASELINE_VERSION ? stored : save(index);
           const added: AssetSummary[] = [];
           const changed: AssetSummary[] = [];
           const present = new Set<string>();

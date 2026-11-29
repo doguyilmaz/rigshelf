@@ -112,9 +112,7 @@ export function Inbox(props: PageProps): ReactNode {
           <span>
             {state.lastScan
               ? t('Last scan {{date}}', {
-                  date: new Date(
-                    (state.lastScan as { finishedAt?: string }).finishedAt ?? Date.now(),
-                  ).toLocaleDateString(),
+                  date: new Date(state.lastScan.completedAt).toLocaleDateString(),
                 })
               : t('Find what your agents already use')}
           </span>

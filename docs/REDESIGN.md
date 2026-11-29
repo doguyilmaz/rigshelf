@@ -18,7 +18,7 @@ Rigshelf already covers a long request ledger (R01–R50 below), but daily use i
 | Inbox (home) | New and changed assets since last visit, available updates, reported installs, scan notes, quick actions (Add from link, Scan, Set up project). |
 | Library | Every asset kind, grouped by category; detail drawer with content editor, versions, installations, AI actions, install-to-project. |
 | Kits | Presets grouped by category; contents; apply to a project. |
-| Projects | Per project: installed assets with status (current, update available, locally edited, untracked), guidance/memory files, kit, update all, set up. |
+| Projects | Project inventory, files, automation and setup history. Per-project asset status and “Update this project” live in Library with the project filter. |
 | Assistant | Chat with any configured Provider/model; tools to search the Library, read and edit assets, recommend kits, draft new Skills/MCP/Plugins. |
 | Settings | Appearance (theme, language), Updates, AI providers and keys, Discovery roots, Backups, Machines, Activity, Advanced. |
 

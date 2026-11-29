@@ -98,6 +98,10 @@ function entryAssets(input: AssetIndexInput): IndexedAsset[] {
       flagged: flagged(entry),
       bundled: false,
       updatedAt: entry.updatedAt,
+      installSignature: item.locations
+        .map((location) => `${location.path}=${location.entryId}`)
+        .sort()
+        .join('|'),
       state: item.versions
         .map((version) => stateByEntry.get(version.id))
         .reduce<keyof typeof rank | undefined>(

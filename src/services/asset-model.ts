@@ -46,6 +46,8 @@ export interface AssetSummary {
   /** A file shipped inside a Plugin package rather than authored on its own. */
   bundled: boolean;
   updatedAt?: string;
+  /** Changes only when what is installed changes, not when new upstream revisions are saved. */
+  installSignature?: string;
   state?: InstallState;
 }
 
