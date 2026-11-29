@@ -7,7 +7,12 @@ import { readLocalBytes } from '../core/local-files';
 import type { Project } from '../core/model';
 import { MAX_TEXT_BYTES, type Source } from '../core/model';
 import { assertWritePath, hash, inside, now, safeRelative } from '../core/safety';
-import { githubRepository, refreshSourceSkills, type SkillRefresh } from '../core/upstream';
+import {
+  githubRepository,
+  refreshSourceSkills,
+  type SkillRefresh,
+  setGithubToken,
+} from '../core/upstream';
 import { Catalog } from './Catalog';
 import { Secrets } from './Secrets';
 import { updatedSkillsLock } from './skills-lock';
@@ -274,10 +279,7 @@ export class Updates extends Context.Service<
       });
 
       const check = Effect.fn('Updates.check')(function* (sourceIds?: string[]) {
-        if (!process.env.GITHUB_TOKEN) {
-          const token = yield* secrets.get('github');
-          if (token) process.env.GITHUB_TOKEN = token;
-        }
+        setGithubToken(yield* secrets.get('github'));
         const sources = new Map(store.sources().map((source) => [source.id, source]));
         const paths = new Map<string, Set<string>>();
         for (const entry of store.entries(true)) {

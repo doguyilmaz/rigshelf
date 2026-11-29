@@ -10,6 +10,7 @@ import { type SecretName, Secrets } from '../Secrets';
 import { ollamaOrigin, type ProviderDefinition, providerCatalog, type Task } from './catalog';
 import {
   type ChatMessage,
+  cliEnvironment,
   cliInvocation,
   cliLauncher,
   modelListCommands,
@@ -263,6 +264,7 @@ export class AiProviders extends Context.Service<
             const output = yield* Effect.tryPromise({
               try: async () => {
                 const child = Bun.spawn([...cliLauncher(provider.command!), ...args], {
+                  env: cliEnvironment(),
                   stdout: 'pipe',
                   stderr: 'ignore',
                   stdin: 'ignore',

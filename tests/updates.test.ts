@@ -187,3 +187,20 @@ test('the lock hash matches the skills CLI algorithm', async () => {
   );
   expect(await updatedSkillsLock(JSON.stringify({ skills: {} }), 'skill', folder)).toBeUndefined();
 });
+
+test('an update check keeps the keychain GitHub token out of the process environment', async () => {
+  const { data } = await setup();
+  const before = process.env.GITHUB_TOKEN;
+  delete process.env.GITHUB_TOKEN;
+  const runtime = ManagedRuntime.make(
+    Updates.layer.pipe(
+      Layer.provide(
+        Layer.merge(Catalog.layer(data.store), Secrets.memory({ github: 'from-keychain' })),
+      ),
+    ),
+  );
+  cleanups.push(() => runtime.dispose());
+  await runtime.runPromise(Updates.use((updates) => updates.check(['no-such-source'])));
+  expect(process.env.GITHUB_TOKEN).toBeUndefined();
+  if (before !== undefined) process.env.GITHUB_TOKEN = before;
+});

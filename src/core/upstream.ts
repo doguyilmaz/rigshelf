@@ -33,14 +33,21 @@ export function githubRepository(source: Source): string {
     throw new Error('This source is not a supported public GitHub repository.');
   return match[1].replace(/\.git$/, '');
 }
+/** GitHub token from the keychain, held in memory so child processes never inherit it. */
+let keychainToken: string | undefined;
+export function setGithubToken(token: string | undefined): void {
+  keychainToken = token;
+}
+const githubToken = () => keychainToken ?? process.env.GITHUB_TOKEN;
+
 async function boundedFetch(
   url: string,
   limit = 4 * 1024 * 1024,
   accept = 'application/vnd.github+json',
 ): Promise<Uint8Array> {
   const authorization: Record<string, string> =
-    new URL(url).hostname === 'api.github.com' && process.env.GITHUB_TOKEN
-      ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
+    new URL(url).hostname === 'api.github.com' && githubToken()
+      ? { Authorization: `Bearer ${githubToken()}` }
       : {};
   const response = await fetch(url, {
     headers: { 'User-Agent': 'Rigshelf-Workbench/0.1', Accept: accept, ...authorization },
@@ -319,11 +326,7 @@ async function importSkillFromTree(
           MAX_BUNDLE_BYTES,
         ));
     } catch (error) {
-      if (
-        !process.env.GITHUB_TOKEN ||
-        !(error instanceof Error) ||
-        !error.message.includes('HTTP 404')
-      )
+      if (!githubToken() || !(error instanceof Error) || !error.message.includes('HTTP 404'))
         throw error;
       bytes = await boundedFetch(
         `https://api.github.com/repos/${tree.repo}/contents/${encodedPath}?ref=${tree.ref}`,

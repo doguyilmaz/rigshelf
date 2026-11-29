@@ -23,15 +23,23 @@ const PROTOCOL = '2025-06-18';
 const TIMEOUT_MS = 20_000;
 const REFERENCE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
+/** Rigshelf's own credentials are never handed to a third-party server. */
+const OWN_CREDENTIALS = /^RIGSHELF_/;
+
 function resolver(environment: Record<string, string | undefined>) {
   const missing = new Set<string>();
+  const blocked = new Set<string>();
   const resolve = (value: string) =>
     value.replace(REFERENCE, (_, name: string) => {
+      if (OWN_CREDENTIALS.test(name)) {
+        blocked.add(name);
+        return '';
+      }
       const found = environment[name];
       if (found === undefined) missing.add(name);
       return found ?? '';
     });
-  return { resolve, missing };
+  return { resolve, missing, blocked };
 }
 
 const request = (id: number, method: string, params: unknown = {}) =>
@@ -232,7 +240,7 @@ export async function probeMcp(
       error: 'This URL reads environment variables. Move secrets into headers before testing.',
       elapsedMs: elapsed(),
     };
-  const { resolve, missing } = resolver(environment);
+  const { resolve, missing, blocked } = resolver(environment);
   for (const value of [
     definition.command ?? '',
     ...definition.args,
@@ -240,6 +248,14 @@ export async function probeMcp(
     ...Object.values(definition.headers),
   ])
     resolve(value);
+  if (blocked.size)
+    return {
+      ok: false,
+      tools: [],
+      missing: [],
+      error: `Rigshelf credentials are not passed to MCP servers: ${[...blocked].sort().join(', ')}.`,
+      elapsedMs: elapsed(),
+    };
   if (missing.size)
     return {
       ok: false,

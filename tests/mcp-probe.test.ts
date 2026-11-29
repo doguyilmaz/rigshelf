@@ -104,3 +104,18 @@ test('refuses to send environment values inside a URL', async () => {
   expect(result.ok).toBe(false);
   expect(result.error).toContain('Move secrets into headers');
 });
+
+test('never passes Rigshelf credentials to a server', async () => {
+  const result = await probeMcp(
+    {
+      transport: 'stdio',
+      command: process.execPath,
+      args: ['-e', '1'],
+      env: { TOKEN: '${RIGSHELF_GITHUB_TOKEN}' },
+      headers: {},
+    },
+    { RIGSHELF_GITHUB_TOKEN: 'secret' },
+  );
+  expect(result.ok).toBe(false);
+  expect(result.error).toContain('RIGSHELF_GITHUB_TOKEN');
+});

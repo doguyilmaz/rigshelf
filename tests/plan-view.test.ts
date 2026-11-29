@@ -34,7 +34,8 @@ test('plan summaries omit all encoded file bodies and lazy previews redact quote
   expect(preview.before).not.toContain('dummy-sensitive-value');
   expect(Buffer.from(plan.changes[index].before!, 'base64').toString()).toContain(
     'dummy-sensitive-value',
-  );  expect(preview.hunks?.length).toBeGreaterThan(0);
+  );
+  expect(preview.hunks?.length).toBeGreaterThan(0);
   const lines = preview.hunks!.flatMap((hunk) => hunk.lines);
   expect(lines.some((line) => line._tag === 'Insert')).toBe(true);
   expect(JSON.stringify(preview.hunks)).not.toContain('dummy-sensitive-value');
