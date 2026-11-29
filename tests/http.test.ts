@@ -393,7 +393,7 @@ test('routes from the shared API validate input, keep the error shape and stay b
   expect(((await missing.json()) as { error: string }).error).toContain('MCP server');
   expect((await post('/api/v2/mcp/target', { wrong: 1 })).status).toBe(400);
   const created = (await (
-    await post('/api/mcp', {
+    await post('/api/v2/mcp', {
       name: 'local-tools',
       mcp: { transport: 'stdio', command: 'node', args: ['server.js'], env: {}, headers: {} },
     })

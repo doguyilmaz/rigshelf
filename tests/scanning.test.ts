@@ -1,12 +1,11 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { mkdir, rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { editEntry } from '../src/core/entries';
+import { createMcpEntry, editEntry } from '../src/core/entries';
 import { importSkillDirectory, saveSkill } from '../src/core/ingest';
 import type { Source } from '../src/core/model';
 import { createPlan, executePlan } from '../src/core/planner';
 import { scan } from '../src/core/scanner';
-import { route } from '../src/core/service';
 import { editSource } from '../src/core/source-library';
 import { Store } from '../src/core/store';
 import { fixture, sampleSkill } from './helpers';
@@ -121,7 +120,7 @@ test('rescanning six adapters retains canonical pins instead of importing conver
     '---\nname: portable-guide\ndescription: Use for focused project work.\nmodel: inherit\n---\n\nKeep the supporting context focused.\n',
   );
   const skill = await importSkillDirectory(store, source, home);
-  const mcp = (await route(store, 'POST', 'mcp', {
+  const mcp = createMcpEntry(store, {
     name: 'filtered-service',
     mcp: {
       transport: 'stdio',
@@ -131,7 +130,7 @@ test('rescanning six adapters retains canonical pins instead of importing conver
       headers: {},
       allowedTools: ['echo'],
     },
-  })) as { id: string };
+  });
   const plan = await createPlan(store, {
     projectPath: project,
     providers: ['claude', 'codex', 'kiro', 'opencode', 'antigravity', 'grok'],

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { exportLibrary, importLibrary } from '../src/core/backup';
 import { detectProject } from '../src/core/detect';
-import { createCustom, entryDetail } from '../src/core/entries';
+import { createCustom, createMcpEntry, entryDetail } from '../src/core/entries';
 import { importSkillDirectory } from '../src/core/ingest';
 import { resolveDefinition } from '../src/core/mcp-compat';
 import type { Entry, Mcp, SetupRequest } from '../src/core/model';
@@ -562,7 +562,7 @@ describe('portability, credentials and automation', () => {
 
   test('custom MCP creation does not keep the raw credentials in its body or metadata', async () => {
     const { store } = await setup();
-    const entry = (await route(store, 'POST', 'mcp', {
+    const entry = createMcpEntry(store, {
       name: 'my-server',
       mcp: {
         transport: 'stdio',
@@ -571,13 +571,13 @@ describe('portability, credentials and automation', () => {
         env: { API_KEY: 'not-a-prefix-secret' },
         headers: {},
       },
-    })) as Entry;
+    });
     expect(JSON.stringify(store.entry(entry.id))).not.toContain('not-a-prefix-secret');
   });
 
   test('MCP template interpolation does not preserve literal credential fragments', async () => {
     const { store } = await setup();
-    const entry = (await route(store, 'POST', 'mcp', {
+    const entry = createMcpEntry(store, {
       name: 'templated-server',
       mcp: {
         transport: 'stdio',
@@ -590,7 +590,7 @@ describe('portability, credentials and automation', () => {
         },
         headers: { 'x-region': 'ghp_fixture_region_secret-${OTHER}' },
       },
-    })) as Entry;
+    });
     const saved = store.entry(entry.id)!;
     const definition = JSON.parse(saved.body);
     expect(JSON.stringify(saved)).not.toContain('literal-fixture-secret');
@@ -603,26 +603,26 @@ describe('portability, credentials and automation', () => {
 
   test('MCP creation preserves explicitly named credential references through runtime resolution', async () => {
     const { store } = await setup();
-    const stdio = (await route(store, 'POST', 'mcp', {
+    const stdio = createMcpEntry(store, {
       name: 'referenced-stdio',
       mcp: {
         transport: 'stdio',
         command: 'fixture-server',
         args: ['--token', '${AUTH_TOKEN}', '--api-key=${API_KEY}'],
       },
-    })) as Entry;
+    });
     const resolved = resolveDefinition(store.entry(stdio.id)!.mcp!, {
       AUTH_TOKEN: 'dummy-token-value',
       API_KEY: 'dummy-api-value',
     });
     expect(resolved.args).toEqual(['--token', 'dummy-token-value', '--api-key=dummy-api-value']);
-    const http = (await route(store, 'POST', 'mcp', {
+    const http = createMcpEntry(store, {
       name: 'referenced-http',
       mcp: {
         transport: 'http',
         url: 'https://example.test/mcp?token=${AUTH_TOKEN}&secret=${OTHER}literal-fixture-fragment&mode=public',
       },
-    })) as Entry;
+    });
     const saved = store.entry(http.id)!;
     expect(saved.mcp!.url).toBe(
       'https://example.test/mcp?token=${AUTH_TOKEN}&secret=${RIGSHELF_SECRET}&mode=public',
@@ -660,10 +660,10 @@ describe('portability, credentials and automation', () => {
     'legacy MCP $channel credentials stay immutable and cannot escape reads or gain activation',
     async ({ definition }) => {
       const { store, project } = await setup();
-      const safe = (await route(store, 'POST', 'mcp', {
+      const safe = createMcpEntry(store, {
         name: 'legacy-mcp-fixture',
         mcp: { transport: 'stdio', command: 'fixture-server', env: { API_KEY: '${TOKEN}' } },
-      })) as Entry;
+      });
       const mcp = { ...safe.mcp!, ...definition };
       const body = JSON.stringify(mcp, null, 2);
       const legacy: Entry = {
@@ -703,7 +703,7 @@ describe('portability, credentials and automation', () => {
       headers: { Authorization: 'Bearer ${HEADER_TOKEN}' },
       url: 'https://example.test/mcp?password=${PASSWORD}&auth_token=${AUTH_TOKEN}&sig=${SIGNATURE}&mode=public',
     };
-    const entry = (await route(store, 'POST', 'mcp', { name: 'reference-channels', mcp })) as Entry;
+    const entry = createMcpEntry(store, { name: 'reference-channels', mcp });
     const saved = store.entry(entry.id)!;
     expect(saved.mcp).toEqual(mcp);
     const visible = entryDetail(store, entry.id);
@@ -721,10 +721,10 @@ describe('portability, credentials and automation', () => {
 
   test('MCP exports derive optional parsed metadata from the checked immutable body', async () => {
     const { store } = await setup();
-    const safe = (await route(store, 'POST', 'mcp', {
+    const safe = createMcpEntry(store, {
       name: 'canonical-export-fixture',
       mcp: { transport: 'stdio', command: 'server', env: { API_KEY: '${TOKEN}' } },
-    })) as Entry;
+    });
     const stale = { ...safe.mcp!, args: ['--token', 'stale-fixture-private-value'] };
     store.saveEntry({ ...safe, mcp: stale });
     const exported = exportLibrary(store);

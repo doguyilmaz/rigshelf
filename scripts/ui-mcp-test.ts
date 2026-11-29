@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, expect } from '@playwright/test';
-import { route } from '../src/core/service';
+import { createMcpEntry } from '../src/core/entries';
 import { startServer } from '../src/server';
 import { fixture, freePort } from '../tests/helpers';
 
@@ -24,7 +24,7 @@ for await (const chunk of Bun.stdin.stream()) {
   }
 }`,
 );
-await route(data.store, 'POST', 'mcp', {
+createMcpEntry(data.store, {
   name: 'fixture-tools',
   mcp: { transport: 'stdio', command: process.execPath, args: [script], env: {}, headers: {} },
 });
@@ -59,14 +59,6 @@ try {
     await context.close();
   }
   expect(errors).toEqual([]);
-  console.log(
-    JSON.stringify({
-      checks: [
-        'An MCP server starts only after its exact command is shown and confirmed, and its tools are listed at desktop and phone widths without accessibility violations.',
-      ],
-      errors,
-    }),
-  );
 } finally {
   await browser.close();
   await server.stop(true);

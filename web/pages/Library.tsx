@@ -22,7 +22,6 @@ import { librarySourceGroups, SOURCE_GROUP_PAGE_SIZE } from '../../src/core/libr
 import type { Entry, Source } from '../../src/core/model';
 import { foldSearch } from '../../src/core/taxonomy';
 import { AiAssist } from '../AiAssist';
-import { api } from '../api';
 import { call } from '../app/client';
 import { CurrentProjectBanner } from '../CurrentProjectBanner';
 import { Badge, Button, Empty, Modal, Notice, PageHeader, SearchBox, Spinner } from '../components';
@@ -618,7 +617,7 @@ export function AddToLibrary({
         });
       if (tab === 'local') entry = await call('POST /api/v2/local-import', { path: localPath });
       if (tab === 'mcp')
-        entry = await api<Entry>('mcp', 'POST', {
+        entry = await call('POST /api/v2/mcp', {
           name,
           mcp: JSON.parse(body),
           tags: tags

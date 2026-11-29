@@ -14,6 +14,7 @@ import {
 import {
   archiveEntry,
   createCustom,
+  createMcpEntry,
   editEntry,
   entryDetail,
   entryFile,
@@ -451,6 +452,7 @@ const EntriesHandlers = HttpApiBuilder.group(
         attempt(() => removeEntryFile(store, params.id, payload)),
       createCustom: ({ payload }) => attempt(() => createCustom(store, payload)),
       fork: ({ payload }) => attempt(() => forkEntry(store, payload)),
+      createMcp: ({ payload }) => attempt(() => createMcpEntry(store, payload)),
       importLocal: ({ payload }) => attempt(() => importLocalSkill(store, payload)),
     });
   }),

@@ -2,9 +2,9 @@ import { mkdir, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, expect } from '@playwright/test';
+import { createMcpEntry } from '../src/core/entries';
 import type { Project } from '../src/core/model';
 import { scan } from '../src/core/scanner';
-import { route } from '../src/core/service';
 import { reviseSkill } from '../src/core/skill-revisions';
 import { startServer } from '../src/server';
 import { fixture, sampleRule, sampleSkill } from '../tests/helpers';
@@ -28,7 +28,7 @@ for (let index = 0; index < 85; index++)
 const manual = sampleSkill(data.store, 'zebra-android-review');
 manual.tags = ['android', 'kotlin'];
 data.store.saveEntry(manual);
-await route(data.store, 'POST', 'mcp', {
+createMcpEntry(data.store, {
   name: 'android-device-tools',
   tags: ['android'],
   mcp: { transport: 'stdio', command: 'fictional-device-mcp' },

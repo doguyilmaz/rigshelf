@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { readImport, setupProject, writeExport } from '../src/cli-operations';
 import { detectProject } from '../src/core/detect';
 import { documentPlan, projectDocument } from '../src/core/documents';
+import { createMcpEntry } from '../src/core/entries';
 import { parseKit } from '../src/core/kit';
 import { approveProject } from '../src/core/ownership';
 import { createPlan, executePlan } from '../src/core/planner';
@@ -109,12 +110,10 @@ test('OpenCode JSONC is updated in place while comments and unrelated settings s
   const body =
     '{\n  // Keep the selected model and its explanation.\n  "model": "vendor/model",\n  "mcp": {\n    // Keep this team server.\n    "team": {"type":"local","command":["team-server"],"enabled":true},\n  },\n}\n';
   await Bun.write(join(project, 'opencode.jsonc'), body);
-  const definition = (await import('../src/core/service').then(({ route }) =>
-    route(store, 'POST', 'mcp', {
-      name: 'extra',
-      mcp: { transport: 'stdio', command: 'extra-server', args: [], env: {}, headers: {} },
-    }),
-  )) as { id: string };
+  const definition = createMcpEntry(store, {
+    name: 'extra',
+    mcp: { transport: 'stdio', command: 'extra-server', args: [], env: {}, headers: {} },
+  });
   const plan = await createPlan(store, {
     projectPath: project,
     providers: ['opencode'],

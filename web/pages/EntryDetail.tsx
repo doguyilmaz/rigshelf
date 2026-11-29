@@ -285,7 +285,7 @@ function EntryInspector({
     await act(async () => {
       const next =
         entry.kind === 'mcp'
-          ? await api<Entry>('mcp', 'POST', {
+          ? await call('POST /api/v2/mcp', {
               name,
               mcp: JSON.parse(draft),
               tags: tagValues,

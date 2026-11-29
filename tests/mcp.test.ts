@@ -4,12 +4,12 @@ import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { aiDraft, startAiDraft } from '../src/core/ai-assistance';
+import { createMcpEntry } from '../src/core/entries';
 import { bridgeReason, resolveDefinition } from '../src/core/mcp-compat';
 import type { Entry, Mcp, Plan, Preset, Rule } from '../src/core/model';
 import { createPlan, executePlan } from '../src/core/planner';
 import { hash } from '../src/core/safety';
 import { scan } from '../src/core/scanner';
-import { route } from '../src/core/service';
 import { fixture, sampleSkill } from './helpers';
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -20,10 +20,10 @@ afterEach(async () => {
 test('MCP item reads never expose parsed legacy credential metadata', async () => {
   const data = await fixture();
   cleanup.push(data.cleanup);
-  const safe = (await route(data.store, 'POST', 'mcp', {
+  const safe = createMcpEntry(data.store, {
     name: 'legacy-credential-fixture',
     mcp: { transport: 'stdio', command: 'fixture-server', env: { API_KEY: '${TOKEN}' } },
-  })) as Entry;
+  });
   const mcp = {
     ...safe.mcp!,
     command: 'server --token "private-fixture-command"',
@@ -202,7 +202,7 @@ test('empty local bridge definitions block ancestor execution while absent files
 test('setup plans use documented native formats and add a canonical bridge only when required', async () => {
   const data = await fixture();
   cleanup.push(data.cleanup);
-  const entry = (await route(data.store, 'POST', 'mcp', {
+  const entry = createMcpEntry(data.store, {
     name: 'filtered-server',
     mcp: {
       transport: 'stdio',
@@ -212,7 +212,7 @@ test('setup plans use documented native formats and add a canonical bridge only 
       headers: {},
       allowedTools: ['read'],
     },
-  })) as Entry;
+  });
   const plan = await createPlan(data.store, {
     projectPath: data.project,
     providers: ['claude', 'codex'],

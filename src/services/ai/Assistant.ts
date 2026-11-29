@@ -1,4 +1,5 @@
 import type { Conversation } from '../../api/schemas';
+import { createMcpEntry } from '../../core/entries';
 
 export type { Conversation } from '../../api/schemas';
 
@@ -8,7 +9,6 @@ import { saveRule } from '../../core/definitions';
 import { createCustomSkill } from '../../core/ingest';
 import type { Project, Rule } from '../../core/model';
 import { now, redact } from '../../core/safety';
-import { route } from '../../core/service';
 import { reviseSkill } from '../../core/skill-revisions';
 import { foldSearch } from '../../core/taxonomy';
 import { Assets } from '../Assets';
@@ -405,13 +405,13 @@ export class Assistant extends Context.Service<
           return { entryId: entry.id, installed: [...(installed?.written ?? [])] };
         }, Effect.uninterruptible),
         createMcp: Effect.fn('Assistant.createMcp')(function* (input) {
-          const entry = yield* Effect.tryPromise({
+          const entry = yield* Effect.try({
             try: () =>
-              route(store, 'POST', 'mcp', {
+              createMcpEntry(store, {
                 name: input.name,
                 mcp: { args: [], env: {}, headers: {}, ...input.definition },
                 tags: ['assistant'],
-              }) as Promise<{ id: string }>,
+              }),
             catch: (error) =>
               fail(error instanceof Error ? error.message : 'Could not save the MCP server.'),
           });

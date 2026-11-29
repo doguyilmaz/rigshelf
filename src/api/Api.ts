@@ -8,6 +8,7 @@ import type {
   EntryFileWrite,
   EntryView,
   ForkInput,
+  McpEntryInput,
 } from '../core/entries';
 import type {
   Entry,
@@ -481,6 +482,11 @@ export class EntriesGroup extends HttpApiGroup.make('entries').add(
   }),
   HttpApiEndpoint.post('fork', '/fork', {
     payload: Validated<ForkInput>(),
+    success: Validated<Entry>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('createMcp', '/mcp', {
+    payload: Validated<McpEntryInput>(),
     success: Validated<Entry>(),
     error: BadRequest,
   }),

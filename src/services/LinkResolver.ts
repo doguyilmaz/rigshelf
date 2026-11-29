@@ -3,8 +3,8 @@ export type { AddResult, Resolution } from '../api/schemas';
 import { Context, Effect, Layer, Schema, type Types } from 'effect';
 import type { AddResult, Resolution } from '../api/schemas';
 import { readBounded } from '../core/bounded-read';
+import { createMcpEntry } from '../core/entries';
 import type { Mcp, Source } from '../core/model';
-import { route } from '../core/service';
 import { addSource } from '../core/source-library';
 import { discoverSourceSkills, refreshSourceSkills } from '../core/upstream';
 import { Catalog } from './Catalog';
@@ -350,7 +350,7 @@ export class LinkResolver extends Context.Service<
             const outcome = yield* Effect.tryPromise({
               try: async () => {
                 if (candidate.type === 'mcp') {
-                  await route(store, 'POST', 'mcp', {
+                  createMcpEntry(store, {
                     name: candidate.name,
                     mcp: candidate.mcp,
                     tags: ['mcp-registry'],

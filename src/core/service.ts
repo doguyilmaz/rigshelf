@@ -26,14 +26,7 @@ import { readInventoryBaseline } from './inventory-baselines';
 import { machineRoute } from './machine-routes';
 import type { RemoteRunner } from './machine-ssh';
 import { checkedMcpDefinition } from './mcp-definition';
-import {
-  type Entry,
-  McpSchema,
-  type Project,
-  RecordIdSchema,
-  type Rule,
-  type Source,
-} from './model';
+import { type Project, RecordIdSchema, type Rule } from './model';
 import { approveProject, matchesManifest, ownedProject } from './ownership';
 import { filePreview, planView } from './plan-view';
 import { createPlan, executePlan } from './planner';
@@ -42,8 +35,8 @@ import { adapters } from './providers';
 import { effectiveRules, presetChain, recommend } from './recommend';
 import { recoverPlan } from './recovery';
 import { readReviewResponse } from './review-response';
-import { checkedProject, hash, now, redact, scanText, slug } from './safety';
-import { sanitizeMcp, scanProgress } from './scanner';
+import { checkedProject, hash, redact } from './safety';
+import { scanProgress } from './scanner';
 import type { Store } from './store';
 import { checkProject } from './watch';
 
@@ -162,43 +155,6 @@ export async function route(
   if (method === 'GET' && resource === 'state' && !id) return state(store);
   if (method === 'GET' && resource === 'scan-history' && id)
     return readInventoryBaseline(store, id);
-  if (method === 'POST' && resource === 'mcp') {
-    const value = z
-      .object({
-        name: z.string().min(1).max(64),
-        mcp: McpSchema,
-        tags: z.array(z.string()).default([]),
-      })
-      .parse(input);
-    const mcp = McpSchema.parse(sanitizeMcp(value.mcp));
-    const body = JSON.stringify(mcp, null, 2);
-    const entry: Entry = {
-      id: `mcp-${hash(slug(value.name) + body).slice(0, 24)}`,
-      name: slug(value.name),
-      kind: 'mcp',
-      description: `MCP · ${mcp.command || mcp.url}`,
-      tags: value.tags,
-      sourceId: 'custom-mcp',
-      digest: hash(body),
-      custom: true,
-      body,
-      mcp,
-      findings: scanText(body),
-      updatedAt: now(),
-    };
-    store.put('source', {
-      id: 'custom-mcp',
-      name: 'Custom MCP servers',
-      url: '',
-      type: 'local',
-      recipe: '',
-      status: 'unchecked',
-      notes: 'Use environment placeholders for secrets.',
-    } satisfies Source);
-    store.saveEntry(entry);
-    store.event('mcp.created', entry.name);
-    return entry;
-  }
   if (method === 'POST' && resource === 'detect') {
     const value = z
       .object({

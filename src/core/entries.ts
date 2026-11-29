@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { contentPreview } from './content-preview';
 import { entryView } from './entry-view';
 import { createCustomSkill, importSkillDirectory } from './ingest';
-import { type Entry, RecordIdSchema } from './model';
+import { type Entry, McpSchema, RecordIdSchema, type Source } from './model';
+import { hash, now, scanText, slug } from './safety';
+import { sanitizeMcp } from './scanner';
 import { reviseSkill } from './skill-revisions';
 import type { Store } from './store';
 
@@ -144,4 +146,44 @@ export function forkEntry(store: Store, raw: unknown): Entry {
 
 export function importLocalSkill(store: Store, raw: unknown, home = homedir()): Promise<Entry> {
   return importSkillDirectory(store, z.object({ path: z.string().min(1) }).parse(raw).path, home);
+}
+
+const McpEntrySchema = z.object({
+  name: z.string().min(1).max(64),
+  mcp: McpSchema,
+  tags: z.array(z.string()).default([]),
+});
+export type McpEntryInput = z.input<typeof McpEntrySchema>;
+
+/** Saves a hand-written MCP server under the shared custom source; secrets stay as placeholders. */
+export function createMcpEntry(store: Store, raw: unknown): Entry {
+  const value = McpEntrySchema.parse(raw);
+  const mcp = McpSchema.parse(sanitizeMcp(value.mcp));
+  const body = JSON.stringify(mcp, null, 2);
+  const entry: Entry = {
+    id: `mcp-${hash(slug(value.name) + body).slice(0, 24)}`,
+    name: slug(value.name),
+    kind: 'mcp',
+    description: `MCP · ${mcp.command || mcp.url}`,
+    tags: value.tags,
+    sourceId: 'custom-mcp',
+    digest: hash(body),
+    custom: true,
+    body,
+    mcp,
+    findings: scanText(body),
+    updatedAt: now(),
+  };
+  store.put('source', {
+    id: 'custom-mcp',
+    name: 'Custom MCP servers',
+    url: '',
+    type: 'local',
+    recipe: '',
+    status: 'unchecked',
+    notes: 'Use environment placeholders for secrets.',
+  } satisfies Source);
+  store.saveEntry(entry);
+  store.event('mcp.created', entry.name);
+  return entry;
 }

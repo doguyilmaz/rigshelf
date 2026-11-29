@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { userAiRoots } from '../src/core/ai-config-roots';
 import { exportLibrary } from '../src/core/backup';
 import { projectDocument } from '../src/core/documents';
+import { createMcpEntry } from '../src/core/entries';
 import { importSkillDirectory } from '../src/core/ingest';
-import type { Entry, Provider } from '../src/core/model';
+import type { Provider } from '../src/core/model';
 import { createPlan, executePlan } from '../src/core/planner';
 import { scan } from '../src/core/scanner';
-import { route } from '../src/core/service';
 import { reviseSkill } from '../src/core/skill-revisions';
 import { previewSource } from '../src/core/source-library';
 import { fixture } from './helpers';
@@ -38,7 +38,7 @@ test('a six-Harness daily journey preserves authored data through install, revis
     JSON.stringify({ mcpServers: { authored: { command: 'authored-server' } } }),
   );
   await Bun.write(join(data.project, '.gitignore'), '.agents/\n.claude/\n.kiro/\n');
-  const mcp = (await route(data.store, 'POST', 'mcp', {
+  const mcp = createMcpEntry(data.store, {
     name: 'daily-server',
     mcp: {
       transport: 'stdio',
@@ -46,7 +46,7 @@ test('a six-Harness daily journey preserves authored data through install, revis
       args: ['--read-only'],
       env: { API_KEY: '${FIXTURE_API_KEY}' },
     },
-  })) as Entry;
+  });
   const providers: Provider[] = ['claude', 'codex', 'kiro', 'opencode', 'antigravity', 'grok'];
   const request = (ids: string[]) => ({
     projectPath: data.project,
