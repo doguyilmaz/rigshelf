@@ -1561,5 +1561,9 @@
   "Updated {{count}} copies; {{failed}} need attention: {{first}}": "{{count}} kopya güncellendi; {{failed}} tanesi ilgi bekliyor: {{first}}",
   "Update {{count}} installed copies?": "{{count}} yüklü kopya güncellensin mi?",
   "Each outdated Skill copy is replaced with its latest revision from the same source. Locally edited copies are left alone. You can undo this right after.": "Her eski skill kopyası aynı kaynaktaki en son sürümle değiştirilir. Yerelde düzenlenmiş kopyalara dokunulmaz. Hemen ardından geri alabilirsin.",
-  "Updating…": "Güncelleniyor…"
+  "Updating…": "Güncelleniyor…",
+  "Runs agy with strict tool permissions; file and shell tools are refused.": "agy’yi katı araç izinleriyle çalıştırır; dosya ve kabuk araçları reddedilir.",
+  "Runs one headless Grok prompt with tools set to never ask. Not yet verified with a live reply.": "Tek bir başsız Grok istemi çalıştırır, araçlar hiç sormayacak şekilde ayarlıdır. Henüz canlı bir yanıtla doğrulanmadı.",
+  "Runs Kiro without trusting any tools. Not yet verified with a live reply.": "Kiro’yu hiçbir araca güvenmeden çalıştırır. Henüz canlı bir yanıtla doğrulanmadı.",
+  "Uses your Gemini CLI login. Not yet verified with a live reply.": "Gemini CLI oturumunu kullanır. Henüz canlı bir yanıtla doğrulanmadı."
 }

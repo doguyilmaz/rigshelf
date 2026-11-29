@@ -1561,5 +1561,9 @@
   "Updated {{count}} copies; {{failed}} need attention: {{first}}": "Updated {{count}} copies; {{failed}} need attention: {{first}}",
   "Update {{count}} installed copies?": "Update {{count}} installed copies?",
   "Each outdated Skill copy is replaced with its latest revision from the same source. Locally edited copies are left alone. You can undo this right after.": "Each outdated Skill copy is replaced with its latest revision from the same source. Locally edited copies are left alone. You can undo this right after.",
-  "Updating…": "Updating…"
+  "Updating…": "Updating…",
+  "Runs agy with strict tool permissions; file and shell tools are refused.": "Runs agy with strict tool permissions; file and shell tools are refused.",
+  "Runs one headless Grok prompt with tools set to never ask. Not yet verified with a live reply.": "Runs one headless Grok prompt with tools set to never ask. Not yet verified with a live reply.",
+  "Runs Kiro without trusting any tools. Not yet verified with a live reply.": "Runs Kiro without trusting any tools. Not yet verified with a live reply.",
+  "Uses your Gemini CLI login. Not yet verified with a live reply.": "Uses your Gemini CLI login. Not yet verified with a live reply."
 }

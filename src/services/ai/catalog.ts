@@ -56,7 +56,7 @@ export const providerCatalog: ProviderDefinition[] = [
     kind: 'cli',
     command: 'agy',
     suggested: [],
-    note: 'Runs agy in plan mode without slash commands.',
+    note: 'Runs agy with strict tool permissions; file and shell tools are refused.',
   },
   {
     id: 'grok-cli',
@@ -64,7 +64,7 @@ export const providerCatalog: ProviderDefinition[] = [
     kind: 'cli',
     command: 'grok',
     suggested: ['auto'],
-    note: 'Runs a single headless Grok prompt.',
+    note: 'Runs one headless Grok prompt with tools set to never ask. Not yet verified with a live reply.',
   },
   {
     id: 'kiro-cli',
@@ -72,7 +72,7 @@ export const providerCatalog: ProviderDefinition[] = [
     kind: 'cli',
     command: 'kiro-cli',
     suggested: [],
-    note: 'Runs Kiro without trusting any tools.',
+    note: 'Runs Kiro without trusting any tools. Not yet verified with a live reply.',
   },
   {
     id: 'gemini-cli',
@@ -80,7 +80,7 @@ export const providerCatalog: ProviderDefinition[] = [
     kind: 'cli',
     command: 'gemini',
     suggested: [],
-    note: 'Uses your Gemini CLI login.',
+    note: 'Uses your Gemini CLI login. Not yet verified with a live reply.',
   },
   {
     id: 'anthropic',
