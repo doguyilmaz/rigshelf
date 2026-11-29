@@ -7,7 +7,7 @@ import { type Response as AiResponse, LanguageModel } from 'effect/ai';
 import { FetchHttpClient } from 'effect/http';
 import { Catalog } from '../Catalog';
 import { type SecretName, Secrets } from '../Secrets';
-import { type ProviderDefinition, providerCatalog, type Task } from './catalog';
+import { ollamaOrigin, type ProviderDefinition, providerCatalog, type Task } from './catalog';
 import { type ChatMessage, cliInvocation, modelListCommands, parseModelList, runCli } from './cli';
 
 export class AiFailure extends Schema.TaggedError<AiFailure>()('AiFailure', {
@@ -101,7 +101,7 @@ export class AiProviders extends Context.Service<
             });
           } else {
             const reachable = yield* Effect.promise(() =>
-              fetch('http://127.0.0.1:11434/api/version', {
+              fetch(`${ollamaOrigin()}/api/version`, {
                 redirect: 'error',
                 signal: AbortSignal.timeout(500),
               })
@@ -241,7 +241,7 @@ export class AiProviders extends Context.Service<
           }
           if (provider.id === 'ollama') {
             const tags = yield* Effect.tryPromise({
-              try: () => fetchJson('http://127.0.0.1:11434/api/tags', {}),
+              try: () => fetchJson(`${ollamaOrigin()}/api/tags`, {}),
               catch: () => fail('Ollama is not running on this machine.'),
             });
             return ids(tags, 'models');

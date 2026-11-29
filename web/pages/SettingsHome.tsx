@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, KeyRound } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { tasks } from '../../src/services/ai/catalog';
+import type { EmbeddingStatus } from '../../src/services/ai/Embeddings';
 import type { UpdatePolicy } from '../../src/services/Updates';
 import { v2 } from '../app/client';
 import { accents, setAppearance, type ThemeMode, useAppearance } from '../app/theme';
@@ -160,6 +161,107 @@ function KeyRow({ name, status }: { name: string; status: string }): ReactNode {
   );
 }
 
+const embeddingDefaults: Record<string, string> = {
+  ollama: 'embeddinggemma',
+  openai: 'text-embedding-3-small',
+  gemini: 'gemini-embedding-001',
+  openrouter: 'openai/text-embedding-3-small',
+};
+
+function SemanticSearch(): ReactNode {
+  const queryClient = useQueryClient();
+  const status = useQuery({
+    queryKey: ['embeddings'],
+    queryFn: () => v2<EmbeddingStatus>('ai/embeddings'),
+  });
+  const [provider, setProvider] = useState('');
+  const [model, setModel] = useState('');
+  const currentProvider = provider || status.data?.choice?.provider || 'ollama';
+  const currentModel = model || status.data?.choice?.model || embeddingDefaults[currentProvider];
+  const choose = useMutation({
+    mutationFn: () =>
+      v2<EmbeddingStatus>(
+        'ai/embeddings/choose',
+        {},
+        {
+          method: 'POST',
+          body: { provider: currentProvider, model: currentModel },
+        },
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['embeddings'] }),
+  });
+  const build = useMutation({
+    mutationFn: () =>
+      v2<{ embedded: number }>('ai/embeddings/build', {}, { method: 'POST', body: {} }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['embeddings'] }),
+  });
+  return (
+    <div className="rs-settings-group">
+      <h3>{t('Semantic search')}</h3>
+      <p className="rs-muted">
+        {t(
+          'Optional. With an embedding model the Assistant finds related items by meaning, not only by matching words. Ollama keeps it on this machine.',
+        )}
+      </p>
+      <div className="rs-field">
+        <span>{t('Embedding model')}</span>
+        <div className="rs-model-picker">
+          <Select
+            label={t('Provider')}
+            value={currentProvider}
+            onValueChange={(value) => {
+              setProvider(value);
+              setModel(embeddingDefaults[value] ?? '');
+            }}
+            options={[
+              { value: 'ollama', label: 'Ollama' },
+              { value: 'openai', label: 'OpenAI API' },
+              { value: 'gemini', label: 'Gemini API' },
+              { value: 'openrouter', label: 'OpenRouter' },
+            ]}
+          />
+          <input
+            className="rs-inline-input"
+            value={currentModel}
+            aria-label={t('Embedding model')}
+            onChange={(event) => setModel(event.target.value)}
+          />
+          <Button variant="secondary" disabled={choose.isPending} onClick={() => choose.mutate()}>
+            {t('Use this model')}
+          </Button>
+        </div>
+      </div>
+      <div className="rs-field">
+        <span>
+          {t('Index')}
+          <small>
+            {status.data
+              ? t('{{indexed}} of {{total}} items embedded', {
+                  indexed: status.data.indexed,
+                  total: status.data.total,
+                })
+              : ''}
+          </small>
+        </span>
+        <span>
+          <Button
+            variant="secondary"
+            disabled={!status.data?.choice || build.isPending}
+            onClick={() => build.mutate()}
+          >
+            {build.isPending ? t('Embedding…') : t('Build or refresh index')}
+          </Button>
+        </span>
+      </div>
+      {(choose.isError || build.isError) && (
+        <p className="rs-chat-error" role="alert">
+          {(choose.error ?? build.error)?.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function AiSettings(): ReactNode {
   const providers = useProviders();
   const queryClient = useQueryClient();
@@ -209,6 +311,7 @@ function AiSettings(): ReactNode {
           ))}
         </ul>
       </div>
+      <SemanticSearch />
       <div className="rs-settings-group">
         <h3>{t('API keys')}</h3>
         <p className="rs-muted">

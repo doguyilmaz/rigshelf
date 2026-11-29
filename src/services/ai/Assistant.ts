@@ -13,6 +13,7 @@ import { Installer, type InstallTarget } from '../Installer';
 import { type AiFailure, AiProviders } from './AiProviders';
 import type { Task } from './catalog';
 import type { ChatMessage } from './cli';
+import { Embeddings } from './Embeddings';
 
 export interface Conversation {
   id: string;
@@ -119,6 +120,7 @@ export class Assistant extends Context.Service<
       const documents = yield* Documents;
       const providers = yield* AiProviders;
       const installer = yield* Installer;
+      const embeddings = yield* Embeddings;
 
       const save = (conversation: Conversation) => {
         store.put('chat', conversation);
@@ -137,9 +139,8 @@ export class Assistant extends Context.Service<
               .filter((term) => term.length > 2 && !STOP.has(term)),
           ),
         ].slice(0, 16);
-        if (!terms.length) return [];
         const index = yield* assets.all();
-        return index
+        const lexical = index
           .filter((asset) => !asset.summary.bundled)
           .map((asset) => ({
             asset,
@@ -149,6 +150,16 @@ export class Assistant extends Context.Service<
           .sort((left, right) => right.score - left.score)
           .slice(0, MATCHES)
           .map((item) => item.asset.summary);
+        const semantic = yield* embeddings.search(text, MATCHES);
+        if (!semantic.length) return lexical;
+        const byId = new Map(index.map((asset) => [asset.summary.id, asset.summary]));
+        const merged = new Map<string, (typeof lexical)[number]>();
+        for (let rank = 0; rank < MATCHES; rank++) {
+          const fromSemantic = semantic[rank] ? byId.get(semantic[rank]) : undefined;
+          if (fromSemantic) merged.set(fromSemantic.id, fromSemantic);
+          if (lexical[rank]) merged.set(lexical[rank].id, lexical[rank]);
+        }
+        return [...merged.values()].slice(0, MATCHES + 6);
       });
 
       const attachedText = Effect.fnUntraced(function* (id: string) {

@@ -1534,5 +1534,13 @@
   "Updates in this project": "Updates in this project",
   "Use for a project": "Use for a project",
   "View": "View",
-  "What is it for?": "What is it for?"
+  "What is it for?": "What is it for?",
+  "Semantic search": "Semantic search",
+  "Optional. With an embedding model the Assistant finds related items by meaning, not only by matching words. Ollama keeps it on this machine.": "Optional. With an embedding model the Assistant finds related items by meaning, not only by matching words. Ollama keeps it on this machine.",
+  "Embedding model": "Embedding model",
+  "Use this model": "Use this model",
+  "Index": "Index",
+  "{{indexed}} of {{total}} items embedded": "{{indexed}} of {{total}} items embedded",
+  "Embedding…": "Embedding…",
+  "Build or refresh index": "Build or refresh index"
 }

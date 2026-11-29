@@ -1534,5 +1534,13 @@
   "Updates in this project": "Bu projedeki güncellemeler",
   "Use for a project": "Bir projede kullan",
   "View": "Görünüm",
-  "What is it for?": "Ne için?"
+  "What is it for?": "Ne için?",
+  "Semantic search": "Anlamsal arama",
+  "Optional. With an embedding model the Assistant finds related items by meaning, not only by matching words. Ollama keeps it on this machine.": "İsteğe bağlı. Bir embedding modeliyle asistan ilgili öğeleri yalnızca kelime eşleşmesiyle değil, anlamına göre de bulur. Ollama ile her şey bu makinede kalır.",
+  "Embedding model": "Embedding modeli",
+  "Use this model": "Bu modeli kullan",
+  "Index": "Dizin",
+  "{{indexed}} of {{total}} items embedded": "{{total}} öğenin {{indexed}} tanesi işlendi",
+  "Embedding…": "İşleniyor…",
+  "Build or refresh index": "Dizini oluştur veya yenile"
 }

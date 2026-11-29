@@ -1,4 +1,12 @@
 export type ProviderKind = 'cli' | 'api';
+
+/** Ollama's own OLLAMA_HOST setting, defaulting to the local service. */
+export function ollamaOrigin(): string {
+  const host = process.env.OLLAMA_HOST?.trim();
+  if (!host) return 'http://127.0.0.1:11434';
+  const withScheme = /^https?:\/\//.test(host) ? host : `http://${host}`;
+  return withScheme.replace(/\/+$/, '');
+}
 export type Task = 'chat' | 'fix' | 'create' | 'analyze';
 
 export interface ProviderDefinition {
@@ -113,7 +121,9 @@ export const providerCatalog: ProviderDefinition[] = [
     id: 'ollama',
     label: 'Ollama',
     kind: 'api',
-    baseUrl: 'http://127.0.0.1:11434/v1',
+    get baseUrl() {
+      return `${ollamaOrigin()}/v1`;
+    },
     suggested: [],
     note: 'Local models on this machine. Start Ollama first.',
   },

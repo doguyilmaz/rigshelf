@@ -3,6 +3,7 @@ import type { Store } from '../core/store';
 import { Assets } from './Assets';
 import { AiProviders } from './ai/AiProviders';
 import { Assistant, type ChatRequest } from './ai/Assistant';
+import { Embeddings } from './ai/Embeddings';
 import { assetKinds } from './asset-model';
 import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
@@ -142,6 +143,7 @@ const KitCreate = Schema.Struct({
   parentId: Schema.optional(Schema.NullOr(Text(100))),
   stacks: Schema.optional(Schema.Array(Text(64)).check(Schema.isMaxLength(50))),
 });
+const EmbeddingChoiceInput = Schema.Struct({ provider: Text(40), model: Text(200) });
 const ResolveInput = Schema.Struct({ input: Text(40_000) });
 const AddLinks = Schema.Struct({
   candidates: Schema.Array(CandidateInput).check(Schema.isMaxLength(120)),
@@ -171,6 +173,7 @@ export function createServices(
         Installer.layer,
         LinkResolver.layer,
         Kits.layer,
+        Embeddings.layer,
       ),
     ),
     Layer.provideMerge(Assets.layer),
@@ -194,6 +197,7 @@ export function createServices(
     const secrets = yield* Secrets;
     const links = yield* LinkResolver;
     const kits = yield* Kits;
+    const embeddings = yield* Embeddings;
     const asRequest = Effect.mapError((error: { message: string }) => invalid(error.message));
     const updateFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
     const documentFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
@@ -282,6 +286,13 @@ export function createServices(
         )
         .pipe(asRequest);
     }
+    if (method === 'GET' && path === 'ai/embeddings') return yield* embeddings.status();
+    if (method === 'POST' && path === 'ai/embeddings/choose') {
+      const input = yield* decodeBody(EmbeddingChoiceInput, body);
+      return yield* embeddings.choose(input.provider, input.model).pipe(asRequest);
+    }
+    if (method === 'POST' && path === 'ai/embeddings/build')
+      return { embedded: yield* embeddings.build().pipe(asRequest) };
     if (method === 'GET' && path === 'kits') return yield* kits.list();
     if (method === 'GET' && path === 'kit/items')
       return yield* kits.items(yield* requireId(params)).pipe(asRequest);
