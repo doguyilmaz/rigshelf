@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "payload=$(cat); case \"$payload\" in *.claude/*|*.agents/*|*.codex/*|*.kiro/*|*.grok/*|*.gemini/*|*.cursor/*|*.opencode/*|*.github/*|*SKILL.md*|*AGENTS.md*|*CLAUDE.md*|*GEMINI.md*|*MEMORY.md*|*.mcp.json*|*skills-lock.json*|*skills\\ add*|*skills\\ update*|*plugin\\ install*|*plugin\\ add*|*mcp\\ add*) command -v rigshelf >/dev/null 2>&1 && printf '%s' \"$payload\" | rigshelf report --from-hook >/dev/null 2>&1 ;; esac; true",
+            "command": "payload=$(cat); case \"$payload\" in *'\"file_path\":\"'*.claude/*|*'\"file_path\":\"'*.agents/*|*'\"file_path\":\"'*.codex/*|*'\"file_path\":\"'*.kiro/*|*'\"file_path\":\"'*.grok/*|*'\"file_path\":\"'*.gemini/*|*'\"file_path\":\"'*.cursor/*|*'\"file_path\":\"'*.opencode/*|*'\"file_path\":\"'*.github/*|*'\"file_path\":\"'*SKILL.md*|*'\"file_path\":\"'*AGENTS.md*|*'\"file_path\":\"'*CLAUDE.md*|*'\"file_path\":\"'*GEMINI.md*|*'\"file_path\":\"'*MEMORY.md*|*'\"file_path\":\"'*.mcp.json*|*'\"file_path\":\"'*skills-lock.json*|*'\"command\":\"'*skills\\ add*|*'\"command\":\"'*skills\\ update*|*'\"command\":\"'*plugin\\ install*|*'\"command\":\"'*plugin\\ add*|*'\"command\":\"'*mcp\\ add*) command -v rigshelf >/dev/null 2>&1 && printf '%s' \"$payload\" | rigshelf report --from-hook >/dev/null 2>&1 ;; esac; true",
             "timeout": 10
           }
         ]
