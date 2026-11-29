@@ -55,3 +55,31 @@ test('records a report against the project that contains the path', async () => 
   expect(report.action).toBe('added');
   expect(report.note).not.toContain('sk-ant-api03');
 });
+
+test('coalesces report-triggered rescans to one every five minutes', async () => {
+  const { processPendingReports } = await import('../src/services/reports');
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  data.store.put('project', {
+    id: 'demo',
+    name: 'demo',
+    path: data.project,
+    stacks: [],
+    dependencies: [],
+    providers: [],
+    documents: [],
+    detectedAt: '',
+    requirements: '',
+  } satisfies Project);
+  recordReport(data.store, {
+    path: join(data.project, '.claude/skills/a/SKILL.md'),
+    action: 'added',
+  });
+  expect(await processPendingReports(data.store, 1_000_000)).toBe(1);
+  recordReport(data.store, {
+    path: join(data.project, '.claude/skills/b/SKILL.md'),
+    action: 'added',
+  });
+  expect(await processPendingReports(data.store, 1_000_000 + 60_000)).toBe(0);
+  expect(await processPendingReports(data.store, 1_000_000 + 6 * 60_000)).toBe(1);
+});

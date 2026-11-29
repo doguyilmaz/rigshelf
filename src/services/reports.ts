@@ -102,11 +102,17 @@ export function reportFromHook(payload: unknown): ReportInput | undefined {
   return undefined;
 }
 
-/** Rescans the projects named by reports that arrived since the last pass. */
-export async function processPendingReports(store: Store): Promise<number> {
-  const cursor = store.get<{ id: string; at: string }>('report-cursor', 'main')?.at ?? '';
-  const pending = recentReports(store, MAX_REPORTS).filter((report) => report.createdAt > cursor);
+/** Report-triggered scans each write an inventory checkpoint; keep them at most this frequent. */
+const MIN_SCAN_INTERVAL_MS = 5 * 60_000;
+
+/** Rescans the projects named by reports that arrived since the last pass, at most every 5 minutes. */
+export async function processPendingReports(store: Store, at = Date.now()): Promise<number> {
+  const cursor = store.get<{ id: string; at: string; scannedAt?: number }>('report-cursor', 'main');
+  const pending = recentReports(store, MAX_REPORTS).filter(
+    (report) => report.createdAt > (cursor?.at ?? ''),
+  );
   if (!pending.length) return 0;
+  if (cursor?.scannedAt && at - cursor.scannedAt < MIN_SCAN_INTERVAL_MS) return 0;
   const roots = [
     ...new Set(
       pending.flatMap((report) =>
@@ -116,6 +122,6 @@ export async function processPendingReports(store: Store): Promise<number> {
   ];
   const globals = pending.some((report) => !report.projectId && inside(homedir(), report.path));
   if (roots.length || globals) await scan(store, { roots, globals });
-  store.put('report-cursor', { id: 'main', at: pending[0].createdAt });
+  store.put('report-cursor', { id: 'main', at: pending[0].createdAt, scannedAt: at });
   return pending.length;
 }
