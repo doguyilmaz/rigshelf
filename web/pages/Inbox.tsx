@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import type { PageProps } from '../main';
 import { AssetRow, kindNames } from './AssetRow';
+import { HealthPanel } from './HealthPanel';
 import { UpdatesPanel } from './UpdatesPanel';
 
 const EntryDetail = lazy(() =>
@@ -137,6 +138,7 @@ export function Inbox(props: PageProps): ReactNode {
         </div>
       )}
       <UpdatesPanel projects={state.projects} notify={notify} />
+      <HealthPanel projects={state.projects} />
       {(reports.data?.length ?? 0) > 0 && (
         <section className="rs-inbox-section">
           <h2>

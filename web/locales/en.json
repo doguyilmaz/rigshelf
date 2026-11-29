@@ -1589,5 +1589,21 @@
   "Keep Library current": "Keep Library current",
   "Last scan {{date}}. Scan again after adding projects or agent tools.": "Last scan {{date}}. Scan again after adding projects or agent tools.",
   "Scan again": "Scan again",
-  "In project": "In project"
+  "In project": "In project",
+  "Setup health": "Setup health",
+  "Broken links": "Broken links",
+  "Copies that drifted apart": "Copies that drifted apart",
+  "Skills agents may skip": "Skills agents may skip",
+  "Large always-loaded files": "Large always-loaded files",
+  "Redundant project copies": "Redundant project copies",
+  "This link points to a folder that no longer exists; agents fail to load it.": "This link points to a folder that no longer exists; agents fail to load it.",
+  "Installed globally and in this project with the same content; the project copy is redundant.": "Installed globally and in this project with the same content; the project copy is redundant.",
+  "{{count}} copies for different agents in this project no longer match.": "{{count}} copies for different agents in this project no longer match.",
+  "The project copy differs from the global one with the same name; agents see two versions.": "The project copy differs from the global one with the same name; agents see two versions.",
+  "Some agents may skip this Skill: {{problems}}.": "Some agents may skip this Skill: {{problems}}.",
+  "its folder name is not 1–64 lowercase letters, digits and hyphens": "its folder name is not 1–64 lowercase letters, digits and hyphens",
+  "it has no description, so agents cannot tell when to use it": "it has no description, so agents cannot tell when to use it",
+  "its description is longer than 1,024 characters": "its description is longer than 1,024 characters",
+  "{{size}} KB is loaded into every session (about {{tokens}}k tokens). Move rarely needed parts into Skills.": "{{size}} KB is loaded into every session (about {{tokens}}k tokens). Move rarely needed parts into Skills.",
+  "{{count}} more not shown.": "{{count}} more not shown."
 }

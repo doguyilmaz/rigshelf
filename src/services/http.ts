@@ -1,4 +1,5 @@
 import { Duration, Effect, Fiber, Layer, ManagedRuntime, Schedule, Schema, Stream } from 'effect';
+import type { DocumentLocation } from '../core/model';
 import type { Store } from '../core/store';
 import { Assets } from './Assets';
 import { AiProviders } from './ai/AiProviders';
@@ -8,6 +9,7 @@ import { assetKinds } from './asset-model';
 import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
 import { Documents } from './Documents';
+import { setupHealth } from './health';
 import { Installer } from './Installer';
 import { Kits } from './Kits';
 import { type Candidate, LinkResolver } from './LinkResolver';
@@ -337,6 +339,16 @@ export function createServices(
         })
         .pipe(asRequest);
     }
+    if (method === 'GET' && path === 'health')
+      return yield* Effect.promise(() =>
+        setupHealth({
+          entries: store.entries(true),
+          installations: store.installations(),
+          projects: store.projects(),
+          globalFiles:
+            store.get<{ files: DocumentLocation[] }>('global-ai-inventory', 'main')?.files ?? [],
+        }),
+      );
     if (method === 'GET' && path === 'reports') return recentReports(store);
     if (method === 'POST' && path === 'reports') {
       const input = yield* Effect.try({

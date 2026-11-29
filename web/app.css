@@ -1671,6 +1671,74 @@ body {
   font-size: 12px;
 }
 
+.rs-health-groups {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.rs-health-groups details + details {
+  border-top: 1px solid var(--line);
+}
+.rs-health-groups summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.rs-health-groups summary::-webkit-details-marker {
+  display: none;
+}
+.rs-health-groups summary svg {
+  color: var(--faint);
+  transition: transform 0.2s var(--ease-out);
+}
+.rs-health-groups details[open] summary svg {
+  transform: rotate(90deg);
+}
+.rs-health-groups summary span {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 12px;
+}
+.rs-health-groups details[data-kind="broken-link"] summary span,
+.rs-health-groups details[data-kind="drift"] summary span {
+  color: var(--warn);
+}
+.rs-health-groups ul {
+  margin: 0;
+  padding: 0 14px 10px 37px;
+  list-style: none;
+}
+.rs-health-groups li {
+  display: grid;
+  gap: 3px;
+  padding: 9px 0;
+  min-width: 0;
+}
+.rs-health-groups li + li {
+  border-top: 1px solid var(--line);
+}
+.rs-health-groups li p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.rs-health-groups li small {
+  color: var(--faint);
+  font-weight: 400;
+}
+.rs-health-groups code {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* Kits */
 .rs-kits-main {
   display: grid;

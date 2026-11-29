@@ -1589,5 +1589,21 @@
   "Keep Library current": "Kütüphaneyi güncel tut",
   "Last scan {{date}}. Scan again after adding projects or agent tools.": "Son tarama {{date}}. Proje veya Agent aracı ekledikten sonra yeniden tara.",
   "Scan again": "Yeniden tara",
-  "In project": "Projede"
+  "In project": "Projede",
+  "Setup health": "Kurulum sağlığı",
+  "Broken links": "Kırık bağlantılar",
+  "Copies that drifted apart": "Birbirinden ayrışmış kopyalar",
+  "Skills agents may skip": "Agent'ların atlayabileceği Skill'ler",
+  "Large always-loaded files": "Her oturumda yüklenen büyük dosyalar",
+  "Redundant project copies": "Gereksiz proje kopyaları",
+  "This link points to a folder that no longer exists; agents fail to load it.": "Bu bağlantı artık olmayan bir klasörü gösteriyor; Agent'lar onu yükleyemez.",
+  "Installed globally and in this project with the same content; the project copy is redundant.": "Hem global olarak hem bu projede aynı içerikle kurulu; proje kopyası gereksiz.",
+  "{{count}} copies for different agents in this project no longer match.": "Bu projede farklı Agent'lar için {{count}} kopya artık eşleşmiyor.",
+  "The project copy differs from the global one with the same name; agents see two versions.": "Proje kopyası aynı adlı global kopyadan farklı; Agent'lar iki sürüm görür.",
+  "Some agents may skip this Skill: {{problems}}.": "Bazı Agent'lar bu Skill'i atlayabilir: {{problems}}.",
+  "its folder name is not 1–64 lowercase letters, digits and hyphens": "klasör adı 1–64 küçük harf, rakam ve tireden oluşmuyor",
+  "it has no description, so agents cannot tell when to use it": "açıklaması yok, bu yüzden Agent'lar ne zaman kullanacağını bilemez",
+  "its description is longer than 1,024 characters": "açıklaması 1.024 karakterden uzun",
+  "{{size}} KB is loaded into every session (about {{tokens}}k tokens). Move rarely needed parts into Skills.": "{{size}} KB her oturumda yükleniyor (yaklaşık {{tokens}}k token). Nadiren gereken kısımları Skill'lere taşıyın.",
+  "{{count}} more not shown.": "{{count}} tane daha gösterilmiyor."
 }

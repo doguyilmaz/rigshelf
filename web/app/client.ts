@@ -48,6 +48,7 @@ const catalogKeys = new Set([
   'kits',
   'kit-items',
   'reports',
+  'health',
   'document',
   'document-backups',
   'ai-current',
