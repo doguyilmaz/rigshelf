@@ -48,9 +48,7 @@ import { readReviewResponse } from './review-response';
 import { checkedProject, hash, now, redact, scanText, slug } from './safety';
 import { sanitizeMcp, scanProgress } from './scanner';
 import { reviseSkill } from './skill-revisions';
-import { addSource, editSource, previewSource } from './source-library';
 import type { Store } from './store';
-import { checkSource, discoverSourceSkills, importUpstreamSkill } from './upstream';
 import { checkProject } from './watch';
 
 const CustomSchema = z.object({
@@ -128,8 +126,6 @@ export async function route(
   if (resource === 'machines' && segments.length <= 2)
     return machineRoute(store, method, id, input, options.machineRunner, options.machineHome);
   if (id) RecordIdSchema.parse(id);
-  if (method === 'POST' && resource === 'sources' && id === 'preview' && segments.length === 2)
-    return previewSource(input);
   if (method === 'GET' && resource === 'ai-config-roots' && segments.length === 1) {
     const warnings: string[] = [];
     const roots = await userAiRoots(
@@ -441,23 +437,6 @@ export async function route(
     if (!project) throw new Error('Project not found');
     return checkProject(store, project.path, false);
   }
-  if (method === 'POST' && resource === 'sources' && !id) return addSource(store, input);
-  if (method === 'PATCH' && resource === 'sources' && id && !action)
-    return editSource(store, id, input);
-  if (method === 'GET' && resource === 'sources' && id && action === 'index')
-    return store.get('source-index', id) || null;
-  if (method === 'DELETE' && resource === 'sources' && id && !action) {
-    if (store.entries(true).some((entry) => entry.sourceId === id))
-      throw new Error('Reassign library entries before removing their source.');
-    store.remove('source', id);
-    return { removed: true };
-  }
-  if (method === 'POST' && resource === 'sources' && id && action === 'check')
-    return checkSource(store, id);
-  if (method === 'GET' && resource === 'sources' && id && action === 'skills')
-    return discoverSourceSkills(store, id);
-  if (method === 'POST' && resource === 'sources' && id && action === 'import')
-    return importUpstreamSkill(store, id, z.object({ path: z.string() }).parse(input).path);
   if (method === 'GET' && resource === 'export') return exportLibrary(store);
   if (method === 'POST' && resource === 'import') {
     const value = z.object({ bundle: z.unknown(), apply: z.boolean().default(false) }).parse(input);

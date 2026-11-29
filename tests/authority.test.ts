@@ -12,6 +12,7 @@ import { createPlan, executePlan } from '../src/core/planner';
 import { readReviewResponse } from '../src/core/review-response';
 import { hash } from '../src/core/safety';
 import { route } from '../src/core/service';
+import { removeSource } from '../src/core/source-library';
 import { checkProject, watchProject } from '../src/core/watch';
 import { definitions, fixture, sampleSkill } from './helpers';
 
@@ -245,7 +246,7 @@ test('portable imports reject route-shaped identifiers and preserve existing loc
   const bad = structuredClone(bundle);
   bad.sources[0].id = '../presets/base';
   expect(() => importLibrary(store, bad, true)).toThrow();
-  await expect(route(store, 'DELETE', 'sources/bad%2F..%2Fpresets/base', {})).rejects.toThrow();
+  expect(() => removeSource(store, '../presets/base')).toThrow();
   expect(store.get('preset', 'base')).toBeDefined();
 });
 

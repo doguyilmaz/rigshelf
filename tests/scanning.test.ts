@@ -6,6 +6,7 @@ import type { Source } from '../src/core/model';
 import { createPlan, executePlan } from '../src/core/planner';
 import { scan } from '../src/core/scanner';
 import { route } from '../src/core/service';
+import { editSource } from '../src/core/source-library';
 import { Store } from '../src/core/store';
 import { fixture, sampleSkill } from './helpers';
 
@@ -184,7 +185,7 @@ test('rescans preserve archive visibility, custom tags and edited source relatio
     tags: ['manually-reviewed'],
     archived: true,
   });
-  await route(store, 'PATCH', 'sources/local-mcp', {
+  editSource(store, 'local-mcp', {
     name: 'My server definitions',
     url: '',
     recipe: '',

@@ -15,6 +15,14 @@ import { inventoryHistory } from '../core/inventory-baselines';
 import { type DocumentLocation, SettingsSchema } from '../core/model';
 import { inventoryScan } from '../core/scan-lifecycle';
 import { scanProgress } from '../core/scanner';
+import {
+  addSource,
+  editSource,
+  previewSource,
+  removeSource,
+  sourceIndex,
+} from '../core/source-library';
+import { checkSource, discoverSourceSkills, importUpstreamSkill } from '../core/upstream';
 import { Assets } from './Assets';
 import { AiProviders } from './ai/AiProviders';
 import { Assistant } from './ai/Assistant';
@@ -349,21 +357,36 @@ const SettingsHandlers = HttpApiBuilder.group(
   }),
 );
 
-/** Runs a synchronous core operation; a definition conflict is a 409, any other failure a 400. */
-const core = <T>(run: () => T) =>
-  Effect.try({
-    try: run,
-    catch: (error) =>
-      error instanceof DefinitionConflict
-        ? new Conflict({ error: error.message })
-        : new BadRequest({ error: coreMessage(error) }),
-  });
+/**
+ * Runs a core operation; a definition conflict is a 409, any other failure a 400. Core promises
+ * cannot be cancelled, so a client disconnect must not detach them from the request that shutdown
+ * drains.
+ */
+const core = <T>(run: () => T | Promise<T>) =>
+  Effect.uninterruptible(
+    Effect.tryPromise({
+      try: async () => run(),
+      catch: (error) =>
+        error instanceof DefinitionConflict
+          ? new Conflict({ error: error.message })
+          : new BadRequest({ error: coreMessage(error) }),
+    }),
+  );
 const coreMessage = (error: unknown) =>
   error instanceof ZodError
     ? (error.issues[0]?.message ?? 'Invalid input.')
     : error instanceof Error
       ? error.message
       : 'Operation failed.';
+
+/** Runs a core operation whose failures are all invalid requests (400); see `core`. */
+const attempt = <T>(run: () => T | Promise<T>) =>
+  Effect.uninterruptible(
+    Effect.tryPromise({
+      try: async () => run(),
+      catch: (error) => new BadRequest({ error: coreMessage(error) }),
+    }),
+  );
 
 const DefinitionsHandlers = HttpApiBuilder.group(
   Api,
@@ -377,6 +400,25 @@ const DefinitionsHandlers = HttpApiBuilder.group(
       createRule: ({ payload }) => core(() => saveRule(store, payload, { createOnly: true })),
       updateRule: ({ params, payload }) => core(() => updateRule(store, params.id, payload)),
       removeRule: ({ params, payload }) => core(() => removeRule(store, params.id, payload)),
+    });
+  }),
+);
+
+const SourcesHandlers = HttpApiBuilder.group(
+  Api,
+  'sources',
+  Effect.fn(function* (handlers) {
+    const { store } = yield* Catalog;
+    return handlers.handleAll({
+      preview: ({ payload }) => attempt(() => previewSource(payload)),
+      add: ({ payload }) => attempt(() => addSource(store, payload)),
+      edit: ({ params, payload }) => attempt(() => editSource(store, params.id, payload)),
+      remove: ({ params }) => attempt(() => removeSource(store, params.id)),
+      index: ({ params }) => Effect.sync(() => sourceIndex(store, params.id)),
+      check: ({ params }) => attempt(() => checkSource(store, params.id)),
+      skills: ({ params }) => attempt(() => discoverSourceSkills(store, params.id)),
+      import: ({ params, payload }) =>
+        attempt(() => importUpstreamSkill(store, params.id, payload.path)),
     });
   }),
 );
@@ -397,4 +439,5 @@ export const ApiHandlers = Layer.mergeAll(
   ScanHandlers,
   SettingsHandlers,
   DefinitionsHandlers,
+  SourcesHandlers,
 );

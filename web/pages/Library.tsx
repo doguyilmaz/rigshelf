@@ -578,7 +578,7 @@ export function AddToLibrary({
   async function inspectSource(input = url) {
     setBusy(true);
     try {
-      const source = await api<Source>('sources/preview', 'POST', {
+      const source = await call('POST /api/v2/sources/preview', {
         input,
         name: name || undefined,
         recipe,
@@ -596,7 +596,7 @@ export function AddToLibrary({
     setBusy(true);
     try {
       if (tab === 'source') {
-        const source = await api<Source>('sources', 'POST', {
+        const source = await call('POST /api/v2/sources', {
           input: url,
           name: name || undefined,
           recipe,

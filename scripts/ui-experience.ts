@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, expect } from '@playwright/test';
-import { route } from '../src/core/service';
+import { addSource } from '../src/core/source-library';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
@@ -18,10 +18,10 @@ data.store.put('settings', {
 await Bun.write(join(data.project, 'package.json'), '{"dependencies":{"expo":"56"}}');
 const authored = '# Project notes\n\nPreserve this authored guidance.\n';
 await Bun.write(join(data.project, 'AGENTS.md'), authored);
-const source = (await route(data.store, 'POST', 'sources', {
+const source = await addSource(data.store, {
   input: 'example/experience-expo-skills',
   research: false,
-})) as { id: string };
+});
 const ref = 'a'.repeat(40);
 const originalFetch = globalThis.fetch;
 const remotePaths = Array.from(
@@ -197,9 +197,9 @@ try {
     importedResponse = resolve;
   });
   const importSettled = page.waitForResponse((response) =>
-    response.url().endsWith(`/api/sources/${source.id}/import`),
+    response.url().endsWith(`/api/v2/sources/${source.id}/import`),
   );
-  await page.route(`**/api/sources/${source.id}/import`, async (request) => {
+  await page.route(`**/api/v2/sources/${source.id}/import`, async (request) => {
     const response = await request.fetch();
     importedResponse();
     await importGate;
@@ -224,7 +224,7 @@ try {
   checks.push(
     'Leaving an in-flight import keeps the successfully collected snapshot in Library without adopting it into the abandoned project selection.',
   );
-  await page.unroute(`**/api/sources/${source.id}/import`);
+  await page.unroute(`**/api/v2/sources/${source.id}/import`);
   await page.getByRole('button', { name: 'Claude Code', exact: true }).click();
   await page
     .getByLabel('What are you making?', { exact: true })

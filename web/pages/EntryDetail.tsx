@@ -475,15 +475,17 @@ function EntryInspector({
                         sourceId =
                           known?.id ||
                           (
-                            await api<{ id: string }>('sources', 'POST', {
+                            await call('POST /api/v2/sources', {
                               url: origin.url,
                               research: false,
                             })
                           ).id;
                       }
-                      const next = await api<Entry>(`sources/${apiId(sourceId)}/import`, 'POST', {
-                        path: `${entry.upstreamPath ? `${entry.upstreamPath}/` : ''}SKILL.md`,
-                      });
+                      const next = await call(
+                        'POST /api/v2/sources/:id/import',
+                        { path: `${entry.upstreamPath ? `${entry.upstreamPath}/` : ''}SKILL.md` },
+                        { params: { id: sourceId } },
+                      );
                       await refresh();
                       onRevision(next.id);
                     }, 'Latest snapshot fetched. Installed projects keep their pinned versions.')

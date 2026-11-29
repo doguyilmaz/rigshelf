@@ -20,7 +20,9 @@ import { approveProject } from './core/ownership';
 import { planChanges } from './core/plan-view';
 import { checkedProject, inside, redact } from './core/safety';
 import { route } from './core/service';
+import { addSource } from './core/source-library';
 import type { Store } from './core/store';
+import { discoverSourceSkills, importUpstreamSkill } from './core/upstream';
 import { recordReport } from './services/reports';
 
 export async function serveMcp(
@@ -341,10 +343,7 @@ export async function serveMcp(
       limit: z.number().int().min(1).max(100).default(50),
     },
     async ({ sourceId, query, offset, limit }) => {
-      const skills = (await route(store, 'GET', `sources/${sourceId}/skills`, {})) as {
-        path: string;
-        name: string;
-      }[];
+      const skills = await discoverSourceSkills(store, sourceId);
       const filtered = skills.filter((skill) =>
         `${skill.name} ${skill.path}`.toLowerCase().includes(query.toLowerCase()),
       );
@@ -552,7 +551,7 @@ export async function serveMcp(
         name: z.string().optional(),
         recipe: z.string().default(''),
       },
-      async (input) => output(await route(store, 'POST', 'sources', input)),
+      async (input) => output(await addSource(store, input)),
     );
     server.tool(
       'rigshelf_save_preset',
@@ -582,11 +581,8 @@ export async function serveMcp(
     server.tool(
       'rigshelf_import_skill',
       'Import a selected public GitHub SKILL.md and its supporting files into the private library. Does not activate it in projects.',
-      { sourceId: z.string(), path: z.string() },
-      async (input) =>
-        output(
-          await route(store, 'POST', `sources/${input.sourceId}/import`, { path: input.path }),
-        ),
+      { sourceId: RecordIdSchema, path: z.string() },
+      async (input) => output(await importUpstreamSkill(store, input.sourceId, input.path)),
     );
   }
   await server.connect(new StdioServerTransport());

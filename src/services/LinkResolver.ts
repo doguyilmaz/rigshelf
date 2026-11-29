@@ -5,6 +5,7 @@ import type { AddResult, Resolution } from '../api/schemas';
 import { readBounded } from '../core/bounded-read';
 import type { Mcp, Source } from '../core/model';
 import { route } from '../core/service';
+import { addSource } from '../core/source-library';
 import { discoverSourceSkills, refreshSourceSkills } from '../core/upstream';
 import { Catalog } from './Catalog';
 
@@ -357,13 +358,13 @@ export class LinkResolver extends Context.Service<
                   return 1;
                 }
                 if (candidate.type === 'reference') {
-                  await route(store, 'POST', 'sources', { input: candidate.url, research: false });
+                  await addSource(store, { input: candidate.url, research: false });
                   return 0;
                 }
-                const source = (await route(store, 'POST', 'sources', {
+                const source = await addSource(store, {
                   input: `https://github.com/${candidate.repo}`,
                   research: false,
-                })) as Source;
+                });
                 const list = await discoverSourceSkills(store, source.id);
                 const wanted = candidate.skills.length
                   ? list.filter((item) => candidate.skills.includes(item.name))

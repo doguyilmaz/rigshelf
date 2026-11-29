@@ -41,7 +41,9 @@ export async function call<R extends Route>(
       : Record<never, never> extends Input<R>
         ? [input?: Input<R>, options?: CallOptions<R>]
         : [input: Input<R>, options?: CallOptions<R>]
-    : [input: Input<R>, options: CallOptions<R>]
+    : [Input<R>] extends [never]
+      ? [input: undefined, options: CallOptions<R>]
+      : [input: Input<R>, options: CallOptions<R>]
 ): Promise<Success<R>> {
   const [method, template] = String(route).split(' ') as [string, string];
   const params = (options?.params ?? {}) as Record<string, string>;

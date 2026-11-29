@@ -1,6 +1,16 @@
-import { Schema } from 'effect';
+import { Schema, SchemaTransformation } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
-import type { Preset, PresetInput, Rule, RuleInput, Settings, SettingsInput } from '../core/model';
+import type {
+  Entry,
+  Preset,
+  PresetInput,
+  Rule,
+  RuleInput,
+  Settings,
+  SettingsInput,
+  Source,
+} from '../core/model';
+import type { SourceEdit, SourceIndex, SourceInput } from '../core/source-library';
 import {
   AddLinks,
   AddResult,
@@ -79,7 +89,18 @@ export class Conflict extends Schema.TaggedError<Conflict>()(
  * A body the core validates itself with its own schema (and its own messages); the endpoint only
  * carries the type, so the contract stays typed without a second validator.
  */
-const Validated = <T>() => Schema.declare<T>((_value): _value is T => true);
+const Validated = <T>() =>
+  Schema.declare<T>((_value): _value is T => true, {
+    toCodecJson: () =>
+      Schema.link<T>()(
+        Schema.Json,
+        SchemaTransformation.transform({
+          decode: (value) => value as T,
+          // Optional fields may hold `undefined`, which plain JSON omits.
+          encode: (value) => JSON.parse(JSON.stringify(value ?? null)),
+        }),
+      ),
+  });
 
 const EntryId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200));
 
@@ -349,6 +370,60 @@ export class DefinitionsGroup extends HttpApiGroup.make('definitions').add(
   }),
 ) {}
 
+const SourceId = {
+  id: Schema.String.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(200),
+    Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
+  ),
+};
+const SourceSkill = Schema.Struct({ path: Schema.String, name: Schema.String });
+
+/** Saved sources: adding, editing and removing them, and reading the Skills a GitHub source holds. */
+export class SourcesGroup extends HttpApiGroup.make('sources').add(
+  HttpApiEndpoint.post('preview', '/sources/preview', {
+    payload: Validated<SourceInput>(),
+    success: Validated<Source>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('add', '/sources', {
+    payload: Validated<SourceInput>(),
+    success: Validated<Source>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.patch('edit', '/sources/:id', {
+    params: SourceId,
+    payload: Validated<SourceEdit>(),
+    success: Validated<Source>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.delete('remove', '/sources/:id', {
+    params: SourceId,
+    success: Removed,
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('index', '/sources/:id/index', {
+    params: SourceId,
+    success: Validated<SourceIndex | null>(),
+  }),
+  HttpApiEndpoint.post('check', '/sources/:id/check', {
+    params: SourceId,
+    success: Validated<Source>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('skills', '/sources/:id/skills', {
+    params: SourceId,
+    success: Schema.Array(SourceSkill),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('import', '/sources/:id/import', {
+    params: SourceId,
+    payload: Schema.Struct({ path: Schema.String.check(Schema.isMaxLength(4096)) }),
+    success: Validated<Entry>(),
+    error: BadRequest,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -364,4 +439,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(ScanGroup)
   .add(SettingsGroup)
   .add(DefinitionsGroup)
+  .add(SourcesGroup)
   .prefix('/api/v2') {}

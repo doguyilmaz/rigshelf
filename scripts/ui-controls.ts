@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, expect, type Page } from '@playwright/test';
-import { route } from '../src/core/service';
+import { addSource } from '../src/core/source-library';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
@@ -11,7 +11,7 @@ import { navigateTo } from './ui-navigation';
 const data = await fixture();
 const skill = sampleSkill(data.store, 'focused-mobile-guide');
 for (let index = 0; index < 55; index++)
-  await route(data.store, 'POST', 'sources', {
+  await addSource(data.store, {
     input: `https://github.com/example-team/collection-${index}`,
     research: false,
   });

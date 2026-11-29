@@ -167,9 +167,7 @@ test('source preview parses focused commands without saving, fetching or executi
   const data = await setup();
   const count = data.store.sources().length;
   const input = 'bunx skills add example/skills --skill daily-guide';
-  const preview = (await route(data.store, 'POST', 'sources/preview', { input })) as ReturnType<
-    typeof previewSource
-  >;
+  const preview = previewSource({ input });
   expect(preview.url).toBe('https://github.com/example/skills');
   expect(preview.focusSkill).toBe('daily-guide');
   expect(preview.recipe).toBe(input);

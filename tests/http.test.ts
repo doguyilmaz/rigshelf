@@ -114,7 +114,7 @@ test('forced socket shutdown still drains an in-flight source mutation after its
   );
   let closing: Promise<void> | undefined;
   try {
-    const pending = actualFetch(`${data.base}/api/sources`, {
+    const pending = actualFetch(`${data.base}/api/v2/sources`, {
       method: 'POST',
       headers: { 'x-rigshelf-token': data.token, 'content-type': 'application/json' },
       body: JSON.stringify({ input: 'example/shutdown-fixture', research: true }),
@@ -419,4 +419,65 @@ test('routes from the shared API validate input, keep the error shape and stay b
   const stale = await post('/api/v2/mcp/test', { id: created.id, digest: 'outdated' });
   expect(stale.status).toBe(409);
   expect(((await stale.json()) as { error: string }).error).toContain('changed');
+  const source = (await (
+    await post('/api/v2/sources', { input: 'example/http-fixture', research: false })
+  ).json()) as { id: string };
+  const index = await fetch(`${data.base}/api/v2/sources/${source.id}/index`, { headers });
+  expect(index.status).toBe(200);
+  expect(await index.json()).toBeNull();
+  const traversal = await fetch(`${data.base}/api/v2/sources/bad%2F..%2Fpresets%2Fbase`, {
+    method: 'DELETE',
+    headers,
+  });
+  expect(traversal.status).toBeGreaterThanOrEqual(400);
+  expect(data.store.get('preset', 'base')).toBeDefined();
+  const removed = await fetch(`${data.base}/api/v2/sources/${source.id}`, {
+    method: 'DELETE',
+    headers,
+  });
+  expect(await removed.json()).toEqual({ removed: true });
+});
+
+test('a Skill imported from a source over HTTP comes back as JSON even with unset optional fields', async () => {
+  const data = await serverFixture();
+  const headers = { 'x-rigshelf-token': data.token, 'content-type': 'application/json' };
+  const actualFetch = globalThis.fetch;
+  const source = (await (
+    await actualFetch(`${data.base}/api/v2/sources`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ input: 'example/import-fixture', research: false }),
+    })
+  ).json()) as Source;
+  spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(
+      async (input: Parameters<typeof fetch>[0]) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith('/commits/HEAD')) return Response.json({ sha: 'b'.repeat(40) });
+        if (url.pathname.includes('/git/trees/'))
+          return Response.json({
+            truncated: false,
+            tree: [{ path: 'skills/probe/SKILL.md', type: 'blob', mode: '100644', size: 60 }],
+          });
+        if (url.hostname === 'raw.githubusercontent.com')
+          return new Response('---\nname: probe\ndescription: An isolated fixture.\n---\nBody\n');
+        if (url.hostname === 'api.github.com') return Response.json({ archived: false });
+        throw new Error('Unexpected fixture network request.');
+      },
+      { preconnect: actualFetch.preconnect },
+    ),
+  );
+  try {
+    const response = await actualFetch(`${data.base}/api/v2/sources/${source.id}/import`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ path: 'skills/probe/SKILL.md' }),
+    });
+    expect(response.status).toBe(200);
+    const entry = (await response.json()) as { id: string; name: string };
+    expect(entry.name).toBe('probe');
+    expect(data.store.entry(entry.id)).toBeDefined();
+  } finally {
+    mock.restore();
+  }
 });

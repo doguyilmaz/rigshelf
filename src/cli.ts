@@ -6,7 +6,7 @@ import { readImport, setupProject, writeExport } from './cli-operations';
 import { writeDefinition } from './core/definitions';
 import { readRecord } from './core/local-files';
 import { printable } from './core/machine-ssh';
-import { PresetSchema, ProviderSchema, RuleSchema } from './core/model';
+import { PresetSchema, ProviderSchema, RecordIdSchema, RuleSchema } from './core/model';
 import { approveProject } from './core/ownership';
 import { filePreview, planView } from './core/plan-view';
 import { executePlan } from './core/planner';
@@ -15,7 +15,9 @@ import { checkedProject } from './core/safety';
 import { scan } from './core/scanner';
 import { seed } from './core/seeds';
 import { route } from './core/service';
+import { addSource } from './core/source-library';
 import { Store } from './core/store';
+import { checkSource, discoverSourceSkills, importUpstreamSkill } from './core/upstream';
 import { checkProject, watchProject } from './core/watch';
 import { machineHelp, openRemoteWorkbench, runMachineCommand } from './machine-cli';
 import { serveMcp } from './mcp';
@@ -308,14 +310,14 @@ async function main(): Promise<void> {
         result = store.sources();
         break;
       case 'check-source':
-        result = await route(store, 'POST', `sources/${required()}/check`, {});
+        result = await checkSource(store, RecordIdSchema.parse(required()));
         break;
       case 'source-skills':
-        result = await route(store, 'GET', `sources/${required()}/skills`, {});
+        result = await discoverSourceSkills(store, RecordIdSchema.parse(required()));
         break;
       case 'import-skill':
         if (!extra) throw new Error('Provide the source SKILL.md path.');
-        result = await route(store, 'POST', `sources/${required()}/import`, { path: extra });
+        result = await importUpstreamSkill(store, RecordIdSchema.parse(required()), extra);
         break;
       case 'import-local':
         result = await route(store, 'POST', 'local-import', { path: required() });
@@ -366,7 +368,7 @@ async function main(): Promise<void> {
         result = await route(store, 'POST', 'discover', { query: required() });
         break;
       case 'add-source':
-        result = await route(store, 'POST', 'sources', { input: required() });
+        result = await addSource(store, { input: required() });
         break;
       case 'presets':
         result = store.list('preset');
