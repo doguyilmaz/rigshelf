@@ -16,6 +16,9 @@ import { Select } from '../Select';
 const LegacySettings = lazy(() =>
   import('./Settings').then((module) => ({ default: module.Settings })),
 );
+const DraftAiSettings = lazy(() =>
+  import('./DraftAiSettings').then((module) => ({ default: module.DraftAiSettings })),
+);
 const Backups = lazy(() => import('./Backups').then((module) => ({ default: module.Backups })));
 const Machines = lazy(() => import('./Machines').then((module) => ({ default: module.Machines })));
 
@@ -421,6 +424,7 @@ export function SettingsHome(props: PageProps): ReactNode {
           {section === 'ai' && <AiSettings />}
           {section === 'updates' && <UpdateSettings />}
           <Suspense fallback={<Spinner />}>
+            {section === 'ai' && <DraftAiSettings {...props} />}
             {section === 'discovery' && <LegacySettings {...props} />}
             {section === 'backups' && <Backups {...props} />}
             {section === 'machines' && <Machines {...props} />}

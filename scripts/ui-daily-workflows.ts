@@ -171,16 +171,23 @@ try {
     'Generate sends the exact lightweight model to the fixture driver; Preview and Use draft save nothing, and explicit Add saves one Skill without project writes.',
   );
   await navigateTo(page, 'Settings');
-  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
+  await page.getByRole('button', { name: 'AI providers', exact: true }).click();
   await page.getByLabel('Review provider', { exact: true }).click();
   await page.getByRole('option', { name: 'claude · direct drafts', exact: true }).click();
-  await expect(page.getByLabel('Model', { exact: true })).toHaveText('Haiku · quick drafts');
+  await expect(page.getByLabel('Drafting model', { exact: true })).toHaveText(
+    'Haiku · quick drafts',
+  );
   await page.getByLabel('Review provider', { exact: true }).click();
   await page.getByRole('option', { name: 'codex · direct drafts', exact: true }).click();
-  await expect(page.getByLabel('Model', { exact: true })).toHaveText('GPT-6 Luna · quick drafts');
-  await page.getByLabel('Model', { exact: true }).click();
+  await expect(page.getByLabel('Drafting model', { exact: true })).toHaveText(
+    'GPT-6 Luna · quick drafts',
+  );
+  await page.getByLabel('Drafting model', { exact: true }).click();
   await page.getByRole('option', { name: 'Provider default', exact: true }).click();
-  await expect(page.getByLabel('Model', { exact: true })).toHaveText('Provider default');
+  await expect(page.getByLabel('Drafting model', { exact: true })).toHaveText('Provider default');
+  await page.getByRole('button', { name: 'Save drafting preferences', exact: true }).click();
+  await expect.poll(() => data.store.settings().aiRunner).toBe('codex');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   await page.locator('.ai-config-roots > summary').click();
   const custom = join(data.home, '.other-manager/claude-profile');
   await mkdir(custom, { recursive: true });

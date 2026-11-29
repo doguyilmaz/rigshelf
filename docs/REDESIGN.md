@@ -136,7 +136,6 @@ Status: `keep` (engine unchanged, UI moved), `new` (added by the redesign), `tod
 Open items:
 
 - Split the legacy `/api/state` payload once the remaining legacy pages (Setup, Projects, Sources, Directives, Backups, Machines) move to per-resource endpoints.
-- Fold the older AI runner and connection settings (Settings → Discovery and data) into Settings → AI providers; both work today.
 - Grok, Kiro and Gemini CLI runners have not answered a live prompt on the development machine: Grok returned 402 (no credits), Kiro reported its monthly quota as used up, and Gemini CLI is not installed. Grok and Kiro accepted the runner's flags and reached their services; their tool-denial flags are documented behavior only.
 - The first upstream check imports every tracked Skill folder once (about two minutes and 17 MB for 41 sources on the owner's catalog); later checks skip unchanged folders.
 - Skill names follow the Agent Skills rule (lowercase ASCII with hyphens), so non-Latin names are transliterated or become `untitled`.

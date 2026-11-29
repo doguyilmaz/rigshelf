@@ -1154,7 +1154,16 @@ body {
 }
 .rs-model-picker {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+}
+.rs-model-picker:not(.compact) > * {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.rs-model-picker > .button {
+  flex: 0 0 auto;
 }
 .rs-model-picker.compact .select-control {
   width: 150px;
@@ -1405,7 +1414,8 @@ body {
   box-shadow: 0 0 0 2px var(--ink);
 }
 .rs-task .rs-model-picker .select-control {
-  width: 210px;
+  width: 100%;
+  max-width: 210px;
 }
 .rs-provider-list {
   display: grid;

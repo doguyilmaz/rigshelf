@@ -108,7 +108,7 @@ try {
   );
   await page.setViewportSize({ width: 1440, height: 900 });
   await navigateTo(page, 'Settings');
-  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
+  await page.getByRole('button', { name: 'AI providers', exact: true }).click();
   await page.getByRole('button', { name: 'Add API connection', exact: true }).click();
   await page.getByLabel('Connection name', { exact: true }).fill('My local API');
   await page.getByLabel('Default model', { exact: true }).fill('local-model');
@@ -119,9 +119,10 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await audit(`profiles-${width}`);
   }
-  await page.getByRole('button', { name: 'Save preferences', exact: true }).click();
+  await page.getByRole('button', { name: 'Save drafting preferences', exact: true }).click();
   await expect(page.getByText('Workbench preferences saved', { exact: true })).toBeVisible();
   expect(calls).toEqual([]);
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   await page.getByRole('button', { name: 'Review backup', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Review backup', exact: true });
   await expect(review).toBeVisible();
