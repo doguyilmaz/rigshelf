@@ -178,7 +178,7 @@ export function saveSkill(
   extra: SkillImportOptions = {},
 ): Entry {
   // Merge authored metadata and provenance in the same transaction as the snapshot write.
-  return store.db.transaction(() => persistSkill(store, body, files, source, extra))();
+  return store.transaction(() => persistSkill(store, body, files, source, extra));
 }
 
 function persistSkill(

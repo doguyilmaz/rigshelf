@@ -59,10 +59,13 @@ function seedScenario(scenario: Scenario): void {
   };
   const count = counts[scenario];
   const worst = scenario === 'Worst case';
-  data.store.db.transaction(() => {
-    data.store.db.exec(
-      "DELETE FROM files; DELETE FROM entries; DELETE FROM installations; DELETE FROM records WHERE type IN ('project','source');",
-    );
+  data.store.transaction(() => {
+    for (const entry of data.store.entries(true)) data.store.deleteEntry(entry.id);
+    for (const installation of data.store.installations())
+      data.store.removeInstallation(installation.path);
+    for (const type of ['project', 'source'])
+      for (const record of data.store.list<{ id: string }>(type))
+        data.store.remove(type, record.id);
     const source = {
       id: 'fixture-source',
       name: worst
@@ -145,7 +148,7 @@ function seedScenario(scenario: Scenario): void {
         lastSeen: now(),
       });
     }
-  })();
+  });
 }
 
 seedScenario('Demo');

@@ -17,7 +17,7 @@ export function savePreset(
   options: { createOnly?: boolean; expected?: Preset } = {},
 ): Preset {
   const preset = PresetSchema.parse(input);
-  return store.db.transaction(() => {
+  return store.transaction(() => {
     const previous = store.get<Preset>('preset', preset.id);
     if (options.createOnly && previous)
       throw new DefinitionConflict('That preset ID already exists. Choose another ID.');
@@ -26,7 +26,7 @@ export function savePreset(
     presetChain(store, preset.id);
     store.event('preset.saved', preset.name);
     return preset;
-  })();
+  });
 }
 
 export function saveRule(
@@ -39,7 +39,7 @@ export function saveRule(
     throw new Error(
       'Keep credential-looking values outside reusable directives. Use environment references.',
     );
-  return store.db.transaction(() => {
+  return store.transaction(() => {
     const previous = store.get<Rule>('rule', rule.id);
     if (options.createOnly && previous)
       throw new DefinitionConflict('That directive ID already exists. Refresh and try again.');
@@ -47,7 +47,7 @@ export function saveRule(
     store.put('rule', rule);
     store.event('rule.saved', rule.name);
     return rule;
-  })();
+  });
 }
 
 function assertPresetUnchanged(current: Preset | undefined, expected: Preset): void {
@@ -81,13 +81,13 @@ export function removePreset(store: Store, id: string, input: unknown): { remove
     .strict()
     .parse(input ?? {});
   if (expected && expected.id !== id) throw new Error('Definition ID does not match its route.');
-  return store.db.transaction(() => {
+  return store.transaction(() => {
     if (expected) assertPresetUnchanged(store.get<Preset>('preset', id), expected);
     if (store.list<Preset>('preset').some((preset) => preset.parentId === id))
       throw new Error('Reassign child presets before removing this parent.');
     store.remove('preset', id);
     return { removed: true as const };
-  })();
+  });
 }
 export function removeRule(store: Store, id: string, input: unknown): { removed: true } {
   const { expected } = z
@@ -95,9 +95,9 @@ export function removeRule(store: Store, id: string, input: unknown): { removed:
     .strict()
     .parse(input ?? {});
   if (expected && expected.id !== id) throw new Error('Definition ID does not match its route.');
-  return store.db.transaction(() => {
+  return store.transaction(() => {
     if (expected) assertRuleUnchanged(store.get<Rule>('rule', id), expected);
     store.remove('rule', id);
     return { removed: true as const };
-  })();
+  });
 }

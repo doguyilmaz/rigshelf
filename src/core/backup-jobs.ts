@@ -56,47 +56,45 @@ export class BackupJobs {
     if (this.closed) throw new Error('The workbench is shutting down. Reopen it before syncing.');
     const review = savedBackupReview(this.store, reviewId);
     let begin = false;
-    const operation = this.store.db
-      .transaction(() => {
-        const existing = this.store.get<BackupOperation>('backup-operation', reviewId);
-        if (existing) return existing;
-        if (this.pending.size >= MAX_ACTIVE_BACKUPS)
-          throw new Error('Two backups are already active. Wait for one to finish.');
-        if (Date.parse(review.expiresAt) < Date.now())
-          throw new Error('This backup review expired. Prepare a new review.');
-        this.assertReview(review);
-        const other = pendingBackup(this.store, review.destinationIdentity);
-        if (other)
-          throw new Error(
-            'This destination has an unfinished backup. Check or retry that operation first.',
-          );
-        const createdAt = now();
-        const value: BackupOperation = {
-          sequence: 1,
-          id: review.id,
-          reviewId: review.id,
-          destinationId: review.destinationId,
-          destinationFingerprint: review.destinationFingerprint,
-          destinationIdentity: review.destinationIdentity,
-          destinationLabel: review.destinationLabel,
-          fingerprint: review.fingerprint,
-          manifestDigest: review.manifestDigest,
-          archiveDigest: review.archiveDigest,
-          archiveBytes: review.archiveBytes,
-          createdAt,
-          updatedAt: createdAt,
-          state: 'queued',
-          phase: 'preparing',
-          ownerPid: process.pid,
-          ownerSession: session,
-          expectedRevision: review.remote.revision,
-        };
-        this.store.put('backup-operation', value);
-        this.lock(value);
-        begin = true;
-        return value;
-      })
-      .immediate();
+    const operation = this.store.transaction(() => {
+      const existing = this.store.get<BackupOperation>('backup-operation', reviewId);
+      if (existing) return existing;
+      if (this.pending.size >= MAX_ACTIVE_BACKUPS)
+        throw new Error('Two backups are already active. Wait for one to finish.');
+      if (Date.parse(review.expiresAt) < Date.now())
+        throw new Error('This backup review expired. Prepare a new review.');
+      this.assertReview(review);
+      const other = pendingBackup(this.store, review.destinationIdentity);
+      if (other)
+        throw new Error(
+          'This destination has an unfinished backup. Check or retry that operation first.',
+        );
+      const createdAt = now();
+      const value: BackupOperation = {
+        sequence: 1,
+        id: review.id,
+        reviewId: review.id,
+        destinationId: review.destinationId,
+        destinationFingerprint: review.destinationFingerprint,
+        destinationIdentity: review.destinationIdentity,
+        destinationLabel: review.destinationLabel,
+        fingerprint: review.fingerprint,
+        manifestDigest: review.manifestDigest,
+        archiveDigest: review.archiveDigest,
+        archiveBytes: review.archiveBytes,
+        createdAt,
+        updatedAt: createdAt,
+        state: 'queued',
+        phase: 'preparing',
+        ownerPid: process.pid,
+        ownerSession: session,
+        expectedRevision: review.remote.revision,
+      };
+      this.store.put('backup-operation', value);
+      this.lock(value);
+      begin = true;
+      return value;
+    });
     if (begin) this.launch(operation, false);
     return operation;
   }
@@ -114,32 +112,30 @@ export class BackupJobs {
       throw new Error('This backup is still running in another process.');
     if (!acknowledgeFrozen)
       throw new Error('Review and acknowledge the frozen Snapshot before retrying this operation.');
-    operation = this.store.db
-      .transaction(() => {
-        const current = backupOperation(this.store, id);
-        if (['published', 'noop', 'cancelled', 'awaiting-merge'].includes(current.state))
-          throw new Error('This operation no longer needs a retry. Refresh its status.');
-        if (['queued', 'running', 'cancelling'].includes(current.state) && liveOwner(current))
-          throw new Error('This backup is still running in another process.');
-        this.assertDestination(current);
-        const other = pendingBackup(this.store, current.destinationIdentity);
-        if (other && other.id !== id)
-          throw new Error('Another operation is pending for this destination.');
-        const value = {
-          ...current,
-          sequence: current.sequence + 1,
-          state: 'queued' as const,
-          ownerPid: process.pid,
-          ownerSession: session,
-          cancelRequested: false,
-          error: undefined,
-          updatedAt: now(),
-        };
-        this.store.put('backup-operation', value);
-        this.lock(value);
-        return value;
-      })
-      .immediate();
+    operation = this.store.transaction(() => {
+      const current = backupOperation(this.store, id);
+      if (['published', 'noop', 'cancelled', 'awaiting-merge'].includes(current.state))
+        throw new Error('This operation no longer needs a retry. Refresh its status.');
+      if (['queued', 'running', 'cancelling'].includes(current.state) && liveOwner(current))
+        throw new Error('This backup is still running in another process.');
+      this.assertDestination(current);
+      const other = pendingBackup(this.store, current.destinationIdentity);
+      if (other && other.id !== id)
+        throw new Error('Another operation is pending for this destination.');
+      const value = {
+        ...current,
+        sequence: current.sequence + 1,
+        state: 'queued' as const,
+        ownerPid: process.pid,
+        ownerSession: session,
+        cancelRequested: false,
+        error: undefined,
+        updatedAt: now(),
+      };
+      this.store.put('backup-operation', value);
+      this.lock(value);
+      return value;
+    });
     this.launch(operation, true);
     return operation;
   }
@@ -162,30 +158,28 @@ export class BackupJobs {
     if (this.pending.has(id)) return this.wait(id);
     if (this.pending.size >= MAX_ACTIVE_BACKUPS)
       throw new Error('Two backups are already active. Wait for one to finish.');
-    const previous = this.store.db
-      .transaction(() => {
-        const current = this.get(id);
-        this.assertDestination(current);
-        if (['queued', 'running', 'cancelling'].includes(current.state) && liveOwner(current))
-          throw new Error('This backup is active in another process.');
-        if (!['awaiting-merge', 'uncertain'].includes(current.state))
-          throw new Error('This backup has no pending remote action.');
-        const owned = {
-          ...current,
-          sequence: current.sequence + 1,
-          state: 'running' as const,
-          phase,
-          ownerPid: process.pid,
-          ownerSession: session,
-          cancelRequested: false,
-          error: undefined,
-          updatedAt: now(),
-        };
-        this.lock(owned);
-        this.store.put('backup-operation', owned);
-        return current;
-      })
-      .immediate();
+    const previous = this.store.transaction(() => {
+      const current = this.get(id);
+      this.assertDestination(current);
+      if (['queued', 'running', 'cancelling'].includes(current.state) && liveOwner(current))
+        throw new Error('This backup is active in another process.');
+      if (!['awaiting-merge', 'uncertain'].includes(current.state))
+        throw new Error('This backup has no pending remote action.');
+      const owned = {
+        ...current,
+        sequence: current.sequence + 1,
+        state: 'running' as const,
+        phase,
+        ownerPid: process.pid,
+        ownerSession: session,
+        cancelRequested: false,
+        error: undefined,
+        updatedAt: now(),
+      };
+      this.lock(owned);
+      this.store.put('backup-operation', owned);
+      return current;
+    });
     const controller = new AbortController();
     const promise = Promise.resolve().then(async () => {
       try {
@@ -251,15 +245,13 @@ export class BackupJobs {
     patch: Partial<BackupOperation>,
     expectedSequence?: number,
   ): BackupOperation {
-    return this.store.db
-      .transaction(() => {
-        const current = backupOperation(this.store, id);
-        if (expectedSequence !== undefined && current.sequence !== expectedSequence) return current;
-        const value = { ...current, ...patch, sequence: current.sequence + 1, updatedAt: now() };
-        this.store.put('backup-operation', value);
-        return value;
-      })
-      .immediate();
+    return this.store.transaction(() => {
+      const current = backupOperation(this.store, id);
+      if (expectedSequence !== undefined && current.sequence !== expectedSequence) return current;
+      const value = { ...current, ...patch, sequence: current.sequence + 1, updatedAt: now() };
+      this.store.put('backup-operation', value);
+      return value;
+    });
   }
   private assertDestination(
     operation: Pick<BackupOperation, 'destinationId' | 'destinationFingerprint'>,
@@ -293,19 +285,17 @@ export class BackupJobs {
       );
   }
   private checkpoint(id: string, patch: BackupCheckpoint): void {
-    this.store.db
-      .transaction(() => {
-        const current = backupOperation(this.store, id);
-        if (current.ownerSession !== session || current.cancelRequested)
-          throw new Error('Backup cancelled.');
-        this.store.put('backup-operation', {
-          ...current,
-          ...patch,
-          sequence: current.sequence + 1,
-          updatedAt: now(),
-        });
-      })
-      .immediate();
+    this.store.transaction(() => {
+      const current = backupOperation(this.store, id);
+      if (current.ownerSession !== session || current.cancelRequested)
+        throw new Error('Backup cancelled.');
+      this.store.put('backup-operation', {
+        ...current,
+        ...patch,
+        sequence: current.sequence + 1,
+        updatedAt: now(),
+      });
+    });
   }
   private async artifact(
     operation: BackupOperation,
@@ -325,14 +315,14 @@ export class BackupJobs {
         // Missing/corrupt stages are never overwritten; exact reconstruction still uses exclusive writes.
       }
     }
-    const artifact = this.store.db.transaction(() =>
+    const artifact = this.store.transaction(() =>
       createBackupArtifact(this.store, {
         id: review.id,
         createdAt: review.createdAt,
         fingerprint: review.fingerprint,
         previous: review.remote.pointer?.manifestDigest || null,
       }),
-    )();
+    );
     if (
       artifact.pointer.manifestDigest !== operation.manifestDigest ||
       artifact.manifest.archiveDigest !== operation.archiveDigest
@@ -470,19 +460,17 @@ export class BackupJobs {
   }
   async cancel(id: string): Promise<BackupOperation> {
     this.get(id);
-    const operation = this.store.db
-      .transaction(() => {
-        const current = backupOperation(this.store, id);
-        if (current.state === 'awaiting-merge')
-          throw new Error('Close the backup PR explicitly before cancelling this operation.');
-        if (current.state === 'uncertain')
-          throw new Error(
-            'Check remote status or retry this frozen Snapshot before cancelling an uncertain operation.',
-          );
-        if (!['queued', 'running', 'cancelling'].includes(current.state)) return current;
-        return this.update(id, { state: 'cancelling', cancelRequested: true });
-      })
-      .immediate();
+    const operation = this.store.transaction(() => {
+      const current = backupOperation(this.store, id);
+      if (current.state === 'awaiting-merge')
+        throw new Error('Close the backup PR explicitly before cancelling this operation.');
+      if (current.state === 'uncertain')
+        throw new Error(
+          'Check remote status or retry this frozen Snapshot before cancelling an uncertain operation.',
+        );
+      if (!['queued', 'running', 'cancelling'].includes(current.state)) return current;
+      return this.update(id, { state: 'cancelling', cancelRequested: true });
+    });
     if (operation.state !== 'cancelling') return operation;
     this.pending.get(id)?.controller.abort();
     await this.pending.get(id)?.promise;

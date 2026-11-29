@@ -8,7 +8,7 @@ import { Catalog } from '../src/services/Catalog';
 import { Secrets } from '../src/services/Secrets';
 import { Updates } from '../src/services/Updates';
 import { updateGroups } from '../src/services/update-status';
-import { fixture } from './helpers';
+import { fixture, setUpdatedAt } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -48,12 +48,8 @@ async function setup() {
   const newer = saveSkill(data.store, skill('2'), packed('2'), upstream, {
     upstreamPath: 'skills/demo',
   });
-  data.store.db
-    .query('UPDATE entries SET data = json_set(data, "$.updatedAt", ?) WHERE id = ?')
-    .run('2026-01-01T00:00:00.000Z', older.id);
-  data.store.db
-    .query('UPDATE entries SET data = json_set(data, "$.updatedAt", ?) WHERE id = ?')
-    .run('2026-02-01T00:00:00.000Z', newer.id);
+  setUpdatedAt(data.store, older.id, '2026-01-01T00:00:00.000Z');
+  setUpdatedAt(data.store, newer.id, '2026-02-01T00:00:00.000Z');
   const edited = saveSkill(data.store, skill('1-local-edit'), packed('1-local-edit'), local);
   const install = async (name: string, entryId: string, version: string) => {
     const path = join(data.project, '.claude', 'skills', name);

@@ -8,7 +8,7 @@ import { Catalog } from '../src/services/Catalog';
 import { Secrets } from '../src/services/Secrets';
 import { Updates } from '../src/services/Updates';
 import { updateGroups } from '../src/services/update-status';
-import { fixture } from './helpers';
+import { fixture, setUpdatedAt } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -54,10 +54,7 @@ async function setup() {
     requirements: '',
   };
   data.store.put('project', project);
-  const setTime = (id: string, at: string) =>
-    data.store.db
-      .query('UPDATE entries SET data = json_set(data, "$.updatedAt", ?) WHERE id = ?')
-      .run(at, id);
+  const setTime = (id: string, at: string) => setUpdatedAt(data.store, id, at);
   const aliceOld = saveSkill(
     data.store,
     skill('alice v1'),
@@ -198,9 +195,7 @@ test('after an update a fresh scan sees the copy as current', async () => {
     alice,
   );
   const newer = saveSkill(data.store, skill('alice v2'), files('alice v2'), alice);
-  data.store.db
-    .query('UPDATE entries SET data = json_set(data, "$.updatedAt", ?) WHERE id = ?')
-    .run('2026-01-01T00:00:00.000Z', older.id);
+  setUpdatedAt(data.store, older.id, '2026-01-01T00:00:00.000Z');
   await mkdir(join(data.project, '.git'));
   await writeFile(join(data.project, 'package.json'), JSON.stringify({ name: 'app' }));
   const folder = join(data.project, '.claude/skills/shared-name');

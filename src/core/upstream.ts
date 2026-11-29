@@ -104,21 +104,19 @@ function recordEvidence(
   evidence: Pick<Source, 'status'> & Partial<Pick<Source, 'latestRef' | 'repository'>>,
   error?: string,
 ): Source {
-  return store.db
-    .transaction(() => {
-      const current = currentSource(store, expected);
-      if (current.checkedAt && current.checkedAt > startedAt) return current;
-      const notes = current.notes.replace(/\nLast check:[^\n]*/g, '');
-      const updated = {
-        ...current,
-        ...evidence,
-        checkedAt: now(),
-        notes: error ? `${notes}\nLast check: ${error}` : notes,
-      };
-      store.put('source', updated);
-      return updated;
-    })
-    .immediate();
+  return store.transaction(() => {
+    const current = currentSource(store, expected);
+    if (current.checkedAt && current.checkedAt > startedAt) return current;
+    const notes = current.notes.replace(/\nLast check:[^\n]*/g, '');
+    const updated = {
+      ...current,
+      ...evidence,
+      checkedAt: now(),
+      notes: error ? `${notes}\nLast check: ${error}` : notes,
+    };
+    store.put('source', updated);
+    return updated;
+  });
 }
 
 export async function checkSource(store: Store, id: string): Promise<Source> {
@@ -235,26 +233,23 @@ export async function discoverSourceSkills(
       /* Optional metadata; pinning and import remain available. */
     }
   }
-  store.db
-    .transaction(() => {
-      const source = currentSource(store, tree.source);
-      // A newer check may have observed a different revision while this tree was loading.
-      if (source.latestRef !== tree.ref)
-        throw new Error('Source revision changed. Check it again.');
-      if (repository) source.repository = repository;
-      source.skillCount = skills.length;
-      source.categories = [
-        ...new Set([...(source.categories || []), ...(skills.length ? ['skills'] : [])]),
-      ];
-      if (skills.length && !source.recipe) {
-        source.recipe = `bunx skills add ${tree.repo}`;
-        source.recipeKind = 'suggested';
-      }
-      if (!skills.length && source.recipeKind === 'suggested') source.recipe = '';
-      store.put('source', source);
-      store.put('source-index', { id, ref: tree.ref, skills, checkedAt: now() });
-    })
-    .immediate();
+  store.transaction(() => {
+    const source = currentSource(store, tree.source);
+    // A newer check may have observed a different revision while this tree was loading.
+    if (source.latestRef !== tree.ref) throw new Error('Source revision changed. Check it again.');
+    if (repository) source.repository = repository;
+    source.skillCount = skills.length;
+    source.categories = [
+      ...new Set([...(source.categories || []), ...(skills.length ? ['skills'] : [])]),
+    ];
+    if (skills.length && !source.recipe) {
+      source.recipe = `bunx skills add ${tree.repo}`;
+      source.recipeKind = 'suggested';
+    }
+    if (!skills.length && source.recipeKind === 'suggested') source.recipe = '';
+    store.put('source', source);
+    store.put('source-index', { id, ref: tree.ref, skills, checkedAt: now() });
+  });
   return skills;
 }
 
@@ -354,17 +349,15 @@ async function importSkillFromTree(
   }
   const skillFile = files.find((file) => file.path === 'SKILL.md');
   if (!skillFile) throw new Error('Missing skill snapshot');
-  const entry = store.db
-    .transaction(() =>
-      saveSkill(
-        store,
-        Buffer.from(skillFile.content, 'base64').toString('utf8'),
-        files,
-        currentSource(store, tree.source),
-        { upstreamPath: root.replace(/\/$/, ''), upstreamRef: tree.ref, findings },
-      ),
-    )
-    .immediate();
+  const entry = store.transaction(() =>
+    saveSkill(
+      store,
+      Buffer.from(skillFile.content, 'base64').toString('utf8'),
+      files,
+      currentSource(store, tree.source),
+      { upstreamPath: root.replace(/\/$/, ''), upstreamRef: tree.ref, findings },
+    ),
+  );
   store.event('source.imported', `Snapshot imported: ${entry.name} @ ${tree.ref.slice(0, 8)}`);
   return entry;
 }

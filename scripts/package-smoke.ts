@@ -240,7 +240,7 @@ async function check(archive: string): Promise<void> {
     'Packaged help missing.',
   );
   assert(
-    !(await Bun.file(join(environment.RIGSHELF_DATA_DIR, 'catalog.sqlite')).exists()),
+    !(await Bun.file(join(environment.RIGSHELF_DATA_DIR, 'library', 'manifest.json')).exists()),
     'Version/help created catalog state.',
   );
   const doctor = JSON.parse(await command(executable, ['doctor']));

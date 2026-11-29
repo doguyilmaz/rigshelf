@@ -18,6 +18,12 @@ export interface EmbeddingChoice {
   model: string;
 }
 
+/** Vectors for one embedding model, keyed by asset id; vectors are base64 Float32 arrays. */
+interface EmbeddingIndex {
+  id: string;
+  items: Record<string, { hash: string; vector: string }>;
+}
+
 export interface EmbeddingStatus {
   choice?: EmbeddingChoice;
   indexed: number;
@@ -61,9 +67,8 @@ export class Embeddings extends Context.Service<
       const { store } = yield* Catalog;
       const assets = yield* Assets;
       const secrets = yield* Secrets;
-      store.db.exec(
-        'CREATE TABLE IF NOT EXISTS embeddings (asset_id TEXT PRIMARY KEY, model TEXT NOT NULL, text_hash TEXT NOT NULL, vector BLOB NOT NULL)',
-      );
+      const indexOf = (modelName: string) =>
+        store.get<EmbeddingIndex>('embedding-index', modelName) ?? { id: modelName, items: {} };
       const choice = () => store.get<EmbeddingChoice>('embedding-choice', 'main');
       let cache: { model: string; rows: { id: string; vector: Float32Array }[] } | undefined;
 
@@ -98,19 +103,15 @@ export class Embeddings extends Context.Service<
 
       const load = (modelName: string) => {
         if (cache?.model === modelName) return cache;
-        const rows = (
-          store.db
-            .query('SELECT asset_id AS id, vector FROM embeddings WHERE model = ?')
-            .all(modelName) as { id: string; vector: Uint8Array }[]
-        ).map((row) => ({
-          id: row.id,
-          vector: new Float32Array(
-            row.vector.buffer.slice(
-              row.vector.byteOffset,
-              row.vector.byteOffset + row.vector.byteLength,
+        const rows = Object.entries(indexOf(modelName).items).map(([id, item]) => {
+          const bytes = Buffer.from(item.vector, 'base64');
+          return {
+            id,
+            vector: new Float32Array(
+              bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
             ),
-          ),
-        }));
+          };
+        });
         cache = { model: modelName, rows };
         return cache;
       };
@@ -120,11 +121,7 @@ export class Embeddings extends Context.Service<
           const selected = choice();
           const total = (yield* assets.all()).filter((asset) => !asset.summary.bundled).length;
           const indexed = selected
-            ? (
-                store.db
-                  .query('SELECT count(*) AS count FROM embeddings WHERE model = ?')
-                  .get(`${selected.provider}/${selected.model}`) as { count: number }
-              ).count
+            ? Object.keys(indexOf(`${selected.provider}/${selected.model}`).items).length
             : 0;
           return { choice: selected, indexed, total };
         });
@@ -143,24 +140,12 @@ export class Embeddings extends Context.Service<
           const selected = choice();
           if (!selected) return yield* fail('Choose an embedding model in Settings first.');
           const key = `${selected.provider}/${selected.model}`;
-          const existing = new Map(
-            (
-              store.db
-                .query('SELECT asset_id AS id, text_hash AS hash FROM embeddings WHERE model = ?')
-                .all(key) as {
-                id: string;
-                hash: string;
-              }[]
-            ).map((row) => [row.id, row.hash]),
-          );
+          const index = indexOf(key);
           const pending = (yield* assets.all())
             .filter((asset) => !asset.summary.bundled)
             .map((asset) => ({ id: asset.summary.id, text: textOf(asset.summary) }))
-            .filter((item) => existing.get(item.id) !== hash(item.text));
+            .filter((item) => index.items[item.id]?.hash !== hash(item.text));
           const layer = yield* model(selected);
-          const insert = store.db.query(
-            'INSERT INTO embeddings(asset_id, model, text_hash, vector) VALUES(?,?,?,?) ON CONFLICT(asset_id) DO UPDATE SET model=excluded.model, text_hash=excluded.text_hash, vector=excluded.vector',
-          );
           for (let offset = 0; offset < pending.length; offset += BATCH) {
             const batch = pending.slice(offset, offset + BATCH);
             const response = yield* EmbeddingModel.EmbeddingModel.use((embedder) =>
@@ -173,17 +158,14 @@ export class Embeddings extends Context.Service<
                 ),
               ),
             );
-            store.db.transaction(() => {
-              response.embeddings.forEach((embedding, index) => {
-                const item = batch[index];
-                insert.run(
-                  item.id,
-                  key,
-                  hash(item.text),
-                  new Uint8Array(new Float32Array(embedding.vector).buffer),
-                );
-              });
-            })();
+            response.embeddings.forEach((embedding, position) => {
+              const item = batch[position];
+              index.items[item.id] = {
+                hash: hash(item.text),
+                vector: Buffer.from(new Float32Array(embedding.vector).buffer).toString('base64'),
+              };
+            });
+            store.put('embedding-index', index);
           }
           cache = undefined;
           return pending.length;

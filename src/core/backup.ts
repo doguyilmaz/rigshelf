@@ -155,7 +155,7 @@ export function exportLibrary(store: Store) {
 }
 
 export function importLibrary(store: Store, raw: unknown, apply = false): ImportReview {
-  if (apply) return store.db.transaction(() => validateLibraryImport(store, raw, true)).immediate();
+  if (apply) return store.transaction(() => validateLibraryImport(store, raw, true));
   return validateLibraryImport(store, raw, false);
 }
 
@@ -268,7 +268,7 @@ function validateLibraryImport(store: Store, raw: unknown, apply: boolean): Impo
   if (apply && conflicts.length)
     throw new Error('Import has conflicting records. Rename or reconcile them first.');
   if (apply)
-    store.db.transaction(() => {
+    store.transaction(() => {
       for (const source of bundle.sources)
         if (!store.get('source', source.id)) store.put('source', source);
       for (const { entry: rawEntry, files } of bundle.entries) {
@@ -287,7 +287,7 @@ function validateLibraryImport(store: Store, raw: unknown, apply: boolean): Impo
       for (const preset of bundle.presets) store.put('preset', preset);
       for (const rule of bundle.rules) store.put('rule', rule);
       store.event('library.imported', `${bundle.entries.length} entries imported`);
-    })();
+    });
   return {
     entries: bundle.entries.length,
     sources: bundle.sources.length,

@@ -262,13 +262,13 @@ export function startServer(
     });
   }
   try {
-    token = store.db.transaction(() => {
+    token = store.transaction(() => {
       const saved = store.get<{ id: string; token: string }>('local-ui-access', 'main');
       if (!options.resetAccess && saved && /^[a-f0-9]{64}$/.test(saved.token)) return saved.token;
       const next = randomBytes(32).toString('hex');
       store.put('local-ui-access', { id: 'main', token: next });
       return next;
-    })();
+    });
   } catch (error) {
     void server.stop(true);
     throw error;

@@ -32,7 +32,7 @@ test('portable import validates and writes under one database reservation, prese
   data.store.put('rule', rule);
   const bundle = exportLibrary(data.store);
   const other = new Store(data.store.directory);
-  other.db.exec('PRAGMA busy_timeout=0');
+  other.busyTimeoutMs = 0;
   cleanups.push(async () => other.close());
   const newer = { ...rule, content: 'Concurrent authored guidance' };
   const read = data.store.get.bind(data.store);

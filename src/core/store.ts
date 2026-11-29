@@ -1,153 +1,283 @@
-import { Database } from 'bun:sqlite';
-import { chmodSync, mkdirSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  chmodSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { defaultDataDirectory } from './data-directory';
 import { entryMetadata } from './entry-view';
 import type { Entry, Installation, PackedFile, Plan, Project, Settings, Source } from './model';
-import { SCHEMA_VERSION, SettingsSchema } from './model';
+import { SettingsSchema } from './model';
 import { now } from './safety';
 
+/**
+ * The private library is a folder of plain JSON and Markdown files — no database. One folder per
+ * record type, one file per record, so it can be inspected, diffed, backed up or synced as files.
+ */
+const FORMAT = 1;
+const LIBRARY = 'library';
+const LOCK_STALE_MS = 30_000;
+const MAX_EVENTS = 2000;
+const sleeper = new Int32Array(new SharedArrayBuffer(4));
+
+interface Manifest {
+  format: number;
+  revision: number;
+  eventSeq: number;
+  migratedFrom?: string;
+}
+
+/** Stable, filesystem-safe file name for any id; long ids fall back to a hash. */
+function fileName(id: string, extension: string): string {
+  const encoded = encodeURIComponent(id).replace(/\./g, '%2E').replace(/\*/g, '%2A');
+  return encoded.length <= 180
+    ? `${encoded}${extension}`
+    : `h-${createHash('sha256').update(id).digest('hex')}${extension}`;
+}
+
+export class StoreLockedError extends Error {
+  constructor() {
+    super('The library is locked by another Rigshelf process. Try again in a moment.');
+    this.name = 'StoreLockedError';
+  }
+}
+
 export class Store {
-  readonly db: Database;
   readonly directory: string;
+  /** How long a write waits for another process holding the library lock. */
+  busyTimeoutMs = 5000;
+  private readonly root: string;
+  private closed = false;
+  private depth = 0;
+  private journal = new Map<string, Buffer | null>();
+  private seen = '';
+  private revisionValue = 0;
+  private records = new Map<string, Map<string, string>>();
+  private entryCache?: Map<string, string>;
+  private installationCache?: Map<string, string>;
+
   constructor(directory = defaultDataDirectory()) {
     this.directory = directory;
-    mkdirSync(directory, { recursive: true, mode: 0o700 });
-    this.db = new Database(join(directory, 'catalog.sqlite'), { create: true, strict: true });
-    chmodSync(join(directory, 'catalog.sqlite'), 0o600);
-    this.db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;');
-    const version = this.db.query('PRAGMA user_version').get() as { user_version: number };
-    if (version.user_version > SCHEMA_VERSION)
-      throw new Error('Catalog is newer than this application. Upgrade Rigshelf.');
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS records (type TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(type,id));
-      CREATE TABLE IF NOT EXISTS entries (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, source_id TEXT NOT NULL, data TEXT NOT NULL, body TEXT NOT NULL);
-      CREATE INDEX IF NOT EXISTS entries_source ON entries(source_id);
-      CREATE TABLE IF NOT EXISTS files (entry_id TEXT NOT NULL, path TEXT NOT NULL, content TEXT NOT NULL, executable INTEGER NOT NULL, PRIMARY KEY(entry_id,path));
-      CREATE TABLE IF NOT EXISTS installations (path TEXT PRIMARY KEY, entry_id TEXT NOT NULL, project_id TEXT, data TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL);
-      PRAGMA user_version=1;
-    `);
+    this.root = join(directory, LIBRARY);
+    mkdirSync(this.root, { recursive: true, mode: 0o700 });
+    chmodSync(this.root, 0o700);
+    const manifest = this.readManifest();
+    if (!manifest) this.initialize();
+    else if (manifest.format > FORMAT)
+      throw new Error('Library is newer than this application. Upgrade Rigshelf.');
+    this.refresh();
   }
+
   close(): void {
-    this.db.close();
+    this.closed = true;
   }
+
+  /** Runs `fn` with the library locked; every file it wrote is restored if it throws. */
+  transaction<T>(fn: () => T): T {
+    this.open();
+    if (this.depth > 0) {
+      this.depth++;
+      try {
+        return fn();
+      } finally {
+        this.depth--;
+      }
+    }
+    this.lock();
+    this.depth = 1;
+    this.journal = new Map();
+    try {
+      const result = fn();
+      if (this.journal.size) this.bump();
+      return result;
+    } catch (error) {
+      for (const [path, previous] of [...this.journal].reverse()) {
+        if (previous === null) rmSync(path, { force: true });
+        else this.writeRaw(path, previous);
+      }
+      this.dropCaches();
+      throw error;
+    } finally {
+      this.journal = new Map();
+      this.depth = 0;
+      this.unlock();
+    }
+  }
+
+  /** Changes whenever any process writes to the library. */
+  revision(): number {
+    this.refresh();
+    return this.revisionValue;
+  }
+
+  /** Count and size of entries, installations and the given record types; unrelated writes leave it alone. */
+  fingerprint(types: readonly string[]): string {
+    const measure = (values: Iterable<string>) => {
+      let count = 0;
+      let bytes = 0;
+      for (const value of values) {
+        count++;
+        bytes += value.length;
+      }
+      return `${count}:${bytes}`;
+    };
+    return [
+      measure(this.entriesMap().values()),
+      measure(this.installationsMap().values()),
+      ...types.map((type) => measure(this.recordsOf(type).values())),
+    ].join('|');
+  }
+
   get<T>(type: string, id: string): T | undefined {
-    const row = this.db.query('SELECT data FROM records WHERE type=? AND id=?').get(type, id) as {
-      data: string;
-    } | null;
-    return row ? (JSON.parse(row.data) as T) : undefined;
+    const raw = this.recordsOf(type).get(id);
+    return raw === undefined ? undefined : (JSON.parse(raw) as T);
   }
   list<T>(type: string): T[] {
-    return (
-      this.db.query('SELECT data FROM records WHERE type=? ORDER BY id').all(type) as {
-        data: string;
-      }[]
-    ).map((row) => JSON.parse(row.data) as T);
+    return [...this.recordsOf(type)]
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .map(([, raw]) => JSON.parse(raw) as T);
   }
   put<T extends { id: string }>(type: string, value: T): void {
-    this.db
-      .query(
-        'INSERT INTO records(type,id,data) VALUES(?,?,?) ON CONFLICT(type,id) DO UPDATE SET data=excluded.data',
-      )
-      .run(type, value.id, JSON.stringify(value));
+    const raw = JSON.stringify(value);
+    this.write(() => {
+      this.writeFile(join(this.root, 'records', type, fileName(value.id, '.json')), raw);
+      this.recordsOf(type).set(value.id, raw);
+    });
   }
   remove(type: string, id: string): void {
-    this.db.query('DELETE FROM records WHERE type=? AND id=?').run(type, id);
+    this.write(() => {
+      this.removeFile(join(this.root, 'records', type, fileName(id, '.json')));
+      this.recordsOf(type).delete(id);
+    });
   }
+
   entries(includeArchived = false): Omit<Entry, 'body'>[] {
-    return (
-      this.db.query('SELECT data FROM entries ORDER BY name COLLATE NOCASE').all() as {
-        data: string;
-      }[]
-    )
-      .map((row) => JSON.parse(row.data) as Omit<Entry, 'body'>)
+    return [...this.entriesMap().values()]
+      .map((raw) => JSON.parse(raw) as Omit<Entry, 'body'>)
+      .sort((left, right) => {
+        const a = left.name.toLowerCase();
+        const b = right.name.toLowerCase();
+        return a < b ? -1 : a > b ? 1 : 0;
+      })
       .map(entryMetadata)
       .filter((entry) => includeArchived || !entry.archived);
   }
   entry(id: string): Entry | undefined {
-    const row = this.db.query('SELECT data,body FROM entries WHERE id=?').get(id) as {
-      data: string;
-      body: string;
-    } | null;
-    return row ? ({ ...JSON.parse(row.data), body: row.body } as Entry) : undefined;
+    const raw = this.entriesMap().get(id);
+    if (raw === undefined) return undefined;
+    const body = this.readText(join(this.root, 'entries', fileName(id, '.md'))) ?? '';
+    return { ...JSON.parse(raw), body } as Entry;
   }
   saveEntry(entry: Entry, files: PackedFile[] = []): void {
     const { body, ...metadata } = entry;
-    this.db.transaction(() => {
-      this.db
-        .query(
-          'INSERT INTO entries(id,name,kind,source_id,data,body) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,kind=excluded.kind,source_id=excluded.source_id,data=excluded.data,body=excluded.body',
-        )
-        .run(entry.id, entry.name, entry.kind, entry.sourceId, JSON.stringify(metadata), body);
-      if (files.length) {
-        this.db.query('DELETE FROM files WHERE entry_id=?').run(entry.id);
-        for (const file of files)
-          this.db
-            .query('INSERT INTO files VALUES(?,?,?,?)')
-            .run(entry.id, file.path, file.content, Number(file.executable));
-      }
-    })();
+    const raw = JSON.stringify(metadata);
+    this.write(() => {
+      this.writeFile(join(this.root, 'entries', fileName(entry.id, '.json')), raw);
+      this.writeFile(join(this.root, 'entries', fileName(entry.id, '.md')), body);
+      if (files.length)
+        this.writeFile(
+          join(this.root, 'files', fileName(entry.id, '.json')),
+          JSON.stringify(
+            [...files]
+              .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0))
+              .map((file) => ({
+                path: file.path,
+                content: file.content,
+                executable: file.executable,
+              })),
+          ),
+        );
+      this.entriesMap().set(entry.id, raw);
+    });
   }
   files(id: string): PackedFile[] {
-    return (
-      this.db
-        .query('SELECT path,content,executable FROM files WHERE entry_id=? ORDER BY path')
-        .all(id) as { path: string; content: string; executable: number }[]
-    ).map((row) => ({ ...row, executable: Boolean(row.executable) }));
+    this.open();
+    const raw = this.readText(join(this.root, 'files', fileName(id, '.json')));
+    return raw ? (JSON.parse(raw) as PackedFile[]) : [];
   }
   fileMetadata(id: string): { path: string; bytes: number; executable: boolean }[] {
-    return (
-      this.db
-        .query(
-          "SELECT path, (length(content)*3/4) - CASE WHEN substr(content,-2)='==' THEN 2 WHEN substr(content,-1)='=' THEN 1 ELSE 0 END AS bytes, executable FROM files WHERE entry_id=? ORDER BY path",
-        )
-        .all(id) as { path: string; bytes: number; executable: number }[]
-    ).map((row) => ({ ...row, executable: Boolean(row.executable) }));
+    return this.files(id).map((file) => ({
+      path: file.path,
+      bytes:
+        Math.floor((file.content.length * 3) / 4) -
+        (file.content.endsWith('==') ? 2 : file.content.endsWith('=') ? 1 : 0),
+      executable: file.executable,
+    }));
   }
   fileAt(id: string, index: number): PackedFile | undefined {
-    const row = this.db
-      .query(
-        'SELECT path,content,executable FROM files WHERE entry_id=? ORDER BY path LIMIT 1 OFFSET ?',
-      )
-      .get(id, index) as { path: string; content: string; executable: number } | null;
-    return row ? { ...row, executable: Boolean(row.executable) } : undefined;
+    return this.files(id)[index];
   }
   deleteEntry(id: string): void {
-    this.db.transaction(() => {
-      this.db.query('DELETE FROM files WHERE entry_id=?').run(id);
-      this.db.query('DELETE FROM entries WHERE id=?').run(id);
-      this.db.query('DELETE FROM installations WHERE entry_id=?').run(id);
-    })();
+    this.write(() => {
+      this.removeFile(join(this.root, 'files', fileName(id, '.json')));
+      this.removeFile(join(this.root, 'entries', fileName(id, '.json')));
+      this.removeFile(join(this.root, 'entries', fileName(id, '.md')));
+      this.entriesMap().delete(id);
+      for (const [path, raw] of [...this.installationsMap()])
+        if ((JSON.parse(raw) as Installation).entryId === id) this.dropInstallation(path);
+    });
   }
+
   installation(value: Installation): void {
-    this.db
-      .query(
-        'INSERT INTO installations VALUES(?,?,?,?) ON CONFLICT(path) DO UPDATE SET entry_id=excluded.entry_id,project_id=excluded.project_id,data=excluded.data',
-      )
-      .run(value.path, value.entryId, value.projectId, JSON.stringify(value));
+    const raw = JSON.stringify(value);
+    this.write(() => {
+      this.writeFile(join(this.root, 'installations', fileName(value.path, '.json')), raw);
+      this.installationsMap().set(value.path, raw);
+    });
   }
   installations(): Installation[] {
-    return (this.db.query('SELECT data FROM installations').all() as { data: string }[]).map(
-      (row) => JSON.parse(row.data) as Installation,
-    );
+    return [...this.installationsMap().values()].map((raw) => JSON.parse(raw) as Installation);
   }
   removeInstallation(path: string): void {
-    this.db.query('DELETE FROM installations WHERE path=?').run(path);
+    this.write(() => this.dropInstallation(path));
   }
+
   event(action: string, detail: string): void {
-    this.db
-      .query('INSERT INTO events(created_at,action,detail) VALUES(?,?,?)')
-      .run(now(), action, detail);
+    this.write(() => {
+      const manifest = this.readManifest()!;
+      const line = `${JSON.stringify({ id: manifest.eventSeq + 1, createdAt: now(), action, detail })}\n`;
+      const path = join(this.root, 'events.jsonl');
+      this.remember(path);
+      const existing = this.readText(path) ?? '';
+      const lines = existing ? existing.split('\n').filter(Boolean) : [];
+      if (lines.length >= MAX_EVENTS)
+        this.writeRaw(path, `${lines.slice(-MAX_EVENTS / 2).join('\n')}\n${line}`);
+      else {
+        const handle = openSync(path, 'a', 0o600);
+        try {
+          writeSync(handle, line);
+        } finally {
+          closeSync(handle);
+        }
+      }
+      this.writeManifest({ ...manifest, eventSeq: manifest.eventSeq + 1 });
+    });
   }
   events(): { id: number; createdAt: string; action: string; detail: string }[] {
-    return this.db
-      .query(
-        'SELECT id,created_at AS createdAt,action,detail FROM events ORDER BY id DESC LIMIT 100',
-      )
-      .all() as { id: number; createdAt: string; action: string; detail: string }[];
+    this.open();
+    const text = this.readText(join(this.root, 'events.jsonl')) ?? '';
+    return text
+      .split('\n')
+      .filter(Boolean)
+      .slice(-100)
+      .reverse()
+      .map(
+        (line) =>
+          JSON.parse(line) as { id: number; createdAt: string; action: string; detail: string },
+      );
   }
+
   sources(): Source[] {
     return this.list<Source>('source');
   }
@@ -155,21 +285,18 @@ export class Store {
     return this.list<Project>('project');
   }
   planReferences(id: string): boolean {
-    return Boolean(
-      this.db
-        .query(
-          "SELECT 1 FROM records, json_each(records.data,'$.entries') AS entry WHERE records.type='plan' AND json_extract(records.data,'$.status')!='rolled-back' AND entry.value=? LIMIT 1",
-        )
-        .get(id),
+    return this.list<Plan>('plan').some(
+      (plan) => plan.status !== 'rolled-back' && plan.entries.includes(id),
     );
   }
   planSummaries(): (Omit<Plan, 'changes'> & { fileCount: number })[] {
-    const rows = this.db
-      .query(
-        "SELECT json_remove(data,'$.changes','$.ownershipBefore','$.ownershipAfter') AS data, json_array_length(data,'$.changes') AS count FROM records WHERE type='plan' ORDER BY json_extract(data,'$.createdAt') DESC LIMIT 100",
-      )
-      .all() as { data: string; count: number }[];
-    return rows.map((row) => ({ ...JSON.parse(row.data), fileCount: row.count }));
+    return this.list<Plan>('plan')
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      .slice(0, 100)
+      .map(({ changes, ownershipBefore: _before, ownershipAfter: _after, ...rest }) => ({
+        ...rest,
+        fileCount: changes.length,
+      }));
   }
   settings(): Settings {
     return SettingsSchema.parse(
@@ -183,5 +310,260 @@ export class Store {
         discoveryQueries: [],
       },
     );
+  }
+
+  private open(): void {
+    if (this.closed) throw new Error('The library is closed.');
+  }
+
+  /** A single write outside a transaction still takes the lock and bumps the revision. */
+  private write(apply: () => void): void {
+    this.open();
+    if (this.depth > 0) apply();
+    else this.transaction(apply);
+  }
+
+  private recordsOf(type: string): Map<string, string> {
+    this.open();
+    this.refresh();
+    let map = this.records.get(type);
+    if (!map) {
+      map = new Map();
+      for (const raw of this.readFolder(join(this.root, 'records', type), '.json')) {
+        const id = (JSON.parse(raw) as { id: string }).id;
+        map.set(id, raw);
+      }
+      this.records.set(type, map);
+    }
+    return map;
+  }
+  private entriesMap(): Map<string, string> {
+    this.open();
+    this.refresh();
+    if (!this.entryCache) {
+      this.entryCache = new Map();
+      for (const raw of this.readFolder(join(this.root, 'entries'), '.json'))
+        this.entryCache.set((JSON.parse(raw) as { id: string }).id, raw);
+    }
+    return this.entryCache;
+  }
+  private installationsMap(): Map<string, string> {
+    this.open();
+    this.refresh();
+    if (!this.installationCache) {
+      this.installationCache = new Map();
+      for (const raw of this.readFolder(join(this.root, 'installations'), '.json'))
+        this.installationCache.set((JSON.parse(raw) as Installation).path, raw);
+    }
+    return this.installationCache;
+  }
+  private dropInstallation(path: string): void {
+    this.removeFile(join(this.root, 'installations', fileName(path, '.json')));
+    this.installationsMap().delete(path);
+  }
+
+  /** Reloads cached records when another process (or Store) changed the library. */
+  private refresh(): void {
+    const path = join(this.root, 'manifest.json');
+    let stamp = '';
+    try {
+      const info = statSync(path);
+      stamp = `${info.ino}:${info.mtimeMs}:${info.size}`;
+    } catch {
+      stamp = 'missing';
+    }
+    if (stamp === this.seen) return;
+    const manifest = this.readManifest();
+    if (manifest && manifest.revision !== this.revisionValue) {
+      this.dropCaches();
+      this.revisionValue = manifest.revision;
+    }
+    this.seen = stamp;
+  }
+  private dropCaches(): void {
+    this.records = new Map();
+    this.entryCache = undefined;
+    this.installationCache = undefined;
+  }
+  private bump(): void {
+    const manifest = this.readManifest() ?? { format: FORMAT, revision: 0, eventSeq: 0 };
+    const next = { ...manifest, revision: manifest.revision + 1 };
+    this.writeManifest(next);
+    this.revisionValue = next.revision;
+    const info = statSync(join(this.root, 'manifest.json'));
+    this.seen = `${info.ino}:${info.mtimeMs}:${info.size}`;
+  }
+
+  private lockPath(): string {
+    return join(this.root, '.lock');
+  }
+  private lock(): void {
+    const deadline = Date.now() + this.busyTimeoutMs;
+    for (;;) {
+      try {
+        const handle = openSync(this.lockPath(), 'wx', 0o600);
+        writeSync(handle, `${process.pid} ${Date.now()}`);
+        closeSync(handle);
+        return;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      }
+      if (this.staleLock()) {
+        rmSync(this.lockPath(), { force: true });
+        continue;
+      }
+      if (Date.now() >= deadline) throw new StoreLockedError();
+      Atomics.wait(sleeper, 0, 0, 10);
+    }
+  }
+  /** A lock is stale when its owner process is gone, or it was left empty for a while. */
+  private staleLock(): boolean {
+    try {
+      const pid = Number(readFileSync(this.lockPath(), 'utf8').split(' ')[0]);
+      if (!pid) return Date.now() - statSync(this.lockPath()).mtimeMs > LOCK_STALE_MS;
+      if (pid === process.pid) return false;
+      try {
+        process.kill(pid, 0);
+        return false;
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code === 'ESRCH';
+      }
+    } catch {
+      return false;
+    }
+  }
+  private unlock(): void {
+    rmSync(this.lockPath(), { force: true });
+  }
+
+  private readManifest(): Manifest | undefined {
+    const raw = this.readText(join(this.root, 'manifest.json'));
+    return raw ? (JSON.parse(raw) as Manifest) : undefined;
+  }
+  private writeManifest(manifest: Manifest): void {
+    this.writeRaw(join(this.root, 'manifest.json'), JSON.stringify(manifest));
+  }
+  private readText(path: string): string | undefined {
+    try {
+      return readFileSync(path, 'utf8');
+    } catch {
+      return undefined;
+    }
+  }
+  private readFolder(folder: string, extension: string): string[] {
+    let names: string[];
+    try {
+      names = readdirSync(folder);
+    } catch {
+      return [];
+    }
+    return names
+      .filter((name) => name.endsWith(extension))
+      .flatMap((name) => this.readText(join(folder, name)) ?? []);
+  }
+  private remember(path: string): void {
+    if (this.depth > 0 && !this.journal.has(path)) {
+      try {
+        this.journal.set(path, readFileSync(path));
+      } catch {
+        this.journal.set(path, null);
+      }
+    }
+  }
+  private writeFile(path: string, content: string): void {
+    this.remember(path);
+    this.writeRaw(path, content);
+  }
+  private removeFile(path: string): void {
+    this.remember(path);
+    rmSync(path, { force: true });
+  }
+  /** Atomic replace: readers in other processes never see a half-written file. */
+  private writeRaw(path: string, content: string | Buffer): void {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    const temporary = `${path}.${randomUUID()}.tmp`;
+    writeFileSync(temporary, content, { mode: 0o600 });
+    renameSync(temporary, path);
+  }
+
+  /** First start: create an empty library, or move an older catalog file into plain files. */
+  private initialize(): void {
+    this.lock();
+    try {
+      if (this.readManifest()) return;
+      const legacy = join(this.directory, 'catalog.sqlite');
+      if (existsSync(legacy))
+        migrateLegacyCatalog(legacy, this.root, (path, content) => this.writeRaw(path, content));
+      this.writeManifest({
+        format: FORMAT,
+        revision: 1,
+        eventSeq: existsSync(join(this.root, 'events.jsonl'))
+          ? (this.readText(join(this.root, 'events.jsonl')) ?? '').split('\n').filter(Boolean)
+              .length
+          : 0,
+        ...(existsSync(legacy) ? { migratedFrom: 'catalog.sqlite' } : {}),
+      });
+    } finally {
+      this.unlock();
+    }
+  }
+}
+
+/**
+ * One-time import of the catalog file earlier versions kept. Its records are never changed, and
+ * stays next to the new library so an older Rigshelf can still open it.
+ */
+function migrateLegacyCatalog(
+  path: string,
+  root: string,
+  write: (path: string, content: string) => void,
+): void {
+  const { Database } = require('bun:sqlite') as typeof import('bun:sqlite');
+  // Read/write so a WAL catalog can be opened; nothing is written, only the journal is checkpointed.
+  const legacy = new Database(path);
+  try {
+    for (const row of legacy.query('SELECT type, id, data FROM records').all() as {
+      type: string;
+      id: string;
+      data: string;
+    }[])
+      write(join(root, 'records', row.type, fileName(row.id, '.json')), row.data);
+    for (const row of legacy.query('SELECT id, data, body FROM entries').all() as {
+      id: string;
+      data: string;
+      body: string;
+    }[]) {
+      write(join(root, 'entries', fileName(row.id, '.json')), row.data);
+      write(join(root, 'entries', fileName(row.id, '.md')), row.body);
+    }
+    const files = new Map<string, PackedFile[]>();
+    for (const row of legacy
+      .query('SELECT entry_id, path, content, executable FROM files ORDER BY entry_id, path')
+      .all() as { entry_id: string; path: string; content: string; executable: number }[]) {
+      const list = files.get(row.entry_id) ?? [];
+      list.push({ path: row.path, content: row.content, executable: Boolean(row.executable) });
+      files.set(row.entry_id, list);
+    }
+    for (const [id, list] of files)
+      write(join(root, 'files', fileName(id, '.json')), JSON.stringify(list));
+    for (const row of legacy.query('SELECT path, data FROM installations').all() as {
+      path: string;
+      data: string;
+    }[])
+      write(join(root, 'installations', fileName(row.path, '.json')), row.data);
+    const events = (
+      legacy
+        .query(
+          `SELECT id, created_at AS createdAt, action, detail FROM events ORDER BY id DESC LIMIT ${MAX_EVENTS / 2}`,
+        )
+        .all() as { id: number }[]
+    ).reverse();
+    if (events.length)
+      write(
+        join(root, 'events.jsonl'),
+        `${events.map((event) => JSON.stringify(event)).join('\n')}\n`,
+      );
+  } finally {
+    legacy.close();
   }
 }

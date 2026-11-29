@@ -19,32 +19,33 @@ afterEach(async () => {
   mock.restore();
   for (const cleanup of cleanups.splice(0)) await cleanup();
 });
-test('a re-import cannot overwrite authored metadata committed by a concurrent catalog connection', async () => {
+test('a concurrent catalog connection cannot write while a re-import holds the library', async () => {
   const data = await setup();
   const original = sampleSkill(data.store, 'shared-snapshot');
   const source = data.store.get<Source>('source', original.sourceId)!;
   const files = data.store.files(original.id);
   const other = new Store(data.store.directory);
+  other.busyTimeoutMs = 0;
   cleanups.unshift(async () => other.close());
   const readEntry = data.store.entry.bind(data.store);
-  let interleaved = false;
+  let blocked = false;
   spyOn(data.store, 'entry').mockImplementation((id) => {
     const result = readEntry(id);
-    if (!interleaved && id === original.id) {
-      interleaved = true;
+    if (!blocked && id === original.id) {
       const edited = other.entry(id)!;
-      other.saveEntry({ ...edited, tags: ['authored-classification'], archived: true });
+      try {
+        other.saveEntry({ ...edited, tags: ['authored-classification'], archived: true });
+      } catch (failure) {
+        blocked = failure instanceof Error && failure.message.includes('locked');
+      }
     }
     return result;
   });
-  expect(() =>
-    saveSkill(data.store, original.body, files, source, {
-      custom: true,
-      upstreamRef: 'new-receipt',
-    }),
-  ).toThrow();
-  expect(interleaved).toBe(true);
+  saveSkill(data.store, original.body, files, source, { custom: true, upstreamRef: 'new-receipt' });
+  expect(blocked).toBe(true);
   mock.restore();
+  const edited = other.entry(original.id)!;
+  other.saveEntry({ ...edited, tags: ['authored-classification'], archived: true });
   expect(other.entry(original.id)?.tags).toEqual(['authored-classification']);
   expect(other.entry(original.id)?.archived).toBe(true);
   expect(other.files(original.id)).toEqual(files);

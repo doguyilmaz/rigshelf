@@ -56,3 +56,10 @@ export function sampleRule(store: Store, id = 'shared-guidance'): Rule {
   store.put('rule', rule);
   return rule;
 }
+
+/** Backdates an entry so update ordering can be tested without waiting. */
+export function setUpdatedAt(store: Store, id: string, at: string): void {
+  const entry = store.entry(id);
+  if (!entry) throw new Error(`Missing entry ${id}`);
+  store.saveEntry({ ...entry, updatedAt: at });
+}

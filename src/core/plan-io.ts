@@ -198,14 +198,14 @@ export async function executePlan(
     await syncOwnership(store, plan, direction);
     await syncInstallations(store, plan);
     plan.status = direction === 'apply' ? 'applied' : 'rolled-back';
-    store.db.transaction(() => {
+    store.transaction(() => {
       store.put('plan', plan);
       store.put('journal', { ...journal, state: 'complete', completedAt: now() });
       store.event(
         `${plan.purpose === 'document' ? 'document' : 'setup'}.${direction === 'apply' ? 'applied' : 'rolled-back'}`,
         `${plan.changes.length} files · ${plan.projectPath.split('/').at(-1)}`,
       );
-    })();
+    });
     return plan;
   } finally {
     await lock.close();
