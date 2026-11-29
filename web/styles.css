@@ -2145,7 +2145,7 @@ label {
   font-size: 10px;
   padding: 0 8px 13px;
 }
-.plan-files > button {
+.plan-files .plan-file {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2156,11 +2156,11 @@ label {
   border-radius: 4px;
   color: var(--muted);
 }
-.plan-files > button.active {
+.plan-files .plan-file.active {
   background: var(--accent-soft);
   color: var(--ink);
 }
-.plan-files > button > span:not(.badge) {
+.plan-files .plan-file > span:not(.badge) {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3153,7 +3153,7 @@ label {
   .plan-layout {
     grid-template-columns: 210px minmax(0, 1fr);
   }
-  .plan-files > button {
+  .plan-files .plan-file {
     font-size: 10px;
   }
   .modal-head,
@@ -3554,7 +3554,7 @@ label {
     border-bottom: 1px solid var(--line);
     max-height: 160px;
   }
-  .plan-files > button {
+  .plan-files .plan-file {
     font-size: 10px;
   }
   .plan-content pre {
@@ -4395,4 +4395,25 @@ label {
   align-items: center;
   justify-content: space-between;
   min-height: 52px;
+}
+
+.plan-files .plan-file > small {
+  color: var(--faint);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.plan-group > summary {
+  padding: 8px;
+  cursor: pointer;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.plan-group > summary small {
+  display: block;
+  padding-left: 14px;
+  color: var(--faint);
+  font-size: 10px;
+}
+.plan-group > .plan-file {
+  padding-left: 18px;
 }

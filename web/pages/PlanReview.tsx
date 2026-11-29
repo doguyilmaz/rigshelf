@@ -5,9 +5,47 @@ import { api, apiId, shortPath } from '../api';
 import { Badge, Button, Modal, Notice, Spinner } from '../components';
 import { DiffHunks } from '../DiffHunks';
 import { useDraftGuard } from '../drafts';
+import { countText } from '../format';
 import { t } from '../i18n';
 import type { PageProps } from '../main';
 import { SetupHandoff } from './SetupHandoff';
+
+const agentFolders: Record<string, string> = {
+  '.claude': 'Claude Code',
+  '.agents': 'Codex',
+  '.codex': 'Codex',
+  '.kiro': 'Kiro',
+  '.opencode': 'OpenCode',
+  '.gemini': 'Antigravity',
+  '.grok': 'Grok',
+};
+const agentOf = (path: string) =>
+  agentFolders[path.split('/')[0] ?? ''] ?? path.split('/')[0] ?? '';
+
+/** Files of one Skill across agent folders form one group; everything else stays a single row. */
+function groupChanges(changes: PlanView['changes']) {
+  const groups: {
+    key: string;
+    skill?: string;
+    items: { value: PlanView['changes'][number]; index: number }[];
+  }[] = [];
+  const bySkill = new Map<string, (typeof groups)[number]>();
+  changes.forEach((value, index) => {
+    const skill = /^\.[^/]+\/skills\/([^/]+)\//.exec(value.path)?.[1];
+    if (!skill) {
+      groups.push({ key: value.path, items: [{ value, index }] });
+      return;
+    }
+    let group = bySkill.get(skill);
+    if (!group) {
+      group = { key: `skill:${skill}`, skill, items: [] };
+      bySkill.set(skill, group);
+      groups.push(group);
+    }
+    group.items.push({ value, index });
+  });
+  return groups;
+}
 
 export function PlanReview({
   plan: initial,
@@ -30,6 +68,7 @@ export function PlanReview({
   useDraftGuard(busy, t('Applying project changes'));
   const [view, setView] = useState<'changes' | 'before' | 'after'>('changes');
   const change = plan.changes[file];
+  const groups = groupChanges(plan.changes);
   const [preview, setPreview] = useState<FilePreview>();
   useEffect(() => {
     let live = true;
@@ -101,28 +140,54 @@ export function PlanReview({
               {plan.changes.length}
               {t(' FILE CHANGES')}
             </p>
-            {plan.changes.map((value, index) => (
-              <button
-                type="button"
-                key={value.path}
-                className={file === index ? 'active' : ''}
-                onClick={() => setFile(index)}
-              >
-                <FileCode2 size={14} />
-                <span>{value.path}</span>
-                <Badge
-                  tone={
-                    value.operation === 'remove'
-                      ? 'red'
-                      : value.operation === 'modify'
-                        ? 'amber'
-                        : 'green'
-                  }
+            {groups.map((group) => {
+              const button = ({ value, index }: (typeof group.items)[number]) => (
+                <button
+                  type="button"
+                  key={value.path}
+                  title={value.path}
+                  className={`plan-file ${file === index ? 'active' : ''}`}
+                  onClick={() => setFile(index)}
                 >
-                  {value.operation === 'remove' ? '−' : value.operation === 'modify' ? 'M' : '+'}
-                </Badge>
-              </button>
-            ))}
+                  <FileCode2 size={14} />
+                  <span>
+                    {group.skill
+                      ? (value.path.split(`/${group.skill}/`)[1] ?? value.path)
+                      : value.path}
+                  </span>
+                  {group.skill && <small>{agentOf(value.path)}</small>}
+                  <Badge
+                    tone={
+                      value.operation === 'remove'
+                        ? 'red'
+                        : value.operation === 'modify'
+                          ? 'amber'
+                          : 'green'
+                    }
+                  >
+                    {value.operation === 'remove' ? '−' : value.operation === 'modify' ? 'M' : '+'}
+                  </Badge>
+                </button>
+              );
+              if (!group.skill) return group.items.map(button);
+              return (
+                <details
+                  key={group.key}
+                  className="plan-group"
+                  open={groups.length <= 8 || group.items.some((item) => item.index === file)}
+                >
+                  <summary>
+                    <strong>{group.skill}</strong>
+                    <small>
+                      {[...new Set(group.items.map((item) => agentOf(item.value.path)))].join(', ')}
+                      {' · '}
+                      {countText(group.items.length, 'file')}
+                    </small>
+                  </summary>
+                  {group.items.map(button)}
+                </details>
+              );
+            })}
           </div>
           <div className="plan-content">
             <div className="code-toolbar">

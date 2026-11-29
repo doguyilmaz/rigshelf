@@ -22,7 +22,7 @@ Status: proposal for the owner. The fixes listed under "Done" are on `refactor/r
 ## Proposed
 
 1. **Two questions, then the diff.** Replace the kit screen with: "Which agents?" (preselected from what the project already uses) and "What should change?" (a kit, single items, or both). Everything else — snapshot pins, replacement policy, directives — moves into the review step where its effect is visible.
-2. **One review surface.** Group the file list by item ("better-ui → 3 files for Claude, 3 for Codex") instead of a flat path list, with per-item include/exclude in the review itself.
+2. **One review surface.** The file list is now grouped by Skill with its agents and file count (built). Still proposed: per-item include/exclude in the review itself.
 3. **Update and setup are one action.** If an item in the project has an upstream update or local drift, the kit screen shows it inline (with the same diff) instead of sending you to the Inbox.
 4. **Health inline.** Setup health findings for this project (redundant copies, broken links) appear as optional fixes in the same review.
 5. **Remove the legacy pages from the main path.** Directives and Sources stay reachable from Settings; the sidebar keeps Inbox, Library, Kits, Projects, Assistant.
