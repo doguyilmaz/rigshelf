@@ -126,4 +126,11 @@ Status: `keep` (engine unchanged, UI moved), `new` (added by the redesign), `tod
 | G14 | Effect v4 services | src/services | done |
 | G15 | Registry/infra research summary | docs/RESEARCH-INFRA.md | done |
 
-Open items: splitting the legacy `/api/state` payload once the remaining legacy pages (Setup, Projects, Sources, Directives, Backups, Machines) move to per-resource endpoints, and the items under **Later**.
+Open items:
+
+- Split the legacy `/api/state` payload once the remaining legacy pages (Setup, Projects, Sources, Directives, Backups, Machines) move to per-resource endpoints.
+- Fold the older AI runner and connection settings (Settings → Discovery and data) into Settings → AI providers; both work today.
+- Replace the README screenshots, which still show the previous interface.
+- Grok, Kiro and Gemini CLI runners have not answered a live prompt on the development machine (no credits / not installed); their tool-denial flags are documented behavior only.
+- The first upstream check imports every tracked Skill folder once (about two minutes and 17 MB for 41 sources on the owner's catalog); later checks skip unchanged folders.
+- The items under **Later**.
