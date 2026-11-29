@@ -37,6 +37,8 @@ Rigshelf already covers a long request ledger (R01–R50 below), but daily use i
 
 Export/import improvements, optional database, offline-first sync with an open-source sync engine, a global overnight-run skill.
 
+Built beyond the first slices: embedding-based semantic search (Settings → AI providers), Plugin packages from the Assistant, T3 Code provider homes in discovery, project-scoped “Update this project”, “Add to a kit” from Library rows.
+
 ## Superseded decisions
 
 The redesign deliberately changes these earlier rules; `DECISIONS.md` and `AGENTS.md` are updated to match.
@@ -123,4 +125,4 @@ Status: `keep` (engine unchanged, UI moved), `new` (added by the redesign), `tod
 | G14 | Effect v4 services | src/services | done |
 | G15 | Registry/infra research summary | docs/RESEARCH-INFRA.md | done |
 
-Open items: embedding-based semantic search, Plugin package authoring from the Assistant, T3 provider shadow folders as discovery roots, and splitting the legacy `/api/state` payload once the remaining legacy pages move to per-resource endpoints.
+Open items: splitting the legacy `/api/state` payload once the remaining legacy pages (Setup, Projects, Sources, Directives, Backups, Machines) move to per-resource endpoints, and the items under **Later**.
