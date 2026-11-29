@@ -18,8 +18,23 @@ Rigshelf's own tracking: every installation is compared by content digest with t
 | Option | What it is | Decision |
 | --- | --- | --- |
 | Effect AI (`effect/ai`, `@effect/ai-anthropic`, `@effect/ai-openai`, `@effect/ai-openai-compat`) | Provider-agnostic `LanguageModel`, `EmbeddingModel`, tools and chat on Effect v4. | Used for API providers, because the backend services already run on Effect v4. Gemini, OpenRouter and Ollama go through the OpenAI-compatible client. |
-| Vercel AI SDK | Broad model-calling layer with provider registry. | Not needed alongside Effect AI. It has no asset registry. |
-| TanStack AI | Model calls, streaming and tool loops with framework bindings. | Not needed; also no asset registry. |
+| Vercel AI SDK | See below. | Not used. |
+| TanStack AI | See below. | Not used. |
 | Agent CLIs | `claude -p`, `codex exec`, `opencode run`, `agy -p`, `grok -p`, `kiro-cli chat --no-interactive`, `gemini -p`. | Used for CLI providers with your existing logins. Every runner starts in an empty private folder with tools denied: Claude `--tools ""`, Codex read-only sandbox, OpenCode with a deny-all `opencode.json` in the run folder, agy `toolPermission: strict` (headless runs auto-deny writes), Grok `--permission-mode dontAsk`, Kiro with no trusted tools. Asking each to create a file was verified to fail for Claude, Codex, OpenCode and agy; Grok and Kiro could not be exercised on the development machine, so their flags are documented behavior only. Prompts passed as arguments are capped at 60,000 characters. |
 
-Keys use `Bun.secrets` (macOS Keychain, libsecret, Windows Credential Manager) with environment variables as a fallback. Embeddings (Ollama `embeddinggemma`/`nomic-embed-text`, OpenAI `text-embedding-3-small`) are on the roadmap for semantic search; lexical search covers the Library today.
+### Vercel AI SDK and TanStack AI
+
+Both are model-calling libraries, not asset registries: neither installs, versions or tracks Skills, MCP servers or Plugins, so they could only replace the provider layer, never the version tracking above.
+
+- **[Vercel AI SDK](https://vercel.com/blog/ai-sdk-6)** (v6): `generateText`/`streamText` with one interface across providers, an `Agent` abstraction for tool loops, structured output combined with tool calls, and an MCP client (`@ai-sdk/mcp`, `createMCPClient`) whose `client.tools()` feeds a model call ([docs](https://vercel.com/docs/mcp/integrations/ai-sdk)). Its examples route through Vercel AI Gateway, but direct provider packages also exist. It would be the natural choice for a React chat front end with streaming hooks.
+- **[TanStack AI](https://tanstack.com/ai/latest/docs/getting-started/overview)** (release candidate, 0.7x): provider-agnostic activities with one adapter package per provider (OpenAI, Anthropic, Gemini, Ollama, OpenRouter, Grok, Groq and about 20 more, per the [RC announcement](https://tanstack.com/blog/tanstack-ai-rc)), isomorphic tools defined once with `toolDefinition()` and run on the server or the client, tool approval flows, structured outputs, embeddings and MCP tooling. It fits TanStack Query/Router apps best.
+
+Why Effect AI instead:
+
+1. The backend already runs on Effect v4 services and layers. `LanguageModel` and `EmbeddingModel` are services too, so a provider is swapped with a layer, errors are typed, and cancellation reaches the HTTP request when the browser closes the stream. Wrapping either SDK would mean bridging promises back into Effect at every call.
+2. The main path is agent CLIs (`claude -p`, `codex exec`, …) with the owner's own logins. No SDK covers those; Rigshelf runs them itself with tools denied.
+3. One fewer dependency tree: Effect AI ships with Effect, which is already installed.
+
+Where they would help later: if the Assistant ever needs client-side tools (acting in the browser) or approval prompts per tool call, TanStack AI's isomorphic tools and approval flow are the closest fit; for a hosted variant of Rigshelf, the AI SDK's gateway and MCP client would save work. Revisit when TanStack AI reaches 1.0.
+
+Keys use `Bun.secrets` (macOS Keychain, libsecret, Windows Credential Manager) with environment variables as a fallback. Embeddings (Ollama `embeddinggemma`/`nomic-embed-text`, OpenAI `text-embedding-3-small`, Gemini, OpenRouter) power optional semantic search: Settings → AI providers builds the index, and the Assistant uses it to find related assets. Lexical search works without it.
