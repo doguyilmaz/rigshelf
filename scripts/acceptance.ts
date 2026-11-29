@@ -251,6 +251,40 @@ try {
       assert(/rigshelf-create/.test(reply), 'no rigshelf-create proposal in the reply');
       return `${reply.length} characters with a rigshelf-create proposal`;
     });
+    const proposal = async (message: string) => {
+      const response = await fetch(`${base}/ai/chat`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ provider: 'claude-cli', model: 'haiku', message }),
+      });
+      const reply = (await response.text())
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => (JSON.parse(line) as { text?: string }).text ?? '')
+        .join('');
+      const block = /```rigshelf-create\s*([\s\S]*?)```/.exec(reply)?.[1];
+      assert(block, 'no rigshelf-create proposal in the reply');
+      return JSON.parse(block ?? '{}') as Record<string, unknown>;
+    };
+    await check('Chat proposes an MCP server definition', async () => {
+      const value = await proposal(
+        'Create an MCP server definition for the GitHub MCP server, run with npx -y @modelcontextprotocol/server-github, token from GITHUB_TOKEN. Reply with the proposal only.',
+      );
+      assert(value.kind === 'mcp', `kind ${String(value.kind)}`);
+      const definition = JSON.stringify(value.definition ?? {});
+      assert(!/ghp_|github_pat_/.test(definition), 'a literal token leaked into the definition');
+      return `${String(value.name)}: ${definition.slice(0, 120)}`;
+    });
+    await check('Chat bundles library Skills into a Plugin', async () => {
+      const names = (await call<Page>('assets?kind=skill&scope=library&limit=2')).items.map(
+        (item) => item.name,
+      );
+      const value = await proposal(
+        `Bundle the library Skills ${names.join(' and ')} into a Plugin named starter-pack. Reply with the proposal only.`,
+      );
+      assert(value.kind === 'plugin', `kind ${String(value.kind)}`);
+      return `${String(value.name)} with ${JSON.stringify(value.skills)}`;
+    });
     await check('Chat proposes an edit to an attached asset without saving it', async () => {
       const target = (
         await call<Page & { items: { id: string; name: string }[] }>(

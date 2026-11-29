@@ -21,6 +21,7 @@ Last run (2026-11-29, the owner's catalog after a scan, 42 projects):
 | Providers and live model lists | Claude, Codex, OpenCode, Antigravity, Grok and Kiro CLIs ready; model lists read live (Claude 3, Codex 3, OpenCode 102) |
 | Fix with AI (Claude CLI, Haiku) | "this skill help you to writing better commit message" → "This skill helps you write better commit messages." |
 | Chat creates a Skill | The Assistant answered with a `rigshelf-create` proposal; nothing is written until it is applied |
+| Chat creates an MCP server and a Plugin | MCP definition with the token as an `${ENV}` reference, never a literal; a Plugin bundling two existing library Skills |
 | Chat edits an attached asset | With a library Skill attached, the Assistant answered with a `rigshelf-edit` proposal; the library was unchanged until applied |
 | Setup health | 93 read-only findings: 41 drifted copies, 30 redundant project copies, 19 Skills with folder names agents may reject, 1 broken link in an agent folder, 2 always-loaded instruction files over 40 KB |
 | Change reporting | `rigshelf report` from another process reaches the workbench's report list |
