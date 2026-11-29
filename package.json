@@ -41,8 +41,12 @@
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
+    "@effect/ai-anthropic": "4.1.7",
+    "@effect/ai-openai": "4.1.7",
+    "@effect/ai-openai-compat": "4.1.7",
     "@iarna/toml": "^2.2.5",
     "@modelcontextprotocol/sdk": "^1.25.0",
+    "@tanstack/react-query": "^5.108.4",
     "effect": "4.1.7",
     "jsonc-parser": "^3.3.1",
     "lucide-react": "^1.70.0",

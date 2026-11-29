@@ -16,6 +16,7 @@ import type { Store } from './core/store';
 import type { AiDriver } from './platform/ai-runner';
 import { devBuild } from './platform/dev-build';
 import { createDirectoryPicker, type DirectoryPickerDriver } from './platform/folder-picker';
+import { createServices } from './services/http';
 
 const MAX_JSON_REQUEST_BYTES = 32 * 1024 * 1024;
 
@@ -56,6 +57,7 @@ export function startServer(
   const origins = hosts.map((host) => `http://${host}`);
   const base = origins[0];
   const directoryPicker = createDirectoryPicker(options.chooseDirectory);
+  const services = createServices(store);
   const headers = {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
@@ -170,6 +172,22 @@ export function startServer(
         (request.method === 'DELETE' && request.body !== null);
       if (hasBody && !request.headers.get('content-type')?.startsWith('application/json'))
         return new Response('JSON required', { status: 415, headers });
+      if (url.pathname.startsWith('/api/v2/')) {
+        try {
+          const { status, body } = await services.handle(
+            request.method,
+            url.pathname.slice(8),
+            url.searchParams,
+            hasBody ? await readJson(request) : undefined,
+          );
+          return Response.json(body, { status, headers });
+        } catch (error) {
+          return Response.json(
+            { error: error instanceof Error ? error.message : 'Operation failed' },
+            { status: 500, headers },
+          );
+        }
+      }
       try {
         const input: unknown = hasBody ? await readJson(request) : undefined;
         if (url.pathname === '/api/pick-directory') server.timeout(request, 0);
@@ -256,6 +274,7 @@ export function startServer(
       directoryPicker.close(),
       inventoryScan(store).close(),
       automation.stop(),
+      services.dispose(),
       ...activeRequests,
     ]);
     const failures = settled
