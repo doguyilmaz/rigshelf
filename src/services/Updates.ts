@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -11,7 +10,13 @@ import { assertWritePath, hash, inside, now, safeRelative } from '../core/safety
 import { refreshSourceSkills, type SkillRefresh } from '../core/upstream';
 import { Catalog } from './Catalog';
 import { Secrets } from './Secrets';
-import { groupState, type InstallStatus, type UpdateGroup, updateGroups } from './update-status';
+import {
+  groupState,
+  type InstallStatus,
+  lockEvidence,
+  type UpdateGroup,
+  updateGroups,
+} from './update-status';
 
 export class UpdateError extends Schema.TaggedError<UpdateError>()('UpdateError', {
   message: Schema.String,
@@ -104,33 +109,13 @@ export class Updates extends Context.Service<
       const secrets = yield* Secrets;
       const policy = () =>
         ({ ...defaultPolicy, ...store.get<UpdatePolicy>('update-policy', 'main') }) as UpdatePolicy;
-      /** `skills-lock.json` in a project names the repository each installed Skill came from. */
-      const lockRepos = () => {
-        const repos = new Map<string, string>();
-        const lockByProject = new Map<string, Record<string, string>>();
-        for (const project of store.projects()) {
-          try {
-            const raw = readFileSync(join(project.path, 'skills-lock.json'), 'utf8');
-            if (raw.length > 1024 * 1024) continue;
-            const skills =
-              (JSON.parse(raw) as { skills?: Record<string, { source?: unknown }> }).skills ?? {};
-            const map: Record<string, string> = {};
-            for (const [name, value] of Object.entries(skills))
-              if (typeof value?.source === 'string') map[name] = value.source.toLowerCase();
-            lockByProject.set(project.id, map);
-          } catch {}
-        }
-        for (const installation of store.installations()) {
-          const map = installation.projectId
-            ? lockByProject.get(installation.projectId)
-            : undefined;
-          const name = installation.path.split('/').at(-1);
-          if (map && name && map[name]) repos.set(installation.path, map[name]);
-        }
-        return repos;
-      };
       const groups = () =>
-        updateGroups(store.entries(true), store.sources(), store.installations(), lockRepos());
+        updateGroups(
+          store.entries(true),
+          store.sources(),
+          store.installations(),
+          lockEvidence(store.projects(), store.installations()),
+        );
       const installIndex = () => {
         const index = new Map<string, { group: UpdateGroup; install: InstallStatus }>();
         for (const group of groups())

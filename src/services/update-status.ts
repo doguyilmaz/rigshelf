@@ -1,4 +1,6 @@
-import type { Entry, Installation, Source } from '../core/model';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Entry, Installation, Project, Source } from '../core/model';
 import type { InstallState } from './asset-model';
 
 type Metadata = Omit<Entry, 'body'>;
@@ -144,4 +146,31 @@ export function groupState(group: UpdateGroup): InstallState {
   if (states.has('edited')) return 'edited';
   if (states.has('current')) return 'current';
   return 'unknown';
+}
+
+/** `skills-lock.json` in a project names the repository each installed Skill came from. */
+export function lockEvidence(
+  projects: Project[],
+  installations: Installation[],
+): Map<string, string> {
+  const lockByProject = new Map<string, Record<string, string>>();
+  for (const project of projects) {
+    try {
+      const raw = readFileSync(join(project.path, 'skills-lock.json'), 'utf8');
+      if (raw.length > 1024 * 1024) continue;
+      const skills =
+        (JSON.parse(raw) as { skills?: Record<string, { source?: unknown }> }).skills ?? {};
+      const map: Record<string, string> = {};
+      for (const [name, value] of Object.entries(skills))
+        if (typeof value?.source === 'string') map[name] = value.source.toLowerCase();
+      lockByProject.set(project.id, map);
+    } catch {}
+  }
+  const repos = new Map<string, string>();
+  for (const installation of installations) {
+    const map = installation.projectId ? lockByProject.get(installation.projectId) : undefined;
+    const name = installation.path.split('/').at(-1);
+    if (map && name && map[name]) repos.set(installation.path, map[name]);
+  }
+  return repos;
 }

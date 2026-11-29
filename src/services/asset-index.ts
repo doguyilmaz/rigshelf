@@ -5,7 +5,7 @@ import type { DocumentLocation, Entry, Installation, Project, Rule, Source } fro
 import { classifyEntry, foldSearch, technologies } from '../core/taxonomy';
 import type { AssetKind, AssetPage, AssetQuery, AssetScope, AssetSummary } from './asset-model';
 import { shelvesFor } from './shelves';
-import { updateGroups } from './update-status';
+import { lockEvidence, updateGroups } from './update-status';
 
 export interface AssetIndexInput {
   entries: Omit<Entry, 'body'>[];
@@ -56,7 +56,12 @@ function entryAssets(input: AssetIndexInput): IndexedAsset[] {
     entry.findings.some((finding) => finding.level !== 'info');
   const rank = { update: 3, edited: 2, current: 1, unknown: 0 } as const;
   const stateByEntry = new Map<string, keyof typeof rank>();
-  for (const group of updateGroups(input.entries, input.sources, input.installations))
+  for (const group of updateGroups(
+    input.entries,
+    input.sources,
+    input.installations,
+    lockEvidence(input.projects, input.installations),
+  ))
     for (const install of group.installs) {
       const previous = stateByEntry.get(install.entryId);
       if (!previous || rank[install.state] > rank[previous])
