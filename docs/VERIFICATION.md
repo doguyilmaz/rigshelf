@@ -22,7 +22,7 @@ Last run (2026-11-29, the owner's catalog after a scan, 42 projects):
 | Fix with AI (Claude CLI, Haiku) | "this skill help you to writing better commit message" → "This skill helps you write better commit messages." |
 | Chat creates a Skill | The Assistant answered with a `rigshelf-create` proposal; nothing is written until it is applied |
 | Chat creates an MCP server and a Plugin | MCP definition with the token as an `${ENV}` reference, never a literal; a Plugin bundling two existing library Skills |
-| Same chat checks through Codex (`gpt-6-luna`) | Fix, Skill, MCP, Plugin and edit proposals all pass when Codex runs through AIMS |
+| Same chat checks through other CLIs | Fix, Skill, MCP, Plugin and edit proposals all pass through Codex (`gpt-6-luna`, via AIMS), Antigravity (`agy`, default model) and OpenCode (`opencode/deepseek-v4.1-flash-free`); OpenCode Go models report the missing subscription instead of failing silently |
 | Chat edits an attached asset | With a library Skill attached, the Assistant answered with a `rigshelf-edit` proposal; the library was unchanged until applied |
 | Setup health | 93 read-only findings: 41 drifted copies, 30 redundant project copies, 19 Skills with folder names agents may reject, 1 broken link in an agent folder, 2 always-loaded instruction files over 40 KB |
 | Change reporting | `rigshelf report` from another process reaches the workbench's report list |
