@@ -1476,3 +1476,91 @@ body {
   color: var(--ink);
   font: inherit;
 }
+
+/* Add from a link */
+.rs-link-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.rs-link-actions,
+.rs-link-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.rs-link-actions .button svg {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.rs-resolutions {
+  display: grid;
+  gap: 14px;
+  max-height: 52vh;
+  margin-top: 14px;
+  padding-right: 4px;
+  overflow-y: auto;
+}
+.rs-resolutions h3 {
+  margin: 0 0 4px;
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rs-resolutions ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+.rs-resolutions li + li {
+  border-top: 1px solid var(--line);
+}
+.rs-resolutions label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.rs-resolutions label > span:not(.rs-known) {
+  display: grid;
+  min-width: 0;
+}
+.rs-resolutions small {
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rs-resolutions input {
+  accent-color: var(--accent);
+}
+.rs-known {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ok);
+  font-size: 12px;
+}
+.rs-link-footer {
+  position: sticky;
+  bottom: 0;
+  padding-top: 10px;
+  background: var(--surface);
+}

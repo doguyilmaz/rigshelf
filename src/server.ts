@@ -187,7 +187,7 @@ export function startServer(
         );
       }
       if (url.pathname.startsWith('/api/v2/')) {
-        if (url.pathname.startsWith('/api/v2/ai/') || url.pathname.startsWith('/api/v2/updates/'))
+        if (/^\/api\/v2\/(?:ai|updates|link|install)\//.test(url.pathname))
           server.timeout(request, 0);
         try {
           const { status, body } = await services.handle(

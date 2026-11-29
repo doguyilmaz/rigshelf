@@ -8,6 +8,7 @@ import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
 import { Documents } from './Documents';
 import { Installer } from './Installer';
+import { type Candidate, LinkResolver } from './LinkResolver';
 import { isSecretName, Secrets, secretNames } from './Secrets';
 import { shelves } from './shelves';
 import { Updates } from './Updates';
@@ -94,6 +95,40 @@ export const ChatInput = Schema.Struct({
   attached: Schema.optional(Schema.Array(Text(4096)).check(Schema.isMaxLength(8))),
   projectId: Schema.optional(Text(200)),
 });
+const Repo = Text(201).check(Schema.isPattern(/^[\w.-]+\/[\w.-]+$/));
+const CandidateInput = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal('repo'),
+    id: Text(4000),
+    repo: Repo,
+    skills: Schema.Array(Text(100)).check(Schema.isMaxLength(60)),
+    label: Text(4000),
+    reason: Text(2000),
+    known: Schema.Boolean,
+  }),
+  Schema.Struct({
+    type: Schema.Literal('mcp'),
+    id: Text(400),
+    name: Text(64),
+    label: Text(400),
+    reason: Text(2000),
+    mcp: Schema.Record(Schema.String, Schema.Unknown),
+    known: Schema.Boolean,
+  }),
+  Schema.Struct({
+    type: Schema.Literal('reference'),
+    id: Text(4200),
+    url: Text(4096),
+    label: Text(4096),
+    reason: Text(2000),
+    known: Schema.Boolean,
+  }),
+]);
+const ResolveInput = Schema.Struct({ input: Text(40_000) });
+const AddLinks = Schema.Struct({
+  candidates: Schema.Array(CandidateInput).check(Schema.isMaxLength(120)),
+  importAll: Schema.optional(Schema.Boolean),
+});
 const RestoreDocument = Schema.Struct({ backupId: Schema.String.check(Schema.isMaxLength(100)) });
 const decodeBody = <S extends Schema.Top>(schema: S, body: unknown) =>
   Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError((error) => invalid(error.message)));
@@ -116,6 +151,7 @@ export function createServices(
         Updates.layer,
         AiProviders.layer,
         Installer.layer,
+        LinkResolver.layer,
       ),
     ),
     Layer.provideMerge(Assets.layer),
@@ -137,6 +173,7 @@ export function createServices(
     const assistant = yield* Assistant;
     const installer = yield* Installer;
     const secrets = yield* Secrets;
+    const links = yield* LinkResolver;
     const asRequest = Effect.mapError((error: { message: string }) => invalid(error.message));
     const updateFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
     const documentFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
@@ -214,6 +251,14 @@ export function createServices(
           { overwrite: input.overwrite },
         )
         .pipe(asRequest);
+    }
+    if (method === 'POST' && path === 'link/resolve') {
+      const input = yield* decodeBody(ResolveInput, body);
+      return yield* links.resolve(input.input).pipe(asRequest);
+    }
+    if (method === 'POST' && path === 'link/add') {
+      const input = yield* decodeBody(AddLinks, body);
+      return yield* links.add(input.candidates as unknown as Candidate[], input.importAll ?? true);
     }
     if (method === 'GET' && path === 'updates') return yield* updates.list();
     if (method === 'POST' && path === 'updates/check') {

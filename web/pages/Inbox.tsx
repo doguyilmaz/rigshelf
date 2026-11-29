@@ -18,6 +18,9 @@ const EntryDetail = lazy(() =>
 const DocumentPanel = lazy(() =>
   import('./DocumentPanel').then((module) => ({ default: module.DocumentPanel })),
 );
+const AddFromLink = lazy(() =>
+  import('./AddFromLink').then((module) => ({ default: module.AddFromLink })),
+);
 const AddToLibrary = lazy(() =>
   import('./Library').then((module) => ({ default: module.AddToLibrary })),
 );
@@ -52,6 +55,7 @@ export function Inbox(props: PageProps): ReactNode {
   const { state, notify, navigate, refresh } = props;
   const [open, setOpen] = useState<AssetSummary>();
   const [adding, setAdding] = useState(false);
+  const [linking, setLinking] = useState(false);
   const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => v2<ChangeSet>('inbox') });
   const seen = useMutation({
     mutationFn: () => v2('inbox/seen', {}, { method: 'POST', body: {} }),
@@ -90,7 +94,7 @@ export function Inbox(props: PageProps): ReactNode {
         </div>
       </header>
       <div className="rs-quick-actions">
-        <button type="button" onClick={() => setAdding(true)}>
+        <button type="button" onClick={() => setLinking(true)}>
           <Link2 size={18} />
           <strong>{t('Add from a link')}</strong>
           <span>{t('GitHub, skills.sh, a post or a name')}</span>
@@ -177,6 +181,20 @@ export function Inbox(props: PageProps): ReactNode {
         {open?.documentId && (
           <Suspense fallback={null}>
             <DocumentPanel asset={open} notify={notify} onClose={() => setOpen(undefined)} />
+          </Suspense>
+        )}
+      </ModalPresence>
+      <ModalPresence>
+        {linking && (
+          <Suspense fallback={null}>
+            <AddFromLink
+              notify={notify}
+              onClose={() => setLinking(false)}
+              onMoreOptions={() => {
+                setLinking(false);
+                setAdding(true);
+              }}
+            />
           </Suspense>
         )}
       </ModalPresence>

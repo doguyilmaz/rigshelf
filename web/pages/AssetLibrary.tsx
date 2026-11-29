@@ -17,6 +17,9 @@ import { InstallDialog } from './InstallDialog';
 const EntryDetail = lazy(() =>
   import('./EntryDetail').then((module) => ({ default: module.EntryDetail })),
 );
+const AddFromLink = lazy(() =>
+  import('./AddFromLink').then((module) => ({ default: module.AddFromLink })),
+);
 const AddToLibrary = lazy(() =>
   import('./Library').then((module) => ({ default: module.AddToLibrary })),
 );
@@ -74,6 +77,7 @@ export function AssetLibrary(props: PageProps): ReactNode {
   const [query, setQuery] = useState(filters.q);
   const [open, setOpen] = useState<AssetSummary>();
   const [adding, setAdding] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [installing, setInstalling] = useState<AssetSummary>();
   const ask = (asset: AssetSummary) => {
     attachForAssistant(asset.id);
@@ -144,7 +148,7 @@ export function AssetLibrary(props: PageProps): ReactNode {
           >
             <RefreshCw size={15} /> {t('Scan')}
           </Button>
-          <Button onClick={() => setAdding(true)}>
+          <Button onClick={() => setLinking(true)}>
             <Plus size={15} /> {t('Add')}
           </Button>
         </div>
@@ -325,6 +329,20 @@ export function AssetLibrary(props: PageProps): ReactNode {
             notify={notify}
             onClose={() => setInstalling(undefined)}
           />
+        )}
+      </ModalPresence>
+      <ModalPresence>
+        {linking && (
+          <Suspense fallback={null}>
+            <AddFromLink
+              notify={notify}
+              onClose={() => setLinking(false)}
+              onMoreOptions={() => {
+                setLinking(false);
+                setAdding(true);
+              }}
+            />
+          </Suspense>
         )}
       </ModalPresence>
       <ModalPresence>
