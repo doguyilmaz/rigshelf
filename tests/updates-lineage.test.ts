@@ -184,3 +184,48 @@ test('a batch keeps the copies it updated when one in the middle fails', async (
   await runtime.runPromise(Updates.use((updates) => updates.undo(receipt.id)));
   expect(await readFile(join(second, 'SKILL.md'), 'utf8')).toBe(skill('alice v1'));
 });
+
+test('after an update a fresh scan sees the copy as current', async () => {
+  const { scan } = await import('../src/core/scanner');
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  const alice = source('alice', 'alice/skills');
+  data.store.put('source', alice);
+  const older = saveSkill(
+    data.store,
+    skill('alice v1'),
+    files('alice v1', { 'old.md': 'legacy' }),
+    alice,
+  );
+  const newer = saveSkill(data.store, skill('alice v2'), files('alice v2'), alice);
+  data.store.db
+    .query('UPDATE entries SET data = json_set(data, "$.updatedAt", ?) WHERE id = ?')
+    .run('2026-01-01T00:00:00.000Z', older.id);
+  await mkdir(join(data.project, '.git'));
+  await writeFile(join(data.project, 'package.json'), JSON.stringify({ name: 'app' }));
+  const folder = join(data.project, '.claude/skills/shared-name');
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, 'SKILL.md'), skill('alice v1'));
+  await writeFile(join(folder, 'old.md'), 'legacy');
+  await scan(data.store, { roots: [data.project], globals: false, home: data.home });
+  const runtime = ManagedRuntime.make(
+    Updates.layer.pipe(Layer.provide(Layer.merge(Catalog.layer(data.store), Secrets.memory()))),
+  );
+  cleanups.push(() => runtime.dispose());
+  const stateOf = async () =>
+    (await runtime.runPromise(Updates.use((updates) => updates.list()))).groups
+      .flatMap((group) => group.installs)
+      .find((install) => install.path === folder)?.state;
+  expect(await stateOf()).toBe('update');
+  await runtime.runPromise(Updates.use((updates) => updates.apply([folder])));
+  await scan(data.store, { roots: [data.project], globals: false, home: data.home });
+  expect(data.store.installations().find((item) => item.path === folder)?.entryId).toBe(newer.id);
+  const all = updateGroups(
+    data.store.entries(true),
+    data.store.sources(),
+    data.store.installations(),
+  );
+  expect(
+    all.flatMap((group) => group.installs).find((install) => install.path === folder)?.state,
+  ).toBe('current');
+});

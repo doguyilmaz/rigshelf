@@ -91,6 +91,8 @@ export function updateGroups(
 
   const groups = new Map<string, UpdateGroup>();
   for (const installation of installations) {
+    // Plugin caches belong to the agent's own plugin manager; Rigshelf never rewrites them.
+    if (installation.storage === 'plugin-cache' || installation.plugin) continue;
     const entry = entryById.get(installation.entryId);
     if (!entry || (entry.kind !== 'skill' && entry.kind !== 'mcp')) continue;
     const family = familyFor(installation, entry);
