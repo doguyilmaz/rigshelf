@@ -1,0 +1,198 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { CheckCheck, FolderPlus, Link2, MessageSquare, RefreshCw } from 'lucide-react';
+import { lazy, type ReactNode, Suspense, useState } from 'react';
+import type { AssetSummary } from '../../src/services/asset-model';
+import type { ChangeSet } from '../../src/services/ChangeFeed';
+import { api } from '../api';
+import { invalidateCatalog, v2 } from '../app/client';
+import { Button, Spinner } from '../components';
+import { t } from '../i18n';
+import { ModalPresence } from '../ModalPresence';
+import type { PageProps } from '../main';
+import { AssetRow, kindNames } from './AssetRow';
+
+const EntryDetail = lazy(() =>
+  import('./EntryDetail').then((module) => ({ default: module.EntryDetail })),
+);
+const DocumentPanel = lazy(() =>
+  import('./DocumentPanel').then((module) => ({ default: module.DocumentPanel })),
+);
+const AddToLibrary = lazy(() =>
+  import('./Library').then((module) => ({ default: module.AddToLibrary })),
+);
+
+function Section({
+  title,
+  items,
+  projects,
+  onOpen,
+}: {
+  title: string;
+  items: AssetSummary[];
+  projects: PageProps['state']['projects'];
+  onOpen: (asset: AssetSummary) => void;
+}): ReactNode {
+  if (!items.length) return null;
+  return (
+    <section className="rs-inbox-section">
+      <h2>
+        {title} <small>{items.length}</small>
+      </h2>
+      <ul className="rs-asset-list">
+        {items.map((asset) => (
+          <AssetRow key={asset.id} asset={asset} projects={projects} onOpen={() => onOpen(asset)} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function Inbox(props: PageProps): ReactNode {
+  const { state, notify, navigate, refresh } = props;
+  const [open, setOpen] = useState<AssetSummary>();
+  const [adding, setAdding] = useState(false);
+  const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => v2<ChangeSet>('inbox') });
+  const seen = useMutation({
+    mutationFn: () => v2('inbox/seen', {}, { method: 'POST', body: {} }),
+    onSuccess: () => invalidateCatalog(),
+  });
+  const scan = async () => {
+    try {
+      await api('scan', 'POST', {});
+      notify('Scanning your projects and agent folders…');
+      await refresh();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Scan failed', true);
+    }
+  };
+  const data = inbox.data;
+  const total = data ? data.counts.added + data.counts.changed + data.counts.removed : 0;
+  return (
+    <div className="rs-page rs-inbox">
+      <header className="rs-page-head">
+        <div>
+          <h1>{t('Inbox')}</h1>
+          <p>
+            {data
+              ? t('Changes since {{date}}', { date: new Date(data.since).toLocaleString() })
+              : t('What changed across your projects and agent folders.')}
+          </p>
+        </div>
+        <div className="rs-head-actions">
+          <Button
+            variant="secondary"
+            disabled={!total || seen.isPending}
+            onClick={() => seen.mutate()}
+          >
+            <CheckCheck size={15} /> {t('Mark all as seen')}
+          </Button>
+        </div>
+      </header>
+      <div className="rs-quick-actions">
+        <button type="button" onClick={() => setAdding(true)}>
+          <Link2 size={18} />
+          <strong>{t('Add from a link')}</strong>
+          <span>{t('GitHub, skills.sh, a post or a name')}</span>
+        </button>
+        <button type="button" onClick={() => void scan()} disabled={state.scan.state === 'running'}>
+          <RefreshCw size={18} />
+          <strong>{t('Scan this machine')}</strong>
+          <span>
+            {state.lastScan
+              ? t('Last scan {{date}}', {
+                  date: new Date(
+                    (state.lastScan as { finishedAt?: string }).finishedAt ?? Date.now(),
+                  ).toLocaleDateString(),
+                })
+              : t('Find what your agents already use')}
+          </span>
+        </button>
+        <button type="button" onClick={() => navigate('setup')}>
+          <FolderPlus size={18} />
+          <strong>{t('Set up a project')}</strong>
+          <span>{t('Pick a kit for a folder')}</span>
+        </button>
+        <button type="button" onClick={() => navigate('assistant')}>
+          <MessageSquare size={18} />
+          <strong>{t('Ask the assistant')}</strong>
+          <span>{t('Review, compare or write assets')}</span>
+        </button>
+      </div>
+      {(state.recoveries?.length ?? 0) > 0 && (
+        <div className="rs-attention" role="alert">
+          <strong>{t('An earlier project write was interrupted.')}</strong>
+          <Button variant="secondary" onClick={() => navigate('activity')}>
+            {t('Review recovery')}
+          </Button>
+        </div>
+      )}
+      {inbox.isPending ? (
+        <Spinner text={t('Checking for changes…')} />
+      ) : inbox.isError ? (
+        <div className="rs-empty" role="alert">
+          <p>{inbox.error.message}</p>
+          <Button variant="secondary" onClick={() => void inbox.refetch()}>
+            {t('Try again')}
+          </Button>
+        </div>
+      ) : !data || total === 0 ? (
+        <div className="rs-empty rs-caught-up">
+          <p>{t('Nothing new since your last visit.')}</p>
+        </div>
+      ) : (
+        <>
+          <Section title={t('New')} items={data.added} projects={state.projects} onOpen={setOpen} />
+          <Section
+            title={t('Changed')}
+            items={data.changed}
+            projects={state.projects}
+            onOpen={setOpen}
+          />
+          {data.removed.length > 0 && (
+            <section className="rs-inbox-section">
+              <h2>
+                {t('No longer found')} <small>{data.counts.removed}</small>
+              </h2>
+              <ul className="rs-plain-list">
+                {data.removed.map((item) => (
+                  <li key={item.id}>
+                    {item.name} <small>{t(kindNames[item.kind])}</small>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+      <ModalPresence>
+        {open?.entryId && (
+          <Suspense fallback={null}>
+            <EntryDetail {...props} id={open.entryId} onClose={() => setOpen(undefined)} />
+          </Suspense>
+        )}
+      </ModalPresence>
+      <ModalPresence>
+        {open?.documentId && (
+          <Suspense fallback={null}>
+            <DocumentPanel asset={open} notify={notify} onClose={() => setOpen(undefined)} />
+          </Suspense>
+        )}
+      </ModalPresence>
+      <ModalPresence>
+        {adding && (
+          <Suspense fallback={null}>
+            <AddToLibrary
+              {...props}
+              onClose={() => setAdding(false)}
+              onSourceAdded={() => {
+                setAdding(false);
+                navigate('sources');
+              }}
+              onEntryAdded={() => setAdding(false)}
+            />
+          </Suspense>
+        )}
+      </ModalPresence>
+    </div>
+  );
+}

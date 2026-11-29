@@ -1,0 +1,112 @@
+import {
+  BookOpenText,
+  Bot,
+  Brain,
+  FileText,
+  Link2,
+  type LucideIcon,
+  Plug,
+  Puzzle,
+  ScrollText,
+  SlidersHorizontal,
+  SquareSlash,
+  TriangleAlert,
+  Webhook,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { Project } from '../../src/core/model';
+import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
+import { t } from '../i18n';
+
+export const kindLabels: Record<AssetKind, string> = {
+  skill: 'Skills',
+  mcp: 'MCP',
+  plugin: 'Plugins',
+  agent: 'Agents',
+  command: 'Commands',
+  hook: 'Hooks',
+  rule: 'Rules',
+  instruction: 'Instructions',
+  memory: 'Memories',
+  config: 'Settings',
+  resource: 'References',
+};
+export const kindNames: Record<AssetKind, string> = {
+  skill: 'Skill',
+  mcp: 'MCP server',
+  plugin: 'Plugin',
+  agent: 'Agent',
+  command: 'Command',
+  hook: 'Hook',
+  rule: 'Rule',
+  instruction: 'Instructions',
+  memory: 'Memory',
+  config: 'Settings file',
+  resource: 'Reference',
+};
+export const kindIcons: Record<AssetKind, LucideIcon> = {
+  skill: BookOpenText,
+  mcp: Plug,
+  plugin: Puzzle,
+  agent: Bot,
+  command: SquareSlash,
+  hook: Webhook,
+  rule: ScrollText,
+  instruction: FileText,
+  memory: Brain,
+  config: SlidersHorizontal,
+  resource: Link2,
+};
+
+function where(asset: AssetSummary, projects: Project[]): string {
+  if (asset.provider && asset.scope === 'global')
+    return t('{{tool}}, global', { tool: asset.provider });
+  if (asset.projectIds.length === 1) {
+    const name = projects.find((project) => project.id === asset.projectIds[0])?.name;
+    if (name) return asset.provider ? `${name}, ${asset.provider}` : name;
+  }
+  if (asset.projectIds.length > 1)
+    return t('{{count}} projects', { count: asset.projectIds.length });
+  if (asset.scope === 'global') return t('Global');
+  return t('Library only');
+}
+
+export function AssetRow({
+  asset,
+  projects,
+  onOpen,
+}: {
+  asset: AssetSummary;
+  projects: Project[];
+  onOpen: () => void;
+}): ReactNode {
+  const Icon = kindIcons[asset.kind];
+  return (
+    <li>
+      <button type="button" className="rs-asset" onClick={onOpen} data-kind={asset.kind}>
+        <span className="rs-asset-icon" title={t(kindNames[asset.kind])}>
+          <Icon size={16} aria-hidden />
+        </span>
+        <span className="rs-asset-text">
+          <span className="rs-asset-name">
+            {asset.name}
+            {asset.state === 'update' && <mark>{t('Update')}</mark>}
+            {asset.state === 'edited' && <span className="rs-tag">{t('Edited')}</span>}
+            {asset.flagged && (
+              <TriangleAlert size={13} className="rs-flag" aria-label={t('Needs review')} />
+            )}
+          </span>
+          <span className="rs-asset-desc">{asset.description || asset.path}</span>
+        </span>
+        <span className="rs-asset-meta">
+          <span>{asset.source?.name ?? where(asset, projects)}</span>
+          <small>
+            {asset.source ? where(asset, projects) : t(kindNames[asset.kind])}
+            {asset.versionCount > 1 &&
+              `, ${t('{{count}} versions', { count: asset.versionCount })}`}
+          </small>
+        </span>
+      </button>
+    </li>
+  );
+}

@@ -1,9 +1,12 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { ArrowUpRight, Check, FolderOpen, Settings2, X } from 'lucide-react';
 import React, { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { brand } from '../src/core/brand';
-import { AppNavigation, navigation } from './AppNavigation';
 import { type AppState, api } from './api';
+import { invalidateCatalog, queryClient } from './app/client';
+import { navigation, Sidebar } from './app/Sidebar';
+import { applyAppearance } from './app/theme';
 import { BrandMark } from './BrandMark';
 import { BuildUpdate } from './BuildUpdate';
 import { Button, Modal, SearchBox, Spinner } from './components';
@@ -22,6 +25,13 @@ const Directives = lazy(() =>
 
 const Library = lazy(() =>
   import('./pages/Library').then((module) => ({ default: module.Library })),
+);
+const AssetLibrary = lazy(() =>
+  import('./pages/AssetLibrary').then((module) => ({ default: module.AssetLibrary })),
+);
+const Inbox = lazy(() => import('./pages/Inbox').then((module) => ({ default: module.Inbox })));
+const Assistant = lazy(() =>
+  import('./pages/Assistant').then((module) => ({ default: module.Assistant })),
 );
 
 const Presets = lazy(() =>
@@ -44,8 +54,12 @@ import { Setup } from './pages/Setup';
 import './styles.css';
 import './neutral.css';
 import './experience.css';
+import './app.css';
 
 export type Page =
+  | 'inbox'
+  | 'assistant'
+  | 'sources'
   | 'setup'
   | 'library'
   | 'projects'
@@ -85,6 +99,9 @@ class Boundary extends React.Component<{ children: ReactNode }, { error: string 
 function initialPage(): Page {
   const page = location.hash.slice(1);
   return [
+    'inbox',
+    'assistant',
+    'sources',
     'setup',
     'library',
     'projects',
@@ -96,7 +113,7 @@ function initialPage(): Page {
     'machines',
   ].includes(page)
     ? (page as Page)
-    : 'setup';
+    : 'inbox';
 }
 function hasBlockingDialog(): boolean {
   return document.querySelector('dialog[open][data-block-navigation="true"]') !== null;
@@ -136,6 +153,7 @@ function App(): ReactNode {
     const data = await api<AppState>('state');
     setState(data);
     setError('');
+    void invalidateCatalog();
   }, []);
   const notify = useCallback(
     (text: string, isError = false) => setToast({ text, error: isError }),
@@ -248,18 +266,13 @@ function App(): ReactNode {
     addToKit,
   };
   return (
-    <div className="app-shell experience-shell">
-      <AppNavigation
+    <div className="app-shell rs-shell">
+      <Sidebar
         remote={state?.machine?.remote}
         page={page}
         navigate={navigate}
         onSearch={() => setPalette(true)}
-        onGuide={() => setOnboarding('guide')}
-        onRefresh={() =>
-          void refresh()
-            .then(() => notify('Workbench refreshed'))
-            .catch((failure) => notify(failure.message, true))
-        }
+        badges={{}}
       />
       <BuildUpdate />
       <div className="main-shell">
@@ -280,7 +293,10 @@ function App(): ReactNode {
             />
           </div>
           <Suspense fallback={<Spinner text={t('Loading page…')} />}>
-            {page === 'library' && <Library {...props} />}{' '}
+            {page === 'inbox' && <Inbox {...props} />}
+            {page === 'library' && <AssetLibrary {...props} />}
+            {page === 'sources' && <Library {...props} />}
+            {page === 'assistant' && <Assistant {...props} />}
             {page === 'projects' && <Projects {...props} />}{' '}
             {page === 'presets' && <Presets {...props} />}{' '}
             {page === 'directives' && <Directives {...props} />}{' '}
@@ -290,12 +306,6 @@ function App(): ReactNode {
             {page === 'activity' && <Activity {...props} />}
           </Suspense>
         </main>
-        <footer className="app-footer">
-          <span>
-            {brand.name} · {t('On your machine')}
-          </span>
-          <span>{t('Skills · MCP · Directives')}</span>
-        </footer>
       </div>
       <ModalPresence>
         {onboarding && (
@@ -392,12 +402,15 @@ function App(): ReactNode {
     </div>
   );
 }
+applyAppearance();
 void localeReady.then(() => {
   createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      <Boundary>
-        <App />
-      </Boundary>
+      <QueryClientProvider client={queryClient}>
+        <Boundary>
+          <App />
+        </Boundary>
+      </QueryClientProvider>
     </React.StrictMode>,
   );
 });
