@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { userAiRoots } from './ai-config-roots';
 import { type AiFileInventory, globalAiFiles, inspectPortable, projectAiFiles } from './ai-files';
-import { detectProject, exists, ignoredDirectories, inferTags, readText } from './detect';
+import { detectProject, exists, ignoredDirectories, inferTags } from './detect';
 import {
   globalGuidance,
   localGuidance,
@@ -20,18 +20,20 @@ import {
   instructionNames,
   privateRuntimeDirectories,
   projectSkillPaths,
+  userSkillPaths,
 } from './inventory-paths';
 import type { Kit } from './kit';
+import { readLocalBytes } from './local-files';
 import { sanitizeMcpDefinition } from './mcp-definition';
 import { McpInventoryError, readInventoryMcpConfig } from './mcp-inventory-config';
-import { mcpLocationGroups } from './mcp-locations';
+import { copilotUserMcpPath, inventoryMcpDefinition, mcpLocationGroups } from './mcp-locations';
 import { type DocumentLocation, type Entry, McpSchema, type Project, type Source } from './model';
 import { ownedProject } from './ownership';
 import { pluginRegistries } from './plugin-config';
 import { pluginBoundaries, pluginPathAllowed } from './plugin-files';
 import { inventoryNativePlugins } from './plugin-inventory';
 import { pluginProject } from './plugin-records';
-import { canonicalMcp, object } from './providers';
+import { type canonicalMcp, object } from './providers';
 import { hash, inside, now, scanText } from './safety';
 import { pinnedMcp, pinnedSkill } from './scan-pinned';
 import type { Store } from './store';
@@ -52,6 +54,7 @@ export interface ScanProgress {
 }
 export let scanProgress: ScanProgress = { state: 'idle', message: 'No scan yet', scanned: 0 };
 const MAX_REFERENCED_PROJECTS = 512;
+const MAX_MCP_CONFIG_BYTES = 4 * 1024 * 1024;
 const mcpPaths: [string, string, string, 'json' | 'toml' | 'jsonc'][] = [
   ['.mcp.json', 'claude', 'mcpServers', 'json'],
   ['.codex/config.toml', 'codex', 'mcp_servers', 'toml'],
@@ -232,42 +235,57 @@ async function importMcp(
           ['.config/opencode/opencode.jsonc', 'opencode', 'mcp', 'jsonc'],
           ['.gemini/config/mcp_config.json', 'antigravity', 'mcpServers', 'json'],
           ['.gemini/antigravity/mcp_config.json', 'antigravity', 'mcpServers', 'json'],
+          [
+            'Library/Application Support/Claude/claude_desktop_config.json',
+            'claude',
+            'mcpServers',
+            'json',
+          ],
+          [copilotUserMcpPath, 'copilot', 'mcpServers', 'json'],
+          ['Library/Application Support/Code/User/mcp.json', 'copilot', 'servers', 'jsonc'],
         ] as typeof mcpPaths));
   for (const [localPath, provider, key, format] of paths) {
     const path = join(root, localPath);
     try {
-      const canonicalPath = await realpath(path).catch(() => undefined);
+      const canonicalPath = await realpath(path).catch((error: unknown) => {
+        if (
+          error instanceof Error &&
+          'code' in error &&
+          ['ENOENT', 'ENOTDIR'].includes(String(error.code))
+        )
+          return;
+        throw error;
+      });
+      if (!canonicalPath) {
+        configurations.add(path);
+        continue;
+      }
       if (
-        canonicalPath &&
-        (basename(canonicalPath) !== basename(path) ||
-          !canonicalRoots.some(
-            (allowed) =>
-              inside(allowed, canonicalPath) &&
-              !relative(allowed, canonicalPath)
-                .split(sep)
-                .some((part) => privateRuntimeDirectories.has(part)),
-          ) ||
-          canonicalPath
-            .split(sep)
-            .some(
-              (part) =>
-                dependencyDirectories.has(part) ||
-                ['.ssh', '.aws', '.gnupg', '.azure'].includes(part),
-            ))
+        basename(canonicalPath) !== basename(path) ||
+        !canonicalRoots.some(
+          (allowed) =>
+            inside(allowed, canonicalPath) &&
+            !relative(allowed, canonicalPath)
+              .split(sep)
+              .some((part) => privateRuntimeDirectories.has(part)),
+        ) ||
+        canonicalPath
+          .split(sep)
+          .some(
+            (part) =>
+              dependencyDirectories.has(part) ||
+              ['.ssh', '.aws', '.gnupg', '.azure'].includes(part),
+          )
       ) {
         skipped.push(`${path}: Non-configuration or private target excluded.`);
         continue;
       }
-      const keyForFile = `${project?.id || 'global'}:${provider}:${canonicalPath || path}`;
-      if (canonicalPath && seenFiles.has(keyForFile)) {
+      const keyForFile = `${project?.id || 'global'}:${provider}:${canonicalPath}`;
+      if (seenFiles.has(keyForFile)) {
         configurations.add(path);
         continue;
       }
-      const text = await readText(path, 4 * 1024 * 1024);
-      if (text === undefined) {
-        configurations.add(path);
-        continue;
-      }
+      const text = (await readLocalBytes(canonicalPath, MAX_MCP_CONFIG_BYTES)).toString('utf8');
       const config = readInventoryMcpConfig(text, format);
       seenFiles.add(keyForFile);
       configurations.add(path);
@@ -275,7 +293,7 @@ async function importMcp(
         for (const [name, raw] of Object.entries(group.servers)) {
           let canonical: ReturnType<typeof canonicalMcp>;
           try {
-            canonical = canonicalMcp(raw);
+            canonical = inventoryMcpDefinition(raw, localPath);
           } catch (error) {
             skipped.push(
               `${path}#${group.fragment}${name}: ${error instanceof Error ? error.message : 'Unsupported native MCP definition.'}`,
@@ -545,7 +563,7 @@ export async function scan(
     if (includeGlobals)
       targets.push({
         root: home,
-        paths: [],
+        paths: userSkillPaths,
       });
     for (const root of configRoots)
       targets.push({
@@ -561,14 +579,18 @@ export async function scan(
     const configBoundaries = (
       await Promise.all(configRoots.map((root) => realpath(root.path).catch(() => undefined)))
     ).filter((root): root is string => Boolean(root));
+    const canonicalHome = await realpath(home).catch(() => resolve(home));
     const globalRoots = (
       await Promise.all(
         targets
           .filter((target) => !target.project)
           .flatMap((target) =>
-            target.paths.map(([local]) =>
-              realpath(join(target.root, local)).catch(() => undefined),
-            ),
+            target.paths.map(async ([local]) => {
+              const canonical = await realpath(join(target.root, local)).catch(() => undefined);
+              // A linked user Skill home may reuse an inventoried target, but cannot expand it.
+              if (target.root === home && canonical !== join(canonicalHome, local)) return;
+              return canonical;
+            }),
           ),
       )
     ).filter(

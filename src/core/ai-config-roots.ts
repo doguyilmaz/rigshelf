@@ -1,6 +1,6 @@
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import {
   type AiConfigRoot,
   dependencyDirectories,
@@ -28,6 +28,8 @@ export async function userAiRoots(
       ['.config/opencode', 'opencode'],
       ['.gemini/config', 'antigravity'],
       ['.gemini/antigravity', 'antigravity'],
+      ['.gemini/antigravity-cli', 'antigravity'],
+      ['.gemini/antigravity-ide', 'antigravity'],
     ].map(([path, provider]) => ({
       path: join(home, path!),
       provider: provider!,
@@ -95,7 +97,11 @@ export async function userAiRoots(
     const canonical = await realpath(root.path).catch(() => undefined);
     if (
       !canonical ||
-      canonical.split(sep).some((part) => ['.ssh', '.aws', '.gnupg', '.azure'].includes(part))
+      canonical.split(sep).some((part) => ['.ssh', '.aws', '.gnupg', '.azure'].includes(part)) ||
+      (inside(canonicalHome, canonical) &&
+        relative(canonicalHome, canonical)
+          .split(sep)
+          .some((part) => privateRuntimeDirectories.has(part)))
     ) {
       skipped.push(`${root.path}: Private account or unavailable AI config target excluded.`);
       continue;

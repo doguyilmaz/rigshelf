@@ -54,6 +54,21 @@ export const skillPaths: [string, string][] = [
   ['.ai/skills', 'custom'],
 ];
 export const projectSkillPaths: [string, string][] = [...skillPaths, ['skills', 'custom']];
+export const userSkillPaths: [string, string][] = [
+  ['.grok/bundled/skills', 'grok'],
+  ['.gemini/antigravity/global_skills', 'antigravity'],
+  ['.gemini/antigravity-cli/global_skills', 'antigravity'],
+  ['.gemini/antigravity-ide/global_skills', 'antigravity'],
+  ['.config/agents/skills', 'agents'],
+  ['.config/crush/skills', 'crush'],
+  ['.config/goose/skills', 'goose'],
+  ['.codebuddy/skills', 'codebuddy'],
+  ['.commandcode/skills', 'commandcode'],
+  ['.kilocode/skills', 'kilocode'],
+  ['.qwen/skills', 'qwen'],
+  ['.zencoder/skills', 'zencoder'],
+  ['.copilot/skills', 'copilot'],
+];
 
 export const instructionNames = new Set([
   'AGENTS.md',

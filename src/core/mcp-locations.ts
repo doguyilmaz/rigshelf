@@ -1,8 +1,19 @@
 import { basename, isAbsolute, resolve } from 'node:path';
 import type { Installation, Project } from './model';
-import { object } from './providers';
+import { canonicalMcp, object } from './providers';
 import { hash, now } from './safety';
 import type { Store } from './store';
+
+export const copilotUserMcpPath = '.copilot/mcp-config.json';
+
+export function inventoryMcpDefinition(raw: unknown, localPath: string) {
+  const definition = object(raw);
+  const tools = definition.tools;
+  if (localPath !== copilotUserMcpPath || tools === undefined) return canonicalMcp(raw);
+  if (!Array.isArray(tools) || tools.some((tool) => typeof tool !== 'string'))
+    throw new Error('Invalid Copilot MCP tool selection. Keep the native configuration.');
+  return canonicalMcp(tools.includes('*') ? raw : { ...definition, allowedTools: tools });
+}
 
 interface Group {
   project?: Project;

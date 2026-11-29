@@ -18,6 +18,13 @@ Claude's project-local `.claude/agent-memory` and `.claude/agent-memory-local`, 
 | `~/.aims/profiles/{claude,codex}/<profile>` | Only the same known AI sublocations; shared aliases retain provenance | The underlying harness and project/global scope |
 | Explicit `CLAUDE_CONFIG_DIR` or `CODEX_HOME` | The corresponding known harness sublocations | The underlying harness and project/global scope |
 | Saved custom AI configuration folders | Known native locations for the selected format, including Claude project memory where applicable | The same project/global scope rules; custom origin visible in Settings |
+| `~/.kiro` and project `.kiro` directories | Direct `agents/*.json` files and `settings/cli.json` metadata | Global or project native files |
+| `~/.grok/memory-v2/{global,workspaces/*}/MEMORY.md` and `~/.grok/bundled/{skills,agents}` | Memory metadata, Skills and Agent metadata | Global, including workspace memory |
+| `~/.gemini/{antigravity-cli,antigravity-ide}` and `~/.gemini/antigravity/global_skills` | `skills` and `global_skills`, JSON settings metadata and `mcp_config.json` | Global |
+| `~/Library/Application Support/Claude/claude_desktop_config.json` | MCP definitions under `mcpServers` | Global |
+| `~/.config/{agents,crush,goose}/skills` and `~/.{codebuddy,commandcode,kilocode,qwen,zencoder,copilot}/skills` | Skills with provider provenance | Global |
+| `~/.copilot/mcp-config.json` and `~/Library/Application Support/Code/User/mcp.json` | MCP definitions under `mcpServers` and `servers`, respectively | Global |
+| `~/.cursor/cli-config.json` | CLI config metadata | Global native files |
 
 Instruction names include `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, `MEMORY.md`, `MEMORY.local.md` and supported legacy rule files. Dedicated rule directories include Claude/Codex/Agents rules, Kiro steering, Cursor rules, GitHub instructions and other enumerated harness locations. This is an allowlisted inventory, not a recursive import of every hidden file.
 
