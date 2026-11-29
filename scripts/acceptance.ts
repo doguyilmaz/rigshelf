@@ -5,6 +5,7 @@
  *
  *   bun scripts/acceptance.ts <copied data dir> [--live-ai] [--ignored-project <folder name>]
  *
+ * --provider/--model pick the runner for live checks (default claude-cli, haiku).
  * --ignored-project names a project whose agent folders are gitignored; its Skills must still appear.
  */
 import { existsSync } from 'node:fs';
@@ -18,6 +19,12 @@ import { freePort } from '../tests/helpers';
 
 const directory = resolve(process.argv[2] ?? '');
 const liveAi = process.argv.includes('--live-ai');
+const option = (name: string) => {
+  const index = process.argv.indexOf(name);
+  return index > 0 ? process.argv[index + 1] : undefined;
+};
+const provider = option('--provider') ?? 'claude-cli';
+const model = option('--model') ?? 'haiku';
 const ignoredFlag = process.argv.indexOf('--ignored-project');
 const ignoredProject = ignoredFlag > 0 ? process.argv[ignoredFlag + 1] : undefined;
 if (!process.argv[2] || !existsSync(directory)) throw new Error('Pass a copied data folder.');
@@ -220,8 +227,8 @@ try {
     return `${reports[0]?.action} ${reports[0]?.name} reported from the CLI`;
   });
   if (liveAi) {
-    await check('Fix with AI rewrites text (Claude CLI, Haiku)', async () => {
-      await call('ai/preferences', { tasks: { fix: { provider: 'claude-cli', model: 'haiku' } } });
+    await check(`Fix with AI rewrites text (${provider}, ${model})`, async () => {
+      await call('ai/preferences', { tasks: { fix: { provider, model } } });
       const fixed = await call<{ text: string }>('ai/fix', {
         text: 'this skill help you to writing better commit message',
         instruction: 'Fix grammar only.',
@@ -234,8 +241,8 @@ try {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          provider: 'claude-cli',
-          model: 'haiku',
+          provider,
+          model,
           message:
             'Create a global Skill named commit-style that tells agents to write one-line lowercase conventional commits. Reply with the proposal only.',
         }),
@@ -255,7 +262,7 @@ try {
       const response = await fetch(`${base}/ai/chat`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ provider: 'claude-cli', model: 'haiku', message }),
+        body: JSON.stringify({ provider, model, message }),
       });
       const reply = (await response.text())
         .split('\n')
@@ -297,8 +304,8 @@ try {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          provider: 'claude-cli',
-          model: 'haiku',
+          provider,
+          model,
           attached: [target?.id],
           message:
             'Rewrite the attached Skill description to be one short sentence. Reply with the edit proposal only.',
