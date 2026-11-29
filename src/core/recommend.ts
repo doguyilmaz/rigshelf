@@ -205,7 +205,12 @@ export function recommend(
   const existing = new Set(
     store
       .installations()
-      .filter((location) => location.projectId === project.id)
+      .filter(
+        (location) =>
+          location.projectId === project.id &&
+          location.storage !== 'plugin-cache' &&
+          !location.plugin,
+      )
       .map((location) => location.entryId),
   );
   const selectors = [...new Set(chain.flatMap((preset) => preset.selectors))];
