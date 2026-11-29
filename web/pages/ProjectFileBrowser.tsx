@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Project, Rule } from '../../src/core/model';
 import type { PlanView } from '../../src/core/plan-view';
 import { AiAssist } from '../AiAssist';
-import { api, shortPath } from '../api';
+import { shortPath } from '../api';
+import { call } from '../app/client';
 import { Button, CopyButton, Modal, Notice, Spinner } from '../components';
 import { useDraftGuard } from '../drafts';
 import { type FilePane, FileScrollArea, FileWorkspace } from '../FileWorkspace';
@@ -74,14 +75,13 @@ export function ProjectFileBrowser({
     setLoading(true);
     setError('');
     try {
-      const value = await api<ProjectDocument>(
-        'document',
-        'POST',
+      const value = await call(
+        'POST /api/v2/project-document',
         {
           projectId: project.id,
           ...(file.id ? { documentId: file.id } : { path: file.path }),
         },
-        controller.signal,
+        { signal: controller.signal },
       );
       if (version !== requestVersion.current) return;
       setDocument(value);
@@ -98,7 +98,7 @@ export function ProjectFileBrowser({
     const version = requestVersion.current;
     setBusy(true);
     try {
-      const next = await api<PlanView>('document-plan', 'POST', {
+      const next = await call('POST /api/v2/document-plan', {
         projectId: project.id,
         path: document.path,
         digest: document.digest,

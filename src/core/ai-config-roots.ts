@@ -9,6 +9,7 @@ import {
 } from './inventory-paths';
 import type { Settings } from './model';
 import { inside } from './safety';
+import type { Store } from './store';
 
 const MAX_PROFILES = 128;
 const PROFILE_PROVIDERS = ['claude', 'codex'] as const;
@@ -145,3 +146,11 @@ export async function userAiRoots(
   }
   return result;
 }
+
+/** The user-level roots Rigshelf reads, with a warning for each one it skipped. */
+export async function observedAiRoots(store: Store) {
+  const warnings: string[] = [];
+  const roots = await userAiRoots(homedir(), warnings, process.env, store.settings().aiConfigRoots);
+  return { roots, warnings };
+}
+export type ObservedAiRoots = Awaited<ReturnType<typeof observedAiRoots>>;

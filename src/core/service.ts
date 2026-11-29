@@ -1,4 +1,3 @@
-import { homedir } from 'node:os';
 import { z } from 'zod';
 import type { AiDriver } from '../platform/ai-runner';
 import { getOllamaModels } from '../platform/ollama-models';
@@ -11,17 +10,11 @@ import {
   listAiDrafts,
   startAiDraft,
 } from './ai-assistance';
-import { userAiRoots } from './ai-config-roots';
 import type { AiFileInventory } from './ai-files';
-import { exportLibrary, importLibrary } from './backup';
 import { reviewBackup } from './backup-review';
 import { backupRoute } from './backup-routes';
 import type { BackupTransportFactory } from './backup-transport';
-import { connection } from './connection';
-import { discoverSkills } from './discovery';
-import { documentPlan, projectDocument } from './documents';
 import { guidanceFindings } from './guidance';
-import { readInventoryBaseline } from './inventory-baselines';
 import { machineRoute } from './machine-routes';
 import type { RemoteRunner } from './machine-ssh';
 import { RecordIdSchema, type Rule } from './model';
@@ -96,16 +89,6 @@ export async function route(
   if (resource === 'machines' && segments.length <= 2)
     return machineRoute(store, method, id, input, options.machineRunner, options.machineHome);
   if (id) RecordIdSchema.parse(id);
-  if (method === 'GET' && resource === 'ai-config-roots' && segments.length === 1) {
-    const warnings: string[] = [];
-    const roots = await userAiRoots(
-      homedir(),
-      warnings,
-      process.env,
-      store.settings().aiConfigRoots,
-    );
-    return { roots, warnings };
-  }
   if (
     [
       'backup-destinations',
@@ -137,23 +120,12 @@ export async function route(
     throw new Error('Unknown AI operation.');
   }
   if (segments[3]) throw new Error('Invalid API route.');
-  if (method === 'POST' && resource === 'discover') return discoverSkills(store, input);
-  if (method === 'POST' && resource === 'connection') return connection(input);
   if (method === 'GET' && resource === 'state' && id === 'catalog' && segments.length === 2)
     return catalogState(store);
   if (method === 'GET' && resource === 'state' && !id) return state(store);
-  if (method === 'GET' && resource === 'scan-history' && id)
-    return readInventoryBaseline(store, id);
   if (method === 'POST' && resource === 'backup-review' && !id) {
     z.object({}).strict().parse(input);
     return reviewBackup(store);
   }
-  if (method === 'GET' && resource === 'export') return exportLibrary(store);
-  if (method === 'POST' && resource === 'import') {
-    const value = z.object({ bundle: z.unknown(), apply: z.boolean().default(false) }).parse(input);
-    return importLibrary(store, value.bundle, value.apply);
-  }
-  if (method === 'POST' && resource === 'document-plan') return documentPlan(store, input);
-  if (method === 'POST' && resource === 'document') return projectDocument(store, input);
   throw new Error('Unknown operation');
 }

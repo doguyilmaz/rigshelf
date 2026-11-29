@@ -1,9 +1,10 @@
 import { ArrowRight, HardDrive, Save, ShieldCheck, Terminal, Upload } from 'lucide-react';
 import { type FormEvent, type ReactNode, useRef, useState } from 'react';
 import type { ImportReview } from '../../src/core/backup';
+import type { ConnectionSettings } from '../../src/core/connection';
 import type { Provider, Settings as SettingsValue } from '../../src/core/model';
 import { AiConfigRootsEditor } from '../AiConfigRootsEditor';
-import { accessToken, api, shortPath } from '../api';
+import { accessToken, shortPath } from '../api';
 import { call } from '../app/client';
 import { BackupReviewPanel } from '../BackupReviewPanel';
 import { Button, CopyButton, Modal, Notice, PageHeader, Spinner } from '../components';
@@ -415,12 +416,12 @@ function ConnectionEditor({ state, notify }: Pick<PageProps, 'state' | 'notify'>
   const [provider, setProvider] = useState<Provider>('claude');
   const [writable, setWritable] = useState(false);
   const [projectPath, setProjectPath] = useState('');
-  const [result, setResult] = useState<{ file: string; content: string; note: string }>();
+  const [result, setResult] = useState<ConnectionSettings>();
   const [busy, setBusy] = useState(false);
   async function prepare() {
     setBusy(true);
     try {
-      setResult(await api('connection', 'POST', { provider, writable, projectPath }));
+      setResult(await call('POST /api/v2/connection', { provider, writable, projectPath }));
     } catch (error) {
       notify((error as Error).message, true);
     } finally {
@@ -477,10 +478,12 @@ function ConnectionEditor({ state, notify }: Pick<PageProps, 'state' | 'notify'>
       </Button>
       {result && (
         <>
-          <p>
-            {t('Merge into ')}
-            <code>{result.file}</code>
-          </p>
+          {result.file && (
+            <p>
+              {t('Merge into ')}
+              <code>{result.file}</code>
+            </p>
+          )}
           <pre className="content-preview">{result.content}</pre>
           <CopyButton text={result.content} />
           <small>{result.note}</small>

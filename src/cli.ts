@@ -3,7 +3,9 @@ import { hostname } from 'node:os';
 import { parseArgs } from 'node:util';
 import { backupHelp, runBackupCommand } from './backup-cli';
 import { readImport, setupProject, writeExport } from './cli-operations';
+import { connection } from './core/connection';
 import { writeDefinition } from './core/definitions';
+import { discoverSkills } from './core/discovery';
 import {
   archiveEntry,
   editEntry,
@@ -22,7 +24,6 @@ import { recoverPlan } from './core/recovery';
 import { checkedProject } from './core/safety';
 import { scan } from './core/scanner';
 import { seed } from './core/seeds';
-import { route } from './core/service';
 import { addSource } from './core/source-library';
 import { Store } from './core/store';
 import { checkSource, discoverSourceSkills, importUpstreamSkill } from './core/upstream';
@@ -172,7 +173,7 @@ async function main(): Promise<void> {
       case 'connection':
         result = await Promise.all(
           (values.agents?.split(',') || store.settings().defaultProviders).map((provider) =>
-            route(store, 'POST', 'connection', {
+            connection({
               provider,
               writable: values.write || false,
               projectPath: values.root?.[0] || subject || '',
@@ -373,7 +374,7 @@ async function main(): Promise<void> {
         result = await readImport(store, required(), Boolean(values.apply));
         break;
       case 'find':
-        result = await route(store, 'POST', 'discover', { query: required() });
+        result = await discoverSkills(store, { query: required() });
         break;
       case 'add-source':
         result = await addSource(store, { input: required() });

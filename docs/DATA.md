@@ -2,7 +2,7 @@
 
 ## Local discovery preferences and source previews
 
-Private Settings accept `aiConfigRoots`, defaulting to an empty list for older catalogs. Each strict record contains an absolute/`~/` configuration `path` (at most 4,096 characters) and one enumerated native `provider` format; at most twenty records are accepted. These records remain machine-local and outside portable library exports. They change read-only discovery, not project ownership or activation permission. `GET /api/ai-config-roots` inspects configured root metadata behind private HTTP access and reports origins/warnings; it does not read account stores or run a scan.
+Private Settings accept `aiConfigRoots`, defaulting to an empty list for older catalogs. Each strict record contains an absolute/`~/` configuration `path` (at most 4,096 characters) and one enumerated native `provider` format; at most twenty records are accepted. These records remain machine-local and outside portable library exports. They change read-only discovery, not project ownership or activation permission. `GET /api/v2/ai-config-roots` inspects configured root metadata behind private HTTP access and reports origins/warnings; it does not read account stores or run a scan.
 
 `POST /api/v2/sources/preview` parses the existing bounded source input schema without network requests, catalog mutation or recipe execution. Saving still uses the ordinary sources operation and explicit online research behavior. Preview state in the UI is bound to the input/name/recipe fields and is hidden when those fields change. It is not source verification, a capability Snapshot or permission to Apply.
 

@@ -55,7 +55,7 @@ await page.route('**/api/ai/providers', (route) =>
     ],
   }),
 );
-await page.route('**/api/ai-config-roots', (route) =>
+await page.route('**/api/v2/ai-config-roots', (route) =>
   route.fulfill({
     json: {
       roots: [

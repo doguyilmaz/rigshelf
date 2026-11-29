@@ -1,5 +1,13 @@
 import { Schema, SchemaTransformation } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
+import type { ObservedAiRoots } from '../core/ai-config-roots';
+import type { ConnectionInput, ConnectionSettings } from '../core/connection';
+import type { Discovery } from '../core/discovery';
+import type {
+  DocumentPlanInput,
+  ProjectDocumentInput,
+  ProjectDocumentView,
+} from '../core/documents';
 import type {
   CustomSkillInput,
   EntryDetail,
@@ -117,6 +125,11 @@ const Validated = <T>() =>
   });
 
 const EntryId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200));
+const RecordId = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(200),
+  Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
+);
 
 export class SystemGroup extends HttpApiGroup.make('system').add(
   HttpApiEndpoint.get('health', '/health', { success: Schema.Array(HealthIssue) }),
@@ -142,6 +155,11 @@ export class McpGroup extends HttpApiGroup.make('mcp').add(
     payload: Schema.Struct({ id: EntryId, digest: Schema.String.check(Schema.isMaxLength(64)) }),
     success: McpProbe,
     error: [BadRequest, Conflict],
+  }),
+  HttpApiEndpoint.post('connection', '/connection', {
+    payload: Validated<ConnectionInput>(),
+    success: Validated<ConnectionSettings>(),
+    error: BadRequest,
   }),
 ) {}
 
@@ -222,6 +240,16 @@ export class DocumentsGroup extends HttpApiGroup.make('documents').add(
   HttpApiEndpoint.get('backups', '/document/backups', {
     query: { id: AssetId },
     success: Schema.Array(DocumentBackup.mapFields(({ content: _content, ...rest }) => rest)),
+  }),
+  HttpApiEndpoint.post('projectDocument', '/project-document', {
+    payload: Validated<ProjectDocumentInput>(),
+    success: Validated<ProjectDocumentView>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('plan', '/document-plan', {
+    payload: Validated<DocumentPlanInput>(),
+    success: Validated<PlanView>(),
+    error: BadRequest,
   }),
   HttpApiEndpoint.post('copy', '/document/copy', {
     payload: CopyDocument,
@@ -333,6 +361,11 @@ export class ScanGroup extends HttpApiGroup.make('scan').add(
     error: Conflict,
   }),
   HttpApiEndpoint.get('history', '/scan-history', { success: Schema.Array(ScanCheckpoint) }),
+  HttpApiEndpoint.get('checkpoint', '/scan-history/:id', {
+    params: { id: RecordId },
+    success: Validated<unknown>(),
+    error: BadRequest,
+  }),
 ) {}
 
 export class SettingsGroup extends HttpApiGroup.make('settings').add(
@@ -340,6 +373,9 @@ export class SettingsGroup extends HttpApiGroup.make('settings').add(
     payload: Validated<SettingsInput>(),
     success: Validated<Settings>(),
     error: BadRequest,
+  }),
+  HttpApiEndpoint.get('aiConfigRoots', '/ai-config-roots', {
+    success: Validated<ObservedAiRoots>(),
   }),
 ) {}
 
@@ -384,11 +420,6 @@ export class DefinitionsGroup extends HttpApiGroup.make('definitions').add(
   }),
 ) {}
 
-const RecordId = Schema.String.check(
-  Schema.isMinLength(1),
-  Schema.isMaxLength(200),
-  Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
-);
 const SourceId = { id: RecordId };
 const SourceSkill = Schema.Struct({ path: Schema.String, name: Schema.String });
 
@@ -427,6 +458,11 @@ export class SourcesGroup extends HttpApiGroup.make('sources').add(
   HttpApiEndpoint.get('skills', '/sources/:id/skills', {
     params: SourceId,
     success: Schema.Array(SourceSkill),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('discover', '/discover', {
+    payload: Schema.Struct({ query: Schema.String.check(Schema.isMaxLength(100)) }),
+    success: Validated<Discovery>(),
     error: BadRequest,
   }),
   HttpApiEndpoint.post('import', '/sources/:id/import', {

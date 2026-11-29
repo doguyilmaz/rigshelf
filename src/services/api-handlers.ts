@@ -2,6 +2,8 @@ import { Effect, Layer } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { ZodError } from 'zod';
 import { Api, BadRequest, Conflict, NotFound } from '../api/Api';
+import { observedAiRoots } from '../core/ai-config-roots';
+import { connection } from '../core/connection';
 import {
   DefinitionConflict,
   removePreset,
@@ -11,6 +13,8 @@ import {
   updatePreset,
   updateRule,
 } from '../core/definitions';
+import { discoverSkills } from '../core/discovery';
+import { documentPlan, projectDocument } from '../core/documents';
 import {
   archiveEntry,
   createCustom,
@@ -26,7 +30,7 @@ import {
   untrustEntry,
   writeEntryFile,
 } from '../core/entries';
-import { inventoryHistory } from '../core/inventory-baselines';
+import { inventoryHistory, readInventoryBaseline } from '../core/inventory-baselines';
 import { type DocumentLocation, SettingsSchema } from '../core/model';
 import {
   checkProjectNow,
@@ -116,6 +120,7 @@ const McpHandlers = HttpApiBuilder.group(
     };
     return handlers.handleAll({
       target: ({ payload }) => Effect.map(definition(payload.id), mcpTarget),
+      connection: ({ payload }) => attempt(() => connection(payload)),
       test: Effect.fn(function* ({ payload }) {
         const mcp = yield* definition(payload.id);
         if (mcpTarget(mcp).digest !== payload.digest)
@@ -218,6 +223,7 @@ const DocumentsHandlers = HttpApiBuilder.group(
   'documents',
   Effect.fn(function* (handlers) {
     const documents = yield* Documents;
+    const { store } = yield* Catalog;
     return handlers.handleAll({
       read: ({ query }) => documents.read(query.id).pipe(asBadRequest),
       save: ({ payload }) =>
@@ -228,6 +234,8 @@ const DocumentsHandlers = HttpApiBuilder.group(
           .copyToProject(payload.id, payload.projectId, payload.overwrite ?? false)
           .pipe(asBadRequest),
       restore: ({ payload }) => documents.restore(payload.backupId).pipe(asBadRequest),
+      projectDocument: ({ payload }) => attempt(() => projectDocument(store, payload)),
+      plan: ({ payload }) => attempt(() => documentPlan(store, payload)),
     });
   }),
 );
@@ -351,6 +359,7 @@ const ScanHandlers = HttpApiBuilder.group(
               return { started: true };
             }),
       history: () => Effect.sync(() => inventoryHistory(store)),
+      checkpoint: ({ params }) => attempt(() => readInventoryBaseline(store, params.id)),
     });
   }),
 );
@@ -379,6 +388,7 @@ const SettingsHandlers = HttpApiBuilder.group(
         Effect.tap(validate(SettingsSchema, payload), (settings) =>
           Effect.sync(() => store.put('settings', { id: 'main', ...settings })),
         ),
+      aiConfigRoots: () => Effect.promise(() => observedAiRoots(store)),
     });
   }),
 );
@@ -445,6 +455,7 @@ const SourcesHandlers = HttpApiBuilder.group(
       skills: ({ params }) => attempt(() => discoverSourceSkills(store, params.id)),
       import: ({ params, payload }) =>
         attempt(() => importUpstreamSkill(store, params.id, payload.path)),
+      discover: ({ payload }) => attempt(() => discoverSkills(store, payload)),
     });
   }),
 );

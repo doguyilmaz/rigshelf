@@ -92,7 +92,7 @@ const checks: string[] = [];
 let reads = 0;
 page.on('pageerror', (error) => errors.push(error.message));
 page.on('request', (request) => {
-  if (new URL(request.url()).pathname === '/api/document') reads++;
+  if (new URL(request.url()).pathname === '/api/v2/project-document') reads++;
 });
 async function scrollTop(locator: Locator) {
   return locator.evaluate((element) => element.scrollTop);
@@ -190,7 +190,7 @@ try {
     finished = resolve;
   });
   let pending = true;
-  await page.route('**/api/document', async (route) => {
+  await page.route('**/api/v2/project-document', async (route) => {
     const payload = route.request().postDataJSON();
     if (pending && (payload.path === 'AGENTS.md' || payload.documentId === agents?.id)) {
       pending = false;
@@ -214,13 +214,13 @@ try {
       ),
   );
   await expect(dialog.locator('.document-preview')).toContainText('# Project memory');
-  await page.unroute('**/api/document');
+  await page.unroute('**/api/v2/project-document');
   checks.push(
     'A slow previous file response cannot replace the newer selection; file bodies load only on explicit selection.',
   );
 
   let fail = true;
-  await page.route('**/api/document', async (route) => {
+  await page.route('**/api/v2/project-document', async (route) => {
     if (fail) {
       fail = false;
       await route.fulfill({
@@ -236,7 +236,7 @@ try {
   await expect(dialog.locator('.document-preview')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(dialog.locator('.document-preview')).toContainText('Guide 518');
-  await page.unroute('**/api/document');
+  await page.unroute('**/api/v2/project-document');
   await search.fill('');
   await dialog.getByRole('button', { name: 'AGENTS.md', exact: true }).click();
   await dialog.getByRole('button', { name: 'Edit document', exact: true }).click();

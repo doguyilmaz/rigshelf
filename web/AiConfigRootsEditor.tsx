@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { AiConfigRoot } from '../src/core/inventory-paths';
 import type { Settings } from '../src/core/model';
-import { api, shortPath } from './api';
+import { shortPath } from './api';
+import { call } from './app/client';
 import { Button } from './components';
 import { DirectoryPathInput } from './DirectoryPathInput';
 import { t } from './i18n';
@@ -25,7 +26,7 @@ export function AiConfigRootsEditor({
     setLoading(true);
     setError('');
     try {
-      setObserved(await api('ai-config-roots'));
+      setObserved(await call('GET /api/v2/ai-config-roots'));
     } catch (failure) {
       setError((failure as Error).message);
     } finally {

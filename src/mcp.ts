@@ -5,8 +5,11 @@ import { registerBackupTools } from './backup-mcp';
 import { aiDraft, completeAiDraft, listAiDrafts } from './core/ai-assistance';
 import type { AiFileInventory } from './core/ai-files';
 import { brand } from './core/brand';
+import { connection } from './core/connection';
 import { writeDefinition } from './core/definitions';
+import { discoverSkills } from './core/discovery';
 import { documentChoices } from './core/document-index';
+import { projectDocument } from './core/documents';
 import { createCustom, entryFile, trustEntry, untrustEntry } from './core/entries';
 import { entryView } from './core/entry-view';
 import {
@@ -177,7 +180,7 @@ export async function serveMcp(
       documentId: z.string().max(100).optional(),
       path: z.string().max(4096).optional(),
     },
-    async (input) => output(await route(store, 'POST', 'document', input)),
+    async (input) => output(await projectDocument(store, input)),
   );
   server.tool(
     'rigshelf_connection',
@@ -187,7 +190,7 @@ export async function serveMcp(
       writable: z.boolean().default(false),
       projectPath: z.string().default(''),
     },
-    async (input) => output(await route(store, 'POST', 'connection', input)),
+    async (input) => output(await connection(input)),
   );
   server.tool(
     'rigshelf_catalog',
@@ -291,7 +294,7 @@ export async function serveMcp(
     'rigshelf_discover',
     'Search skills.sh with public technology terms. Sends only the explicit query; directory results are suggestions, not security verification.',
     { query: z.string().min(2).max(100) },
-    async (input) => output(await route(store, 'POST', 'discover', input)),
+    async (input) => output(await discoverSkills(store, input)),
   );
   server.tool(
     'rigshelf_sources',
