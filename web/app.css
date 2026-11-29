@@ -807,3 +807,100 @@ body {
   gap: 8px;
   margin-top: 6px;
 }
+
+/* Feel: soft surfaces, press feedback and quick, eased state changes. */
+.rs-shell .button {
+  border-radius: var(--radius-m);
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+.rs-shell .button:active:not(:disabled),
+.rs-quick-actions button:active:not(:disabled),
+.rs-asset:active,
+.rs-nav-link:active {
+  transform: scale(0.98);
+}
+.rs-shell .button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgb(255 255 255 / 10%);
+}
+.rs-shell .button.primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+.rs-shell .button.secondary {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: var(--shadow-card);
+}
+.rs-shell .button.secondary:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--surface-soft);
+}
+.rs-shell .button.ghost:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.rs-asset-list,
+.rs-update-list,
+.rs-quick-actions button,
+.rs-caught-up {
+  box-shadow: var(--shadow-card);
+}
+.rs-asset,
+.rs-update-toggle,
+.rs-kinds button,
+.rs-shelves button {
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    transform 160ms var(--ease-out);
+}
+.rs-quick-actions button {
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 160ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rs-quick-actions button:hover:not(:disabled) {
+    box-shadow: var(--shadow-pop);
+    border-color: var(--line);
+  }
+}
+.rs-shell input:not([type="checkbox"]):focus-visible,
+.rs-shell textarea:focus-visible,
+.rs-editor:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.rs-page {
+  animation: rs-page-in 220ms var(--ease-out);
+}
+@keyframes rs-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-page {
+    animation: none;
+  }
+  .rs-shell .button,
+  .rs-asset,
+  .rs-quick-actions button {
+    transition: none;
+  }
+  .rs-shell .button:active:not(:disabled),
+  .rs-quick-actions button:active:not(:disabled),
+  .rs-asset:active,
+  .rs-nav-link:active {
+    transform: none;
+  }
+}
