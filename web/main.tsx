@@ -34,8 +34,8 @@ const Assistant = lazy(() =>
   import('./pages/Assistant').then((module) => ({ default: module.Assistant })),
 );
 
-const Presets = lazy(() =>
-  import('./pages/Presets').then((module) => ({ default: module.Presets })),
+const KitsHome = lazy(() =>
+  import('./pages/KitsHome').then((module) => ({ default: module.KitsHome })),
 );
 const Projects = lazy(() =>
   import('./pages/Projects').then((module) => ({ default: module.Projects })),
@@ -297,7 +297,7 @@ function App(): ReactNode {
             {page === 'sources' && <Library {...props} />}
             {page === 'assistant' && <Assistant {...props} />}
             {page === 'projects' && <Projects {...props} />}{' '}
-            {page === 'presets' && <Presets {...props} />}{' '}
+            {page === 'presets' && <KitsHome {...props} />}{' '}
             {page === 'directives' && <Directives {...props} />}{' '}
             {page === 'settings' && <SettingsHome {...props} />}
             {page === 'backups' && <Backups {...props} />}{' '}
