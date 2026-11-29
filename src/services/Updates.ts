@@ -7,6 +7,7 @@ import { MAX_TEXT_BYTES, type Source } from '../core/model';
 import { now, safeRelative } from '../core/safety';
 import { refreshSourceSkills, type SkillRefresh } from '../core/upstream';
 import { Catalog } from './Catalog';
+import { Secrets } from './Secrets';
 import { groupState, type InstallStatus, type UpdateGroup, updateGroups } from './update-status';
 
 export class UpdateError extends Schema.TaggedError<UpdateError>()('UpdateError', {
@@ -92,6 +93,7 @@ export class Updates extends Context.Service<
     Updates,
     Effect.gen(function* () {
       const { store } = yield* Catalog;
+      const secrets = yield* Secrets;
       const policy = () =>
         ({ ...defaultPolicy, ...store.get<UpdatePolicy>('update-policy', 'main') }) as UpdatePolicy;
       const groups = () =>
@@ -163,6 +165,10 @@ export class Updates extends Context.Service<
       });
 
       const check = Effect.fn('Updates.check')(function* (sourceIds?: string[]) {
+        if (!process.env.GITHUB_TOKEN) {
+          const token = yield* secrets.get('github');
+          if (token) process.env.GITHUB_TOKEN = token;
+        }
         const sources = new Map(store.sources().map((source) => [source.id, source]));
         const paths = new Map<string, Set<string>>();
         for (const entry of store.entries(true)) {

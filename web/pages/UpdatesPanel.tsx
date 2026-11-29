@@ -106,12 +106,16 @@ function GroupRow({
   onApply,
   onDiff,
   busy,
+  auto,
+  onAuto,
 }: {
   group: Group;
   projects: Project[];
   onApply: (paths: string[]) => void;
   onDiff: (path: string) => void;
   busy: boolean;
+  auto: boolean;
+  onAuto: (enabled: boolean) => void;
 }): ReactNode {
   const [open, setOpen] = useState(false);
   const outdated = group.installs.filter((install) => install.state === 'update');
@@ -149,6 +153,16 @@ function GroupRow({
       </div>
       {open && (
         <ul className="rs-update-installs">
+          <li className="rs-update-auto">
+            <label className="rs-check">
+              <input
+                type="checkbox"
+                checked={auto}
+                onChange={(event) => onAuto(event.target.checked)}
+              />
+              {t('Always update {{name}} silently', { name: group.name })}
+            </label>
+          </li>
           {group.installs.map((install) => (
             <li key={install.path}>
               <span className="rs-install-where">
@@ -213,6 +227,12 @@ export function UpdatesPanel({
       notify(t('Updated {{count}} installed copies.', { count: result.items.length }));
       await invalidateCatalog();
     },
+    onError: (error) => notify(error.message, true),
+  });
+  const autoPolicy = useMutation({
+    mutationFn: (autoKeys: string[]) =>
+      v2('updates/policy', {}, { method: 'POST', body: { autoKeys } }),
+    onSuccess: () => invalidateCatalog(),
     onError: (error) => notify(error.message, true),
   });
   const undo = useMutation({
@@ -285,6 +305,14 @@ export function UpdatesPanel({
                     busy={apply.isPending}
                     onApply={(paths) => apply.mutate({ paths })}
                     onDiff={setDiffPath}
+                    auto={data.policy.autoKeys.includes(group.key)}
+                    onAuto={(enabled) =>
+                      autoPolicy.mutate(
+                        enabled
+                          ? [...data.policy.autoKeys, group.key]
+                          : data.policy.autoKeys.filter((key) => key !== group.key),
+                      )
+                    }
                   />
                 ))}
               </ul>

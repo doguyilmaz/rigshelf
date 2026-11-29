@@ -5,6 +5,7 @@ import { Effect, Layer, ManagedRuntime } from 'effect';
 import { saveSkill } from '../src/core/ingest';
 import type { Source } from '../src/core/model';
 import { Catalog } from '../src/services/Catalog';
+import { Secrets } from '../src/services/Secrets';
 import { Updates } from '../src/services/Updates';
 import { updateGroups } from '../src/services/update-status';
 import { fixture } from './helpers';
@@ -70,7 +71,9 @@ async function setup() {
   };
   const outdatedPath = await install('demo-a', older.id, '1');
   const editedPath = await install('demo-b', edited.id, '1-local-edit');
-  const runtime = ManagedRuntime.make(Updates.layer.pipe(Layer.provide(Catalog.layer(data.store))));
+  const runtime = ManagedRuntime.make(
+    Updates.layer.pipe(Layer.provide(Layer.merge(Catalog.layer(data.store), Secrets.memory()))),
+  );
   cleanups.push(() => runtime.dispose());
   return { data, older, newer, outdatedPath, editedPath, runtime };
 }

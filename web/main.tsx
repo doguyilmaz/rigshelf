@@ -40,8 +40,8 @@ const Presets = lazy(() =>
 const Projects = lazy(() =>
   import('./pages/Projects').then((module) => ({ default: module.Projects })),
 );
-const Settings = lazy(() =>
-  import('./pages/Settings').then((module) => ({ default: module.Settings })),
+const SettingsHome = lazy(() =>
+  import('./pages/SettingsHome').then((module) => ({ default: module.SettingsHome })),
 );
 const Backups = lazy(() =>
   import('./pages/Backups').then((module) => ({ default: module.Backups })),
@@ -299,7 +299,7 @@ function App(): ReactNode {
             {page === 'projects' && <Projects {...props} />}{' '}
             {page === 'presets' && <Presets {...props} />}{' '}
             {page === 'directives' && <Directives {...props} />}{' '}
-            {page === 'settings' && <Settings {...props} />}
+            {page === 'settings' && <SettingsHome {...props} />}
             {page === 'backups' && <Backups {...props} />}{' '}
             {page === 'machines' && <Machines {...props} />}
             {page === 'activity' && <Activity {...props} />}
