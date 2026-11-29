@@ -1552,5 +1552,6 @@
   "Creating…": "Oluşturuluyor…",
   "New Plugin: {{name}}": "Yeni Plugin: {{name}}",
   "Review and create": "İncele ve oluştur",
-  "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:": "plugins/{{name}} klasörünü Claude ve Codex manifestleri ve şu skill’lerin kopyalarıyla oluşturur:"
+  "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:": "plugins/{{name}} klasörünü Claude ve Codex manifestleri ve şu skill’lerin kopyalarıyla oluşturur:",
+  "t3": "T3 Code"
 }

@@ -1552,5 +1552,6 @@
   "Creating…": "Creating…",
   "New Plugin: {{name}}": "New Plugin: {{name}}",
   "Review and create": "Review and create",
-  "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:": "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:"
+  "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:": "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:",
+  "t3": "t3"
 }

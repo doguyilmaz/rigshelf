@@ -70,6 +70,30 @@ export async function userAiRoots(
       else skipped.push(`${path}: External AI profile directory excluded.`);
     }
   }
+  // T3 Code keeps one private home per provider profile: Codex shadows and Antigravity profiles.
+  const t3Base = join(home, '.t3/userdata/providers');
+  const canonicalT3 = await realpath(t3Base).catch(() => undefined);
+  const t3Roots: { path: string; provider: string }[] = [];
+  for (const profile of (
+    await readdir(join(t3Base, 'codex'), { withFileTypes: true }).catch(() => [])
+  ).slice(0, MAX_PROFILES))
+    if (profile.isDirectory())
+      t3Roots.push({ path: join(t3Base, 'codex', profile.name, 'shadow'), provider: 'codex' });
+  for (const profile of (
+    await readdir(join(t3Base, 'antigravity'), { withFileTypes: true }).catch(() => [])
+  ).slice(0, MAX_PROFILES))
+    if (profile.isDirectory()) {
+      t3Roots.push({ path: join(t3Base, 'antigravity', profile.name), provider: 'gemini' });
+      t3Roots.push({
+        path: join(t3Base, 'antigravity', profile.name, 'antigravity-cli'),
+        provider: 'antigravity',
+      });
+    }
+  for (const root of t3Roots) {
+    const canonical = await realpath(root.path).catch(() => undefined);
+    if (canonical && canonicalT3 && inside(canonicalT3, canonical))
+      roots.push({ path: root.path, provider: root.provider, origin: 't3' });
+  }
   const canonicalHome = await realpath(home).catch(() => resolve(home));
   for (const root of custom) {
     const path = resolve(root.path.startsWith('~/') ? join(home, root.path.slice(2)) : root.path);

@@ -15,6 +15,7 @@ Claude's project-local `.claude/agent-memory` and `.claude/agent-memory-local`, 
 | Project root and bounded nested source directories | Known instruction filenames, harness rules/steering, known memory directories, Skills and MCP configuration | Project files |
 | Claude configuration `projects/<full-path-key>/memory` | Markdown memory index and topic-file metadata for that project | Project memory outside the repository |
 | Known user harness roots | Root Markdown guidance, rules/steering, dedicated memory files, Skills, supported plugin caches and MCP configuration | Global guidance or global installations |
+| `~/.t3/userdata/providers/codex/*/shadow`, `…/antigravity/*` and its `antigravity-cli` | T3 Code's per-profile Codex homes and Antigravity/Gemini profiles, with the same known sublocations | The underlying harness, origin “T3 Code” |
 | `~/.aims/profiles/{claude,codex}/<profile>` | Only the same known AI sublocations; shared aliases retain provenance | The underlying harness and project/global scope |
 | Explicit `CLAUDE_CONFIG_DIR` or `CODEX_HOME` | The corresponding known harness sublocations | The underlying harness and project/global scope |
 | Saved custom AI configuration folders | Known native locations for the selected format, including Claude project memory where applicable | The same project/global scope rules; custom origin visible in Settings |

@@ -121,6 +121,6 @@ export const aiDirectoryNames = new Set([
 export interface AiConfigRoot {
   path: string;
   provider: string;
-  origin: 'default' | 'aims' | 'environment' | 'custom';
+  origin: 'default' | 'aims' | 't3' | 'environment' | 'custom';
   memoryProjectName?: string;
 }
