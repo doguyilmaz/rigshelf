@@ -133,4 +133,7 @@ Open items:
 - Replace the README screenshots, which still show the previous interface.
 - Grok, Kiro and Gemini CLI runners have not answered a live prompt on the development machine (no credits / not installed); their tool-denial flags are documented behavior only.
 - The first upstream check imports every tracked Skill folder once (about two minutes and 17 MB for 41 sources on the owner's catalog); later checks skip unchanged folders.
+- After Rigshelf updates a Skill that `bunx skills add` installed, that project's `skills-lock.json` still records the old commit and hash until `bunx skills update` runs there.
+- The website (`site/`) still describes the previous flow.
+- Skill names follow the Agent Skills rule (lowercase ASCII with hyphens), so non-Latin names are transliterated or become `untitled`.
 - The items under **Later**.
