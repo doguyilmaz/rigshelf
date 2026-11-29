@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { hunks as diffHunks, lines as diffLines } from 'effect/TextDiff';
 import { Check, FilePen, FilePlus2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { Project } from '../../src/core/model';
@@ -23,6 +24,12 @@ export function EditProposal({
   const asset = useQuery({
     queryKey: ['asset', target],
     queryFn: () => v2<AssetSummary>('asset', { id: target }),
+    retry: false,
+  });
+  const current = useQuery({
+    queryKey: ['ai-current', target],
+    queryFn: () => v2<{ content: string; editable: boolean }>('ai/current', { id: target }),
+    enabled: reviewing,
     retry: false,
   });
   const apply = useMutation({
@@ -66,12 +73,55 @@ export function EditProposal({
             wide
             onClose={() => setReviewing(false)}
           >
-            <pre className="rs-proposal-body">{content}</pre>
+            {current.isPending ? (
+              <p className="rs-muted">{t('Loading…')}</p>
+            ) : current.isError ? (
+              <p role="alert">{current.error.message}</p>
+            ) : (
+              <>
+                {!current.data.editable && (
+                  <p className="rs-chat-error" role="alert">
+                    {t(
+                      'This kind of file is not edited by the Assistant. Change it yourself in the Library.',
+                    )}
+                  </p>
+                )}
+                {content.length < current.data.content.length * 0.6 && (
+                  <p className="rs-attention" role="alert">
+                    {t(
+                      'The proposal is much shorter than the current text. Check that nothing was cut off.',
+                    )}
+                  </p>
+                )}
+                <pre className="rs-diff-body">
+                  {diffHunks(diffLines(current.data.content, content, { maxEdits: 4000 }), {
+                    context: 3,
+                  }).map((hunk) => (
+                    <span key={`${hunk.beforeStart}-${hunk.afterStart}`} className="rs-hunk">
+                      <span className="rs-hunk-head">
+                        @@ −{hunk.beforeStart},{hunk.beforeLines} +{hunk.afterStart},
+                        {hunk.afterLines} @@
+                      </span>
+                      {hunk.lines.map((line, index) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: diff lines are static and never reorder
+                        <span key={`${hunk.beforeStart}-${index}`} data-op={line._tag}>
+                          {line._tag === 'Insert' ? '+ ' : line._tag === 'Delete' ? '− ' : '  '}
+                          {line.text}
+                        </span>
+                      ))}
+                    </span>
+                  ))}
+                </pre>
+              </>
+            )}
             <div className="modal-actions">
               <Button variant="secondary" onClick={() => setReviewing(false)}>
                 {t('Cancel')}
               </Button>
-              <Button disabled={apply.isPending} onClick={() => apply.mutate()}>
+              <Button
+                disabled={apply.isPending || !current.data?.editable}
+                onClick={() => apply.mutate()}
+              >
                 {apply.isPending ? t('Saving…') : t('Apply edit')}
               </Button>
             </div>

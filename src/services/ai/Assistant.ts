@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Context, Effect, Layer, Schema, Stream } from 'effect';
+import { saveRule } from '../../core/definitions';
 import { createCustomSkill } from '../../core/ingest';
 import type { Project, Rule } from '../../core/model';
 import { now, redact } from '../../core/safety';
@@ -103,6 +104,10 @@ export class Assistant extends Context.Service<
       target: string,
       content: string,
     ) => Effect.Effect<{ ok: true }, AssistantError>;
+    /** The current text a proposed edit would replace, for the review diff. */
+    readonly currentContent: (
+      target: string,
+    ) => Effect.Effect<{ content: string; editable: boolean }, AssistantError>;
     readonly createSkill: (input: {
       name: string;
       description: string;
@@ -338,6 +343,10 @@ export class Assistant extends Context.Service<
         applyEdit: Effect.fn('Assistant.applyEdit')(function* (target: string, content: string) {
           const summary = yield* assets.get(target);
           if (!summary) return yield* fail('The proposed target is not in your library.');
+          if (summary.kind === 'hook' || summary.kind === 'config')
+            return yield* fail(
+              'Hooks and settings files run code or grant permissions; edit them yourself in the Library.',
+            );
           if (summary.documentId) {
             const current = yield* documents
               .read(target)
@@ -348,8 +357,19 @@ export class Assistant extends Context.Service<
           } else if (summary.ruleId) {
             const rule = store.get<Rule>('rule', summary.ruleId);
             if (!rule) return yield* fail('Rule not found.');
-            store.put('rule', { ...rule, content });
-            store.event('rule.updated', `${rule.name} (assistant edit)`);
+            yield* Effect.try({
+              try: () => {
+                store.put('rule-backup', {
+                  id: randomUUID(),
+                  ruleId: rule.id,
+                  rule,
+                  createdAt: now(),
+                });
+                saveRule(store, { ...rule, content }, { expected: rule });
+              },
+              catch: (error) =>
+                fail(error instanceof Error ? error.message : 'Could not save the rule.'),
+            });
           } else if (summary.entryId) {
             yield* Effect.try({
               try: () => reviseSkill(store, summary.entryId!, { body: content }),
@@ -358,6 +378,21 @@ export class Assistant extends Context.Service<
             });
           } else return yield* fail('This item cannot be edited.');
           return { ok: true as const };
+        }),
+        currentContent: Effect.fn('Assistant.currentContent')(function* (target: string) {
+          const summary = yield* assets.get(target);
+          if (!summary) return yield* fail('The proposed target is not in your library.');
+          const editable = summary.kind !== 'hook' && summary.kind !== 'config';
+          if (summary.documentId) {
+            const document = yield* documents
+              .read(target)
+              .pipe(Effect.mapError((error) => fail(error.message)));
+            return { content: document.content, editable: editable && document.editable };
+          }
+          if (summary.ruleId)
+            return { content: store.get<Rule>('rule', summary.ruleId)?.content ?? '', editable };
+          const body = summary.entryId ? (store.entry(summary.entryId)?.body ?? '') : '';
+          return { content: body.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n+/, ''), editable };
         }),
         createSkill: Effect.fn('Assistant.createSkill')(function* (input) {
           const entry = yield* Effect.try({

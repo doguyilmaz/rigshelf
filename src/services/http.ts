@@ -258,6 +258,8 @@ export function createServices(
       yield* assistant.removeConversation(yield* requireId(params));
       return { ok: true };
     }
+    if (method === 'GET' && path === 'ai/current')
+      return yield* assistant.currentContent(yield* requireId(params)).pipe(asRequest);
     if (method === 'POST' && path === 'ai/apply') {
       const input = yield* decodeBody(ApplyEdit, body);
       return yield* assistant.applyEdit(input.target, input.content).pipe(asRequest);

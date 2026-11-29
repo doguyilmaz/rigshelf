@@ -175,3 +175,46 @@ test('bundles saved Skills into a Plugin folder inside a project and never overw
   ).toContain('Write one short line.');
   expect((await scaffold())._tag).toBe('Failure');
 });
+
+test('assistant edits save rules through validation with a backup and refuse hooks', async () => {
+  const { Assistant } = await import('../src/services/ai/Assistant');
+  const { AiProviders } = await import('../src/services/ai/AiProviders');
+  const { Embeddings } = await import('../src/services/ai/Embeddings');
+  const { Assets } = await import('../src/services/Assets');
+  const { Documents } = await import('../src/services/Documents');
+  const { Secrets } = await import('../src/services/Secrets');
+  const { sampleRule } = await import('./helpers');
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  const rule = sampleRule(data.store, 'style-guide');
+  const runtime = ManagedRuntime.make(
+    Assistant.layer.pipe(
+      Layer.provideMerge(
+        Layer.mergeAll(Documents.layer, AiProviders.layer, Installer.layer, Embeddings.layer),
+      ),
+      Layer.provideMerge(Assets.layer),
+      Layer.provideMerge(Layer.merge(Catalog.layer(data.store), Secrets.memory())),
+    ),
+  );
+  cleanups.push(() => runtime.dispose());
+  await runtime.runPromise(
+    Assistant.use((assistant) => assistant.applyEdit('rule:style-guide', 'Short commits.')),
+  );
+  expect(data.store.get<{ content: string }>('rule', rule.id)?.content).toBe('Short commits.');
+  expect(data.store.list<{ ruleId: string }>('rule-backup').map((backup) => backup.ruleId)).toEqual(
+    [rule.id],
+  );
+  const leaked = await runtime.runPromise(
+    Assistant.use((assistant) =>
+      assistant.applyEdit(
+        'rule:style-guide',
+        'token = sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789abcd',
+      ),
+    ).pipe(Effect.flip),
+  );
+  expect(leaked.message).toMatch(/credential/i);
+  const current = await runtime.runPromise(
+    Assistant.use((assistant) => assistant.currentContent('rule:style-guide')),
+  );
+  expect(current).toEqual({ content: 'Short commits.', editable: true });
+});
