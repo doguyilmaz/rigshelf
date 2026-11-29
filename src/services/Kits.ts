@@ -1,4 +1,7 @@
+export type { KitItem, KitSummary } from '../api/schemas';
+
 import { Context, Effect, Layer, Schema } from 'effect';
+import type { KitItem, KitSummary } from '../api/schemas';
 import { savePreset } from '../core/definitions';
 import type { Preset, Project } from '../core/model';
 import { presetChain, recommend } from '../core/recommend';
@@ -10,28 +13,6 @@ import { shelvesFor } from './shelves';
 export class KitError extends Schema.TaggedError<KitError>()('KitError', {
   message: Schema.String,
 }) {}
-
-export interface KitSummary {
-  id: string;
-  name: string;
-  description: string;
-  parentId: string | null;
-  parentName?: string;
-  shelf: string;
-  stacks: string[];
-  pinned: number;
-  rules: number;
-}
-
-export interface KitItem {
-  entryId: string;
-  name: string;
-  kind: string;
-  description: string;
-  pinned: boolean;
-  inherited: boolean;
-  reasons: string[];
-}
 
 const fail = (message: string) => new KitError({ message });
 

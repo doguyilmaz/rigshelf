@@ -191,3 +191,41 @@ export const ChangeSet = Schema.Struct({
   counts: Schema.Struct({ added: Schema.Number, changed: Schema.Number, removed: Schema.Number }),
 });
 export type ChangeSet = typeof ChangeSet.Type;
+
+const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
+
+export const KitSummary = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  description: Schema.String,
+  parentId: Schema.NullOr(Schema.String),
+  parentName: Schema.optional(Schema.String),
+  shelf: Schema.String,
+  stacks: Schema.Array(Schema.String),
+  pinned: Schema.Number,
+  rules: Schema.Number,
+});
+export type KitSummary = typeof KitSummary.Type;
+
+export const KitItem = Schema.Struct({
+  entryId: Schema.String,
+  name: Schema.String,
+  kind: Schema.String,
+  description: Schema.String,
+  pinned: Schema.Boolean,
+  inherited: Schema.Boolean,
+  reasons: Schema.Array(Schema.String),
+});
+export type KitItem = typeof KitItem.Type;
+
+export const KitPin = Schema.Struct({
+  id: Text(100),
+  add: Schema.optional(Schema.Array(Text(150)).check(Schema.isMaxLength(100))),
+  remove: Schema.optional(Schema.Array(Text(150)).check(Schema.isMaxLength(100))),
+});
+export const KitCreate = Schema.Struct({
+  name: Text(100).check(Schema.isMinLength(1)),
+  description: Schema.optional(Text(1000)),
+  parentId: Schema.optional(Schema.NullOr(Text(100))),
+  stacks: Schema.optional(Schema.Array(Text(64)).check(Schema.isMaxLength(50))),
+});

@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderPlus, Plus, X } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
-import type { KitItem, KitSummary } from '../../src/services/Kits';
-import { call, v2 } from '../app/client';
+import type { KitSummary } from '../../src/services/Kits';
+import { call } from '../app/client';
 import { handOffKit } from '../app/kit-handoff';
 import { Segmented } from '../app/Segmented';
 import { Button, Modal, SearchBox, Spinner } from '../components';
@@ -23,8 +23,7 @@ function AddItems({ kit, onClose }: { kit: KitSummary; onClose: () => void }): R
     enabled: query.trim().length > 1,
   });
   const pin = useMutation({
-    mutationFn: (entryId: string) =>
-      v2('kit/pin', {}, { method: 'POST', body: { id: kit.id, add: [entryId] } }),
+    mutationFn: (entryId: string) => call('POST /api/v2/kit/pin', { id: kit.id, add: [entryId] }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['kit-items', kit.id] }),
   });
   const items = results.data?.items.filter(
@@ -59,21 +58,20 @@ function AddItems({ kit, onClose }: { kit: KitSummary; onClose: () => void }): R
   );
 }
 
-function NewKit({ kits, onClose }: { kits: KitSummary[]; onClose: () => void }): ReactNode {
+function NewKit({
+  kits,
+  onClose,
+}: {
+  kits: readonly KitSummary[];
+  onClose: () => void;
+}): ReactNode {
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [parentId, setParentId] = useState(kits.find((kit) => kit.id === 'base')?.id ?? '');
   const create = useMutation({
     mutationFn: () =>
-      v2<KitSummary>(
-        'kit/create',
-        {},
-        {
-          method: 'POST',
-          body: { name, description, parentId: parentId || null },
-        },
-      ),
+      call('POST /api/v2/kit/create', { name, description, parentId: parentId || null }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['kits'] });
       onClose();
@@ -132,11 +130,11 @@ function KitDetail({ kit, onUse }: { kit: KitSummary; onUse: () => void }): Reac
   const [adding, setAdding] = useState(false);
   const items = useQuery({
     queryKey: ['kit-items', kit.id],
-    queryFn: () => v2<KitItem[]>('kit/items', { id: kit.id }),
+    queryFn: () => call('GET /api/v2/kit/items', { id: kit.id }),
   });
   const remove = useMutation({
     mutationFn: (entryId: string) =>
-      v2('kit/pin', {}, { method: 'POST', body: { id: kit.id, remove: [entryId] } }),
+      call('POST /api/v2/kit/pin', { id: kit.id, remove: [entryId] }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['kit-items', kit.id] });
       await queryClient.invalidateQueries({ queryKey: ['kits'] });
@@ -208,7 +206,7 @@ export function KitsHome(props: PageProps): ReactNode {
   const [shelf, setShelf] = useState('all');
   const [selected, setSelected] = useState<string>();
   const [creating, setCreating] = useState(false);
-  const kits = useQuery({ queryKey: ['kits'], queryFn: () => v2<KitSummary[]>('kits') });
+  const kits = useQuery({ queryKey: ['kits'], queryFn: () => call('GET /api/v2/kits') });
   const shelves = useQuery({
     queryKey: ['shelves'],
     queryFn: () => call('GET /api/v2/shelves'),

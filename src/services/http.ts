@@ -124,17 +124,6 @@ const CandidateInput = Schema.Union([
     known: Schema.Boolean,
   }),
 ]);
-const KitPin = Schema.Struct({
-  id: Text(100),
-  add: Schema.optional(Schema.Array(Text(150)).check(Schema.isMaxLength(100))),
-  remove: Schema.optional(Schema.Array(Text(150)).check(Schema.isMaxLength(100))),
-});
-const KitCreate = Schema.Struct({
-  name: Text(100).check(Schema.isMinLength(1)),
-  description: Schema.optional(Text(1000)),
-  parentId: Schema.optional(Schema.NullOr(Text(100))),
-  stacks: Schema.optional(Schema.Array(Text(64)).check(Schema.isMaxLength(50))),
-});
 const EmbeddingChoiceInput = Schema.Struct({ provider: Text(40), model: Text(200) });
 const ResolveInput = Schema.Struct({ input: Text(40_000) });
 const AddLinks = Schema.Struct({
@@ -205,7 +194,6 @@ export function createServices(
     const installer = yield* Installer;
     const secrets = yield* Secrets;
     const links = yield* LinkResolver;
-    const kits = yield* Kits;
     const embeddings = yield* Embeddings;
     const asRequest = Effect.mapError((error: { message: string }) => invalid(error.message));
     const updateFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
@@ -296,26 +284,6 @@ export function createServices(
     }
     if (method === 'POST' && path === 'ai/embeddings/build')
       return { embedded: yield* embeddings.build().pipe(asRequest) };
-    if (method === 'GET' && path === 'kits') return yield* kits.list();
-    if (method === 'GET' && path === 'kit/items')
-      return yield* kits.items(yield* requireId(params)).pipe(asRequest);
-    if (method === 'POST' && path === 'kit/pin') {
-      const input = yield* decodeBody(KitPin, body);
-      return yield* kits
-        .pin(input.id, [...(input.add ?? [])], [...(input.remove ?? [])])
-        .pipe(asRequest);
-    }
-    if (method === 'POST' && path === 'kit/create') {
-      const input = yield* decodeBody(KitCreate, body);
-      return yield* kits
-        .create({
-          name: input.name,
-          description: input.description ?? '',
-          parentId: input.parentId ?? null,
-          stacks: [...(input.stacks ?? [])],
-        })
-        .pipe(asRequest);
-    }
     if (method === 'POST' && path === 'link/resolve') {
       const input = yield* decodeBody(ResolveInput, body);
       return yield* links.resolve(input.input).pipe(asRequest);

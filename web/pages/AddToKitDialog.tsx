@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
 import type { KitSummary } from '../../src/services/Kits';
-import { v2 } from '../app/client';
+import { call } from '../app/client';
 import { Button, Modal, Spinner } from '../components';
 import { t } from '../i18n';
 
@@ -17,11 +17,11 @@ export function AddToKitDialog({
   notify: (text: string, error?: boolean) => void;
 }): ReactNode {
   const queryClient = useQueryClient();
-  const kits = useQuery({ queryKey: ['kits'], queryFn: () => v2<KitSummary[]>('kits') });
+  const kits = useQuery({ queryKey: ['kits'], queryFn: () => call('GET /api/v2/kits') });
   const [added, setAdded] = useState<string[]>([]);
   const pin = useMutation({
     mutationFn: (kitId: string) =>
-      v2('kit/pin', {}, { method: 'POST', body: { id: kitId, add: [asset.entryId] } }),
+      call('POST /api/v2/kit/pin', { id: kitId, add: asset.entryId ? [asset.entryId] : [] }),
     onSuccess: async (_result, kitId) => {
       setAdded((current) => [...current, kitId]);
       await queryClient.invalidateQueries({ queryKey: ['kits'] });

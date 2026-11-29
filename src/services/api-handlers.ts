@@ -6,6 +6,7 @@ import { Assets } from './Assets';
 import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
 import { setupHealth } from './health';
+import { Kits } from './Kits';
 import { mcpTarget, probeMcp } from './mcp-probe';
 import { recentReports, recordReport } from './reports';
 import { shelves } from './shelves';
@@ -105,6 +106,36 @@ const InboxHandlers = HttpApiBuilder.group(
   }),
 );
 
+/** Service failures carry a message the reader can act on; they become a 400. */
+const asBadRequest = Effect.mapError(
+  (error: { message: string }) => new BadRequest({ error: error.message }),
+);
+
+const KitsHandlers = HttpApiBuilder.group(
+  Api,
+  'kits',
+  Effect.fn(function* (handlers) {
+    const kits = yield* Kits;
+    return handlers.handleAll({
+      list: () => kits.list(),
+      items: ({ query }) => kits.items(query.id).pipe(asBadRequest),
+      pin: ({ payload }) =>
+        kits
+          .pin(payload.id, [...(payload.add ?? [])], [...(payload.remove ?? [])])
+          .pipe(asBadRequest),
+      create: ({ payload }) =>
+        kits
+          .create({
+            name: payload.name,
+            description: payload.description ?? '',
+            parentId: payload.parentId ?? null,
+            stacks: [...(payload.stacks ?? [])],
+          })
+          .pipe(asBadRequest),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -112,4 +143,5 @@ export const ApiHandlers = Layer.mergeAll(
   McpHandlers,
   AssetsHandlers,
   InboxHandlers,
+  KitsHandlers,
 );

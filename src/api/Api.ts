@@ -6,6 +6,10 @@ import {
   AssetSummary,
   ChangeSet,
   HealthIssue,
+  KitCreate,
+  KitItem,
+  KitPin,
+  KitSummary,
   McpProbe,
   McpTarget,
   Report,
@@ -78,10 +82,30 @@ export class InboxGroup extends HttpApiGroup.make('inbox').add(
   HttpApiEndpoint.post('seen', '/inbox/seen', { success: Schema.Struct({ ok: Schema.Boolean }) }),
 ) {}
 
+export class KitsGroup extends HttpApiGroup.make('kits').add(
+  HttpApiEndpoint.get('list', '/kits', { success: Schema.Array(KitSummary) }),
+  HttpApiEndpoint.get('items', '/kit/items', {
+    query: { id: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)) },
+    success: Schema.Array(KitItem),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('pin', '/kit/pin', {
+    payload: KitPin,
+    success: KitSummary,
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('create', '/kit/create', {
+    payload: KitCreate,
+    success: KitSummary,
+    error: BadRequest,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
   .add(McpGroup)
   .add(AssetsGroup)
   .add(InboxGroup)
+  .add(KitsGroup)
   .prefix('/api/v2') {}
