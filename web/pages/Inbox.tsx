@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import type { PageProps } from '../main';
 import { AssetRow, kindNames } from './AssetRow';
+import { UpdatesPanel } from './UpdatesPanel';
 
 const EntryDetail = lazy(() =>
   import('./EntryDetail').then((module) => ({ default: module.EntryDetail })),
@@ -126,6 +127,7 @@ export function Inbox(props: PageProps): ReactNode {
           </Button>
         </div>
       )}
+      <UpdatesPanel projects={state.projects} notify={notify} />
       {inbox.isPending ? (
         <Spinner text={t('Checking for changes…')} />
       ) : inbox.isError ? (

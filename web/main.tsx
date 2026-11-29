@@ -272,7 +272,6 @@ function App(): ReactNode {
         page={page}
         navigate={navigate}
         onSearch={() => setPalette(true)}
-        badges={{}}
       />
       <BuildUpdate />
       <div className="main-shell">

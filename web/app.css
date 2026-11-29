@@ -618,3 +618,192 @@ body {
     transition: none;
   }
 }
+
+/* Updates */
+.rs-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.rs-section-head h2 {
+  margin: 0;
+}
+.rs-muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+.rs-spin {
+  animation: rs-spin 900ms linear infinite;
+}
+@keyframes rs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.rs-update-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+.rs-update + .rs-update {
+  border-top: 1px solid var(--line);
+}
+.rs-update-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 6px;
+}
+.rs-update-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rs-update-toggle svg {
+  flex: none;
+  color: var(--faint);
+  transform: rotate(-90deg);
+  transition: transform 160ms var(--ease-out);
+}
+.rs-update[data-open="true"] .rs-update-toggle svg {
+  transform: none;
+}
+.rs-update-name {
+  font-weight: 600;
+}
+.rs-update-source {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rs-update-counts {
+  display: flex;
+  gap: 6px;
+  font-size: 12px;
+}
+.rs-update-counts mark {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--marker);
+  color: var(--marker-ink);
+  font-weight: 600;
+}
+.rs-update-installs {
+  margin: 0;
+  padding: 0 12px 10px 34px;
+  list-style: none;
+}
+.rs-update-installs li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px dashed var(--line);
+}
+.rs-install-where {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.rs-install-where small {
+  overflow: hidden;
+  color: var(--faint);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rs-install-state {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rs-install-state[data-state="update"] {
+  color: var(--warn);
+}
+.rs-install-state[data-state="edited"] {
+  color: var(--info);
+}
+.rs-receipt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-m);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.rs-diff {
+  display: grid;
+  gap: 10px;
+}
+.rs-diff-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rs-diff-files small {
+  color: var(--faint);
+}
+.rs-diff-body {
+  max-height: 56vh;
+  margin: 0;
+  padding: 10px 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface-soft);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.rs-hunk {
+  display: block;
+}
+.rs-hunk > span {
+  display: block;
+  padding: 0 14px;
+  white-space: pre-wrap;
+}
+.rs-hunk-head {
+  margin: 6px 0 2px;
+  color: var(--faint);
+}
+.rs-hunk [data-op="Insert"] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.rs-hunk [data-op="Delete"] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-spin {
+    animation: none;
+  }
+  .rs-update-toggle svg {
+    transition: none;
+  }
+}
+.rs-list-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
