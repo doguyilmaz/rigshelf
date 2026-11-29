@@ -7,6 +7,7 @@ import { api } from '../api';
 import { v2 } from '../app/client';
 import { attachForAssistant } from '../assistant/attach';
 import { Button, Modal, SearchBox, Spinner } from '../components';
+import { countText } from '../format';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import type { PageProps } from '../main';
@@ -257,9 +258,7 @@ export function AssetLibrary(props: PageProps): ReactNode {
           ) : (
             <>
               <div className="rs-result-bar">
-                <p className="rs-result-count">
-                  {t('{{count}} items', { count: first?.total ?? 0 })}
-                </p>
+                <p className="rs-result-count">{countText(first?.total ?? 0, 'item')}</p>
                 <label className="rs-check">
                   <input
                     type="checkbox"

@@ -19,6 +19,7 @@ import {
 import type { ReactNode } from 'react';
 import type { Project } from '../../src/core/model';
 import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
+import { countText } from '../format';
 import { t } from '../i18n';
 
 export const kindLabels: Record<AssetKind, string> = {
@@ -68,8 +69,7 @@ function where(asset: AssetSummary, projects: Project[]): string {
     const name = projects.find((project) => project.id === asset.projectIds[0])?.name;
     if (name) return asset.provider ? `${name}, ${asset.provider}` : name;
   }
-  if (asset.projectIds.length > 1)
-    return t('{{count}} projects', { count: asset.projectIds.length });
+  if (asset.projectIds.length > 1) return countText(asset.projectIds.length, 'project');
   if (asset.scope === 'global') return t('Global');
   return t('Library only');
 }
@@ -111,8 +111,7 @@ export function AssetRow({
           <span>{asset.source?.name ?? where(asset, projects)}</span>
           <small>
             {asset.source ? where(asset, projects) : t(kindNames[asset.kind])}
-            {asset.versionCount > 1 &&
-              `, ${t('{{count}} versions', { count: asset.versionCount })}`}
+            {asset.versionCount > 1 && `, ${countText(asset.versionCount, 'version')}`}
           </small>
         </span>
       </button>

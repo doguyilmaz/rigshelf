@@ -130,6 +130,7 @@ export class Updates extends Context.Service<
       ) {
         const receipt: UpdateReceipt = { id: randomUUID(), createdAt: now(), items: [] };
         const index = installIndex();
+        const installations = new Map(store.installations().map((item) => [item.path, item]));
         const failed: { path: string; error: string }[] = [];
         for (const path of new Set(paths)) {
           const skip = (error: string) => failed.push({ path, error });
@@ -216,7 +217,7 @@ export class Updates extends Context.Service<
               });
             continue;
           }
-          const installation = store.installations().find((item) => item.path === install.path);
+          const installation = installations.get(install.path);
           if (installation)
             store.installation({ ...installation, entryId: group.latestId, lastSeen: now() });
           receipt.items.push({
@@ -409,8 +410,9 @@ export class Updates extends Context.Service<
             },
             catch: () => fail('Could not restore every file. Check the folder permissions.'),
           });
+          const installations = new Map(store.installations().map((value) => [value.path, value]));
           for (const item of receipt.items) {
-            const installation = store.installations().find((value) => value.path === item.path);
+            const installation = installations.get(item.path);
             if (installation) store.installation({ ...installation, entryId: item.entryBefore });
           }
           const undone = { ...receipt, undone: true };
