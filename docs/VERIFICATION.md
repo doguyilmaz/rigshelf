@@ -22,6 +22,7 @@ Last run (2026-11-29, the owner's catalog after a scan, 42 projects):
 | Fix with AI (Claude CLI, Haiku) | "this skill help you to writing better commit message" → "This skill helps you write better commit messages." |
 | Chat creates a Skill | The Assistant answered with a `rigshelf-create` proposal; nothing is written until it is applied |
 | Chat edits an attached asset | With a library Skill attached, the Assistant answered with a `rigshelf-edit` proposal; the library was unchanged until applied |
+| Setup health | 93 read-only findings: 41 drifted copies, 30 redundant project copies, 19 Skills with folder names agents may reject, 1 broken link in an agent folder, 2 always-loaded instruction files over 40 KB |
 | Change reporting | `rigshelf report` from another process reaches the workbench's report list |
 
 Not verifiable on the development machine: Grok (no credits, HTTP 402), Kiro (monthly quota used) and Gemini CLI (not installed) never answered a live prompt; Ollama was not running.

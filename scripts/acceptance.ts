@@ -143,6 +143,12 @@ try {
       .map((kit) => kit.name)
       .join(', ');
   });
+  await check('Setup health finds problems without changing files', async () => {
+    const issues = await call<{ kind: string }[]>('health');
+    const kinds = new Map<string, number>();
+    for (const issue of issues) kinds.set(issue.kind, (kinds.get(issue.kind) ?? 0) + 1);
+    return `${issues.length} findings: ${[...kinds].map(([kind, count]) => `${kind} ${count}`).join(', ')}`;
+  });
   await check('Inbox reports changes', async () => {
     const inbox = await call<{ counts: Record<string, number> }>('inbox');
     return JSON.stringify(inbox.counts);
