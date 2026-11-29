@@ -1,8 +1,10 @@
 import { Effect, Layer } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
-import { Api, BadRequest, Conflict } from '../api/Api';
+import { Api, BadRequest, Conflict, NotFound } from '../api/Api';
 import type { DocumentLocation } from '../core/model';
+import { Assets } from './Assets';
 import { Catalog } from './Catalog';
+import { ChangeFeed } from './ChangeFeed';
 import { setupHealth } from './health';
 import { mcpTarget, probeMcp } from './mcp-probe';
 import { recentReports, recordReport } from './reports';
@@ -70,5 +72,44 @@ const McpHandlers = HttpApiBuilder.group(
   }),
 );
 
+const AssetsHandlers = HttpApiBuilder.group(
+  Api,
+  'assets',
+  Effect.fn(function* (handlers) {
+    const assets = yield* Assets;
+    return handlers.handleAll({
+      list: ({ query }) =>
+        assets.query({
+          ...query,
+          archived: query.archived === 'true',
+          bundled: query.bundled === 'true',
+        }),
+      get: Effect.fn(function* ({ query }) {
+        const asset = yield* assets.get(query.id);
+        if (!asset) return yield* new NotFound({ error: 'Asset not found.' });
+        return asset;
+      }),
+    });
+  }),
+);
+
+const InboxHandlers = HttpApiBuilder.group(
+  Api,
+  'inbox',
+  Effect.fn(function* (handlers) {
+    const feed = yield* ChangeFeed;
+    return handlers.handleAll({
+      changes: () => feed.changes(),
+      seen: () => Effect.as(feed.markSeen(), { ok: true }),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
-export const ApiHandlers = Layer.mergeAll(SystemHandlers, ReportsHandlers, McpHandlers);
+export const ApiHandlers = Layer.mergeAll(
+  SystemHandlers,
+  ReportsHandlers,
+  McpHandlers,
+  AssetsHandlers,
+  InboxHandlers,
+);

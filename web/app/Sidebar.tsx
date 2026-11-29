@@ -19,12 +19,11 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { brand } from '../../src/core/brand';
-import type { ChangeSet } from '../../src/services/ChangeFeed';
 import type { UpdateList } from '../../src/services/Updates';
 import { BrandMark } from '../BrandMark';
 import { t } from '../i18n';
 import type { Page } from '../main';
-import { v2 } from './client';
+import { call, v2 } from './client';
 import { setAppearance, type ThemeMode, useAppearance } from './theme';
 
 interface Item {
@@ -66,7 +65,7 @@ export function Sidebar({
   onGuide: () => void;
   remote?: string;
 }): ReactNode {
-  const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => v2<ChangeSet>('inbox') });
+  const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => call('GET /api/v2/inbox') });
   const updates = useQuery({ queryKey: ['updates'], queryFn: () => v2<UpdateList>('updates') });
   const badges: Partial<Record<Page, number>> = {
     inbox:

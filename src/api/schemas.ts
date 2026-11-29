@@ -98,3 +98,96 @@ export const Shelf = Schema.Struct({
   topics: Schema.Array(Schema.String),
 });
 export type Shelf = typeof Shelf.Type;
+
+export const assetKinds = [
+  'skill',
+  'mcp',
+  'plugin',
+  'agent',
+  'command',
+  'hook',
+  'rule',
+  'instruction',
+  'memory',
+  'config',
+  'resource',
+] as const;
+export const AssetKind = Schema.Literals(assetKinds);
+export type AssetKind = typeof AssetKind.Type;
+export const AssetScope = Schema.Literals(['library', 'global', 'project']);
+export type AssetScope = typeof AssetScope.Type;
+export const InstallState = Schema.Literals(['current', 'update', 'edited', 'unknown']);
+export type InstallState = typeof InstallState.Type;
+
+export const AssetSource = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  url: Schema.optional(Schema.String),
+  type: Schema.String,
+});
+export type AssetSource = typeof AssetSource.Type;
+
+export const AssetSummary = Schema.Struct({
+  id: Schema.String,
+  kind: AssetKind,
+  name: Schema.String,
+  description: Schema.String,
+  shelves: Schema.Array(Schema.String),
+  technologies: Schema.Array(Schema.String),
+  source: Schema.optional(AssetSource),
+  scope: AssetScope,
+  provider: Schema.optional(Schema.String),
+  path: Schema.optional(Schema.String),
+  projectIds: Schema.Array(Schema.String),
+  installCount: Schema.Number,
+  versionCount: Schema.Number,
+  entryId: Schema.optional(Schema.String),
+  documentId: Schema.optional(Schema.String),
+  ruleId: Schema.optional(Schema.String),
+  custom: Schema.Boolean,
+  archived: Schema.Boolean,
+  flagged: Schema.Boolean,
+  /** A file shipped inside a Plugin package rather than authored on its own. */
+  bundled: Schema.Boolean,
+  updatedAt: Schema.optional(Schema.String),
+  /** Changes only when what is installed changes, not when new upstream revisions are saved. */
+  installSignature: Schema.optional(Schema.String),
+  state: Schema.optional(InstallState),
+});
+export type AssetSummary = typeof AssetSummary.Type;
+
+export const AssetPage = Schema.Struct({
+  items: Schema.Array(AssetSummary),
+  total: Schema.Number,
+  offset: Schema.Number,
+  limit: Schema.Number,
+  counts: Schema.Struct({
+    kinds: Schema.Record(Schema.String, Schema.Number),
+    shelves: Schema.Record(Schema.String, Schema.Number),
+  }),
+});
+export type AssetPage = typeof AssetPage.Type;
+
+const Flag = Schema.Literals(['true', 'false']);
+export const AssetQueryParams = Schema.Struct({
+  kind: Schema.optional(Schema.Literals(['all', ...assetKinds])),
+  shelf: Schema.optional(Schema.String.check(Schema.isMaxLength(40))),
+  q: Schema.optional(Schema.String.check(Schema.isMaxLength(200))),
+  project: Schema.optional(Schema.String.check(Schema.isMaxLength(200))),
+  provider: Schema.optional(Schema.String.check(Schema.isMaxLength(40))),
+  scope: Schema.optional(Schema.Literals(['all', 'library', 'global', 'project'])),
+  state: Schema.optional(Schema.Literals(['all', 'current', 'update', 'edited', 'unknown'])),
+  archived: Schema.optional(Flag),
+  bundled: Schema.optional(Flag),
+  offset: Schema.optional(Schema.NumberFromString),
+  limit: Schema.optional(Schema.NumberFromString),
+});
+
+export const ChangeSet = Schema.Struct({
+  since: Schema.String,
+  added: Schema.Array(AssetSummary),
+  changed: Schema.Array(AssetSummary),
+  removed: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, kind: AssetKind })),
+  counts: Schema.Struct({ added: Schema.Number, changed: Schema.Number, removed: Schema.Number }),
+});
+export type ChangeSet = typeof ChangeSet.Type;

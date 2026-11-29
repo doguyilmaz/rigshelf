@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderPlus, Plus, X } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
-import type { AssetPage } from '../../src/services/asset-model';
 import type { KitItem, KitSummary } from '../../src/services/Kits';
 import { call, v2 } from '../app/client';
 import { handOffKit } from '../app/kit-handoff';
@@ -20,7 +19,7 @@ function AddItems({ kit, onClose }: { kit: KitSummary; onClose: () => void }): R
   const [query, setQuery] = useState('');
   const results = useQuery({
     queryKey: ['kit-add-search', query],
-    queryFn: ({ signal }) => v2<AssetPage>('assets', { q: query, limit: 20 }, { signal }),
+    queryFn: ({ signal }) => call('GET /api/v2/assets', { q: query, limit: 20 }, { signal }),
     enabled: query.trim().length > 1,
   });
   const pin = useMutation({

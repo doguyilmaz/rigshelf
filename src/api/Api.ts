@@ -1,6 +1,17 @@
 import { Schema } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
-import { HealthIssue, McpProbe, McpTarget, Report, ReportInput, Shelf } from './schemas';
+import {
+  AssetPage,
+  AssetQueryParams,
+  AssetSummary,
+  ChangeSet,
+  HealthIssue,
+  McpProbe,
+  McpTarget,
+  Report,
+  ReportInput,
+  Shelf,
+} from './schemas';
 
 /**
  * The workbench API, defined once. The server implements it with `HttpApiBuilder`; the web client
@@ -12,6 +23,11 @@ export class BadRequest extends Schema.TaggedError<BadRequest>()(
   'BadRequest',
   { error: Schema.String },
   { httpApiStatus: 400 },
+) {}
+export class NotFound extends Schema.TaggedError<NotFound>()(
+  'NotFound',
+  { error: Schema.String },
+  { httpApiStatus: 404 },
 ) {}
 export class Conflict extends Schema.TaggedError<Conflict>()(
   'Conflict',
@@ -48,8 +64,24 @@ export class McpGroup extends HttpApiGroup.make('mcp').add(
   }),
 ) {}
 
+export class AssetsGroup extends HttpApiGroup.make('assets').add(
+  HttpApiEndpoint.get('list', '/assets', { query: AssetQueryParams, success: AssetPage }),
+  HttpApiEndpoint.get('get', '/asset', {
+    query: { id: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)) },
+    success: AssetSummary,
+    error: NotFound,
+  }),
+) {}
+
+export class InboxGroup extends HttpApiGroup.make('inbox').add(
+  HttpApiEndpoint.get('changes', '/inbox', { success: ChangeSet }),
+  HttpApiEndpoint.post('seen', '/inbox/seen', { success: Schema.Struct({ ok: Schema.Boolean }) }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
   .add(McpGroup)
+  .add(AssetsGroup)
+  .add(InboxGroup)
   .prefix('/api/v2') {}

@@ -1,9 +1,9 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Plus, RefreshCw } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
-import type { AssetKind, AssetPage, AssetSummary } from '../../src/services/asset-model';
+import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
 import { api } from '../api';
-import { call, v2 } from '../app/client';
+import { call } from '../app/client';
 import { attachForAssistant } from '../assistant/attach';
 import { Button, Modal, SearchBox, Spinner } from '../components';
 import { countText } from '../format';
@@ -104,15 +104,15 @@ export function AssetLibrary(props: PageProps): ReactNode {
   const assets = useInfiniteQuery({
     queryKey: ['assets', filters],
     queryFn: ({ pageParam, signal }) =>
-      v2<AssetPage>(
-        'assets',
+      call(
+        'GET /api/v2/assets',
         {
           kind: filters.kind,
           shelf: filters.shelf,
           scope: filters.scope,
           project: filters.project || undefined,
           q: filters.q,
-          bundled: filters.bundled,
+          bundled: filters.bundled ? 'true' : 'false',
           offset: pageParam,
           limit: PAGE,
         },

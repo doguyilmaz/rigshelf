@@ -3,7 +3,6 @@ import { hunks as diffHunks, lines as diffLines } from 'effect/TextDiff';
 import { Check, FilePen, FilePlus2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { Project } from '../../src/core/model';
-import type { AssetSummary } from '../../src/services/asset-model';
 import { call, invalidateCatalog, v2 } from '../app/client';
 import { Button, Modal } from '../components';
 import { t } from '../i18n';
@@ -23,7 +22,7 @@ export function EditProposal({
   const [reviewing, setReviewing] = useState(false);
   const asset = useQuery({
     queryKey: ['asset', target],
-    queryFn: () => v2<AssetSummary>('asset', { id: target }),
+    queryFn: () => call('GET /api/v2/asset', { id: target }),
     retry: false,
   });
   const current = useQuery({

@@ -12,13 +12,9 @@ interface Baseline {
   assets: Record<string, { signature: string; name: string; kind: AssetKind }>;
 }
 
-export interface ChangeSet {
-  since: string;
-  added: AssetSummary[];
-  changed: AssetSummary[];
-  removed: { id: string; name: string; kind: AssetKind }[];
-  counts: { added: number; changed: number; removed: number };
-}
+export type { ChangeSet } from '../api/schemas';
+
+import type { ChangeSet } from '../api/schemas';
 
 const MAX_LISTED = 200;
 

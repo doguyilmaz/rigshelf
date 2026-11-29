@@ -8,7 +8,6 @@ import { AiProviders } from './ai/AiProviders';
 import { Assistant, type ChatRequest } from './ai/Assistant';
 import { Embeddings } from './ai/Embeddings';
 import { ApiHandlers } from './api-handlers';
-import { assetKinds } from './asset-model';
 import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
 import { Documents } from './Documents';
@@ -23,22 +22,6 @@ export class RequestError extends Schema.TaggedError<RequestError>()('RequestErr
   message: Schema.String,
   status: Schema.Number,
 }) {}
-
-const Flag = Schema.Literals(['true', 'false']);
-const AssetQueryParams = Schema.Struct({
-  kind: Schema.optional(Schema.Literals(['all', ...assetKinds])),
-  shelf: Schema.optional(Schema.String.check(Schema.isMaxLength(40))),
-  q: Schema.optional(Schema.String.check(Schema.isMaxLength(200))),
-  project: Schema.optional(Schema.String.check(Schema.isMaxLength(200))),
-  provider: Schema.optional(Schema.String.check(Schema.isMaxLength(40))),
-  scope: Schema.optional(Schema.Literals(['all', 'library', 'global', 'project'])),
-  state: Schema.optional(Schema.Literals(['all', 'current', 'update', 'edited', 'unknown'])),
-  archived: Schema.optional(Flag),
-  bundled: Schema.optional(Flag),
-  offset: Schema.optional(Schema.NumberFromString),
-  limit: Schema.optional(Schema.NumberFromString),
-});
-const decodeAssetQuery = Schema.decodeUnknownEffect(AssetQueryParams);
 
 const invalid = (message: string) => new RequestError({ message, status: 400 });
 const SaveDocument = Schema.Struct({
@@ -215,9 +198,7 @@ export function createServices(
     params: URLSearchParams,
     body: unknown,
   ) {
-    const assets = yield* Assets;
     const documents = yield* Documents;
-    const feed = yield* ChangeFeed;
     const updates = yield* Updates;
     const ai = yield* AiProviders;
     const assistant = yield* Assistant;
@@ -229,24 +210,6 @@ export function createServices(
     const asRequest = Effect.mapError((error: { message: string }) => invalid(error.message));
     const updateFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
     const documentFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
-    if (method === 'GET' && path === 'assets') {
-      const query = yield* decodeAssetQuery(Object.fromEntries(params)).pipe(
-        Effect.mapError((error) => invalid(error.message)),
-      );
-      return yield* assets.query({
-        ...query,
-        archived: query.archived === 'true',
-        bundled: query.bundled === 'true',
-      });
-    }
-    if (method === 'GET' && path === 'asset') {
-      const id = params.get('id');
-      if (!id || id.length > 4096) return yield* invalid('Asset id is required.');
-      const asset = yield* assets.get(id);
-      if (!asset) return yield* new RequestError({ message: 'Asset not found.', status: 404 });
-      return asset;
-    }
-    if (method === 'GET' && path === 'inbox') return yield* feed.changes();
     if (method === 'GET' && path === 'ai/providers') {
       const keys: Record<string, string> = {};
       for (const name of secretNames) keys[name] = yield* secrets.status(name);
@@ -387,10 +350,6 @@ export function createServices(
         ...input,
         autoKeys: input.autoKeys ? [...input.autoKeys] : undefined,
       });
-    }
-    if (method === 'POST' && path === 'inbox/seen') {
-      yield* feed.markSeen();
-      return { ok: true };
     }
     if (method === 'GET' && path === 'document')
       return yield* documents.read(yield* requireId(params)).pipe(documentFailure);

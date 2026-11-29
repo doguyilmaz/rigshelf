@@ -2,9 +2,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCheck, FolderPlus, Link2, MessageSquare, RefreshCw } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
-import type { ChangeSet } from '../../src/services/ChangeFeed';
 import { api, shortPath } from '../api';
-import { call, invalidateCatalog, v2 } from '../app/client';
+import { call, invalidateCatalog } from '../app/client';
 import { Button, Spinner } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
@@ -33,7 +32,7 @@ function Section({
   onOpen,
 }: {
   title: string;
-  items: AssetSummary[];
+  items: readonly AssetSummary[];
   projects: PageProps['state']['projects'];
   onOpen: (asset: AssetSummary) => void;
 }): ReactNode {
@@ -57,7 +56,7 @@ export function Inbox(props: PageProps): ReactNode {
   const [open, setOpen] = useState<AssetSummary>();
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(false);
-  const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => v2<ChangeSet>('inbox') });
+  const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => call('GET /api/v2/inbox') });
   const reports = useQuery({
     queryKey: ['reports'],
     queryFn: () => call('GET /api/v2/reports'),
@@ -65,7 +64,7 @@ export function Inbox(props: PageProps): ReactNode {
   });
   const projectName = (id?: string) => state.projects.find((project) => project.id === id)?.name;
   const seen = useMutation({
-    mutationFn: () => v2('inbox/seen', {}, { method: 'POST', body: {} }),
+    mutationFn: () => call('POST /api/v2/inbox/seen'),
     onSuccess: () => invalidateCatalog(),
   });
   const scan = async () => {

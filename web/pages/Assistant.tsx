@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, Paperclip, Plus, Square, Trash2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Conversation } from '../../src/services/ai/Assistant';
-import type { AssetPage, AssetSummary } from '../../src/services/asset-model';
-import { v2 } from '../app/client';
+import type { AssetSummary } from '../../src/services/asset-model';
+import { call, v2 } from '../app/client';
 import { ATTACH_KEY } from '../assistant/attach';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
 import {
@@ -114,7 +114,7 @@ function AttachPicker({
   const [query, setQuery] = useState('');
   const results = useQuery({
     queryKey: ['attach-search', query],
-    queryFn: ({ signal }) => v2<AssetPage>('assets', { q: query, limit: 12 }, { signal }),
+    queryFn: ({ signal }) => call('GET /api/v2/assets', { q: query, limit: 12 }, { signal }),
     enabled: query.trim().length > 1,
   });
   return (
@@ -180,7 +180,7 @@ export function Assistant(props: PageProps): ReactNode {
       sessionStorage.removeItem(ATTACH_KEY);
     } catch {}
     if (!raw) return;
-    void v2<AssetSummary>('asset', { id: raw })
+    void call('GET /api/v2/asset', { id: raw })
       .then((asset) =>
         setAttached((current) => [...current.filter((item) => item.id !== asset.id), asset]),
       )

@@ -94,7 +94,7 @@ export class Embeddings extends Context.Service<
         name: string;
         description: string;
         kind: string;
-        shelves: string[];
+        shelves: readonly string[];
       }) =>
         `${summary.kind}: ${summary.name}. ${summary.description}. ${summary.shelves.join(', ')}`.slice(
           0,

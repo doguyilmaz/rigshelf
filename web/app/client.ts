@@ -53,20 +53,35 @@ type Routes = { [E in ApiEndpoint as RouteKey<E>]: E };
 export type Route = keyof Routes;
 export type Success<R extends Route> = HttpApiEndpoint.Success<Routes[R]>['Type'];
 type Payload<R extends Route> = HttpApiEndpoint.Payload<Routes[R]>['Type'];
+type Query<R extends Route> = HttpApiEndpoint.Query<Routes[R]>['Type'];
+/** GET routes take their query; others take their JSON body. */
+type Input<R extends Route> = R extends `GET ${string}` ? Query<R> : Payload<R>;
+
+interface CallOptions {
+  signal?: AbortSignal;
+}
 
 /** Typed call to a route defined in the shared API; the request and the response follow its schemas. */
 export async function call<R extends Route>(
   route: R,
-  ...[payload]: [Payload<R>] extends [never] ? [] : [Payload<R>]
+  ...[input, options]: [Input<R>] extends [never]
+    ? [input?: undefined, options?: CallOptions]
+    : [input: Input<R>, options?: CallOptions]
 ): Promise<Success<R>> {
   const [method, path] = String(route).split(' ') as [string, string];
-  const response = await fetch(path, {
+  const body = method === 'GET' ? undefined : input;
+  const search = new URLSearchParams();
+  if (method === 'GET' && input)
+    for (const [key, value] of Object.entries(input))
+      if (value !== undefined && value !== '') search.set(key, String(value));
+  const response = await fetch(search.size ? `${path}?${search}` : path, {
     method,
+    signal: options?.signal,
     headers: {
       'x-rigshelf-token': accessToken(),
-      ...(payload !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
     },
-    body: payload === undefined ? undefined : JSON.stringify(payload),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();
   const data: unknown = text ? JSON.parse(text) : undefined;
