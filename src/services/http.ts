@@ -407,9 +407,12 @@ export function createServices(
 
   const reportPass = options.backgroundChecks
     ? runtime.runFork(
-        Effect.promise(() => processPendingReports(store).catch(() => 0)).pipe(
-          Effect.repeat(Schedule.spaced(Duration.seconds(20))),
-        ),
+        Effect.promise(() => {
+          try {
+            store.syncLegacyCatalog();
+          } catch {}
+          return processPendingReports(store).catch(() => 0);
+        }).pipe(Effect.repeat(Schedule.spaced(Duration.seconds(20)))),
       )
     : undefined;
   const background = options.backgroundChecks

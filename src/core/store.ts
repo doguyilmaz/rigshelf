@@ -15,9 +15,17 @@ import {
   writeSync,
 } from 'node:fs';
 import { homedir, uptime } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { defaultDataDirectory } from './data-directory';
 import { entryMetadata } from './entry-view';
+import {
+  contentHash,
+  LEGACY_FILE,
+  type LegacyItem,
+  legacyPath,
+  legacyStamp,
+  readLegacyCatalog,
+} from './legacy-catalog';
 import type { Entry, Installation, PackedFile, Plan, Project, Settings, Source } from './model';
 import { SettingsSchema } from './model';
 import { now } from './safety';
@@ -36,6 +44,12 @@ const sleeper = new Int32Array(new SharedArrayBuffer(4));
 interface JournalItem {
   path: string;
   preimage?: string;
+}
+
+interface LegacyState {
+  stamp?: string;
+  hashes: Record<string, string>;
+  lastEventId: number;
 }
 
 interface Manifest {
@@ -101,6 +115,12 @@ export class Store {
       }
     }
     this.refresh();
+    try {
+      this.syncLegacyCatalog();
+    } catch (error) {
+      if (!(error instanceof StoreLockedError))
+        this.event('legacy.sync-failed', error instanceof Error ? error.message : String(error));
+    }
   }
 
   close(): void {
@@ -359,6 +379,101 @@ export class Store {
     );
   }
 
+  /**
+   * Carries over what an older Rigshelf, still installed alongside, wrote to `catalog.sqlite` after
+   * the migration. Only records it changed are taken; when this library changed the same record
+   * too, the library copy is kept and counted as a conflict.
+   */
+  syncLegacyCatalog(): { applied: number; conflicts: number } | undefined {
+    this.open();
+    const state = this.readLegacyState();
+    if (!state || legacyStamp(this.directory) === state.stamp) return undefined;
+    const snapshot = readLegacyCatalog(this.directory);
+    const current = new Map(snapshot.items.map((item) => [item.key, item]));
+    let applied = 0;
+    let conflicts = 0;
+    this.transaction(() => {
+      for (const key of new Set([...current.keys(), ...Object.keys(state.hashes)])) {
+        const targets = this.legacyTargets(key, current.get(key));
+        const now = this.targetsHash(targets);
+        const then =
+          state.hashes[key] ?? this.targetsHash(targets.map(([path]) => [path, null] as const));
+        if (now === then) continue;
+        const here = this.targetsHash(
+          targets.map(([path]) => [path, this.readText(path) ?? null] as const),
+        );
+        if (here === now) continue;
+        if (here !== then) {
+          conflicts++;
+          continue;
+        }
+        for (const [path, content] of targets)
+          if (content === null) this.removeFile(path);
+          else this.writeFile(path, content);
+        applied++;
+      }
+      const fresh = snapshot.events.filter((event) => event.id > state.lastEventId);
+      if (fresh.length) {
+        const manifest = this.readManifest()!;
+        const path = join(this.root, 'events.jsonl');
+        this.remember(path);
+        const lines = fresh.map((event, index) =>
+          JSON.stringify({ ...event, id: manifest.eventSeq + index + 1 }),
+        );
+        this.writeRaw(path, `${this.readText(path) ?? ''}${lines.join('\n')}\n`);
+        this.writeManifest({ ...manifest, eventSeq: manifest.eventSeq + fresh.length });
+      }
+      this.writeLegacyState(snapshot.items, snapshot.events.at(-1)?.id ?? state.lastEventId);
+    });
+    this.dropCaches();
+    if (applied || conflicts)
+      this.event(
+        'legacy.synced',
+        `${applied} changes carried over from ${LEGACY_FILE}; ${conflicts} kept as changed here`,
+      );
+    return { applied, conflicts };
+  }
+
+  private legacyTargets(key: string, item?: LegacyItem): (readonly [string, string | null])[] {
+    const [kind, first, second] = key.split('\0');
+    if (kind === 'r')
+      return [
+        [
+          join(this.root, 'records', first, fileName(second, '.json')),
+          item?.kind === 'record' ? item.data : null,
+        ],
+      ];
+    if (kind === 'e') {
+      const entry = item?.kind === 'entry' ? item : undefined;
+      return [
+        [join(this.root, 'entries', fileName(first, '.json')), entry?.data ?? null],
+        [join(this.root, 'entries', fileName(first, '.md')), entry?.body ?? null],
+        [join(this.root, 'files', fileName(first, '.json')), entry?.files ?? null],
+      ];
+    }
+    return [
+      [
+        join(this.root, 'installations', fileName(first, '.json')),
+        item?.kind === 'installation' ? item.data : null,
+      ],
+    ];
+  }
+  private targetsHash(targets: readonly (readonly [string, string | null])[]): string {
+    return contentHash(targets.map(([path, content]) => [relative(this.root, path), content]));
+  }
+  private readLegacyState(): LegacyState | undefined {
+    const raw = this.readText(join(this.root, 'legacy.json'));
+    return raw ? (JSON.parse(raw) as LegacyState) : undefined;
+  }
+  /** Remembers what the legacy catalog held, so a later sync can tell what changed there. */
+  private writeLegacyState(items: LegacyItem[], lastEventId: number): void {
+    const hashes: Record<string, string> = {};
+    for (const item of items)
+      hashes[item.key] = this.targetsHash(this.legacyTargets(item.key, item));
+    const state: LegacyState = { stamp: legacyStamp(this.directory), hashes, lastEventId };
+    this.writeRaw(join(this.root, 'legacy.json'), JSON.stringify(state));
+  }
+
   private open(): void {
     if (this.closed) throw new Error('The library is closed.');
   }
@@ -369,8 +484,14 @@ export class Store {
    */
   private write(apply: () => void, singleFile = false): void {
     this.open();
-    if (this.depth > 0) return apply();
-    if (!singleFile) return this.transaction(apply);
+    if (this.depth > 0) {
+      apply();
+      return;
+    }
+    if (!singleFile) {
+      this.transaction(apply);
+      return;
+    }
     this.lock();
     this.recover();
     this.depth = 1;
@@ -611,85 +732,29 @@ export class Store {
     this.lock();
     try {
       if (this.readManifest()) return;
-      const legacy = join(this.directory, 'catalog.sqlite');
-      if (existsSync(legacy))
-        migrateLegacyCatalog(legacy, this.root, (path, content) => this.writeRaw(path, content));
+      const migrating = existsSync(legacyPath(this.directory));
+      let eventSeq = 0;
+      if (migrating) {
+        const snapshot = readLegacyCatalog(this.directory);
+        for (const item of snapshot.items)
+          for (const [path, content] of this.legacyTargets(item.key, item))
+            if (content !== null) this.writeRaw(path, content);
+        if (snapshot.events.length)
+          this.writeRaw(
+            join(this.root, 'events.jsonl'),
+            `${snapshot.events.map((event) => JSON.stringify(event)).join('\n')}\n`,
+          );
+        eventSeq = snapshot.events.at(-1)?.id ?? 0;
+        this.writeLegacyState(snapshot.items, eventSeq);
+      }
       this.writeManifest({
         format: FORMAT,
         revision: 1,
-        eventSeq: lastEventId(this.readText(join(this.root, 'events.jsonl')) ?? ''),
-        ...(existsSync(legacy) ? { migratedFrom: 'catalog.sqlite' } : {}),
+        eventSeq,
+        ...(migrating ? { migratedFrom: LEGACY_FILE } : {}),
       });
     } finally {
       this.unlock();
     }
-  }
-}
-
-function lastEventId(text: string): number {
-  let id = 0;
-  for (const line of text.split('\n'))
-    try {
-      if (line) id = Math.max(id, (JSON.parse(line) as { id: number }).id);
-    } catch {}
-  return id;
-}
-
-/**
- * One-time import of the catalog file earlier versions kept. Its records are never changed, and
- * stays next to the new library so an older Rigshelf can still open it.
- */
-function migrateLegacyCatalog(
-  path: string,
-  root: string,
-  write: (path: string, content: string) => void,
-): void {
-  const { Database } = require('bun:sqlite') as typeof import('bun:sqlite');
-  // Read/write so a WAL catalog can be opened; nothing is written, only the journal is checkpointed.
-  const legacy = new Database(path);
-  try {
-    for (const row of legacy.query('SELECT type, id, data FROM records').all() as {
-      type: string;
-      id: string;
-      data: string;
-    }[])
-      write(join(root, 'records', row.type, fileName(row.id, '.json')), row.data);
-    for (const row of legacy.query('SELECT id, data, body FROM entries').all() as {
-      id: string;
-      data: string;
-      body: string;
-    }[]) {
-      write(join(root, 'entries', fileName(row.id, '.json')), row.data);
-      write(join(root, 'entries', fileName(row.id, '.md')), row.body);
-    }
-    const files = new Map<string, PackedFile[]>();
-    for (const row of legacy
-      .query('SELECT entry_id, path, content, executable FROM files ORDER BY entry_id, path')
-      .all() as { entry_id: string; path: string; content: string; executable: number }[]) {
-      const list = files.get(row.entry_id) ?? [];
-      list.push({ path: row.path, content: row.content, executable: Boolean(row.executable) });
-      files.set(row.entry_id, list);
-    }
-    for (const [id, list] of files)
-      write(join(root, 'files', fileName(id, '.json')), JSON.stringify(list));
-    for (const row of legacy.query('SELECT path, data FROM installations').all() as {
-      path: string;
-      data: string;
-    }[])
-      write(join(root, 'installations', fileName(row.path, '.json')), row.data);
-    const events = (
-      legacy
-        .query(
-          `SELECT id, created_at AS createdAt, action, detail FROM events ORDER BY id DESC LIMIT ${MAX_EVENTS / 2}`,
-        )
-        .all() as { id: number }[]
-    ).reverse();
-    if (events.length)
-      write(
-        join(root, 'events.jsonl'),
-        `${events.map((event) => JSON.stringify(event)).join('\n')}\n`,
-      );
-  } finally {
-    legacy.close();
   }
 }

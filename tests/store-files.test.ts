@@ -167,3 +167,55 @@ test('a failed inner transaction is undone while the outer one continues', async
     { id: 'outer', text: 'kept' },
   ]);
 });
+
+test('writes an older install makes to catalog.sqlite after migration are carried over', async () => {
+  const directory = await folder();
+  const legacy = new Database(join(directory, 'catalog.sqlite'));
+  legacy.exec('PRAGMA journal_mode=WAL');
+  legacy.exec(`
+    CREATE TABLE records (type TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(type,id));
+    CREATE TABLE entries (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, source_id TEXT NOT NULL, data TEXT NOT NULL, body TEXT NOT NULL);
+    CREATE TABLE files (entry_id TEXT NOT NULL, path TEXT NOT NULL, content TEXT NOT NULL, executable INTEGER NOT NULL, PRIMARY KEY(entry_id,path));
+    CREATE TABLE installations (path TEXT PRIMARY KEY, entry_id TEXT NOT NULL, project_id TEXT, data TEXT NOT NULL);
+    CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL);
+  `);
+  const record = legacy.query('INSERT OR REPLACE INTO records VALUES (?,?,?)');
+  const put = (type: string, id: string, value: object) =>
+    record.run(type, id, JSON.stringify({ id, ...value }));
+  put('rule', 'changed-there', { text: 'v1' });
+  put('rule', 'changed-both', { text: 'v1' });
+  put('rule', 'deleted-there', { text: 'v1' });
+  put('rule', 'untouched', { text: 'v1' });
+  legacy
+    .query('INSERT INTO installations VALUES (?,?,?,?)')
+    .run('/p/a', 'e1', null, JSON.stringify({ path: '/p/a', entryId: 'e1' }));
+  legacy.query('INSERT INTO events(created_at, action, detail) VALUES (?,?,?)').run('t1', 'a', '1');
+  legacy.close();
+
+  const store = new Store(directory);
+  store.put('rule', { id: 'changed-both', text: 'edited here' });
+  store.put('rule', { id: 'added-here', text: 'new here' });
+
+  const older = new Database(join(directory, 'catalog.sqlite'));
+  const again = older.query('INSERT OR REPLACE INTO records VALUES (?,?,?)');
+  again.run('rule', 'changed-there', JSON.stringify({ id: 'changed-there', text: 'v2' }));
+  again.run('rule', 'changed-both', JSON.stringify({ id: 'changed-both', text: 'v2' }));
+  again.run('rule', 'added-there', JSON.stringify({ id: 'added-there', text: 'v1' }));
+  older.query('DELETE FROM records WHERE id = ?').run('deleted-there');
+  older.query('DELETE FROM installations').run();
+  older.query('INSERT INTO events(created_at, action, detail) VALUES (?,?,?)').run('t2', 'b', '2');
+  older.close();
+
+  expect(store.syncLegacyCatalog()).toEqual({ applied: 4, conflicts: 1 });
+  expect(store.list('rule')).toEqual([
+    { id: 'added-here', text: 'new here' },
+    { id: 'added-there', text: 'v1' },
+    { id: 'changed-both', text: 'edited here' },
+    { id: 'changed-there', text: 'v2' },
+    { id: 'untouched', text: 'v1' },
+  ]);
+  expect(store.installations()).toEqual([]);
+  expect(store.events().map((event) => event.action)).toEqual(['legacy.synced', 'b', 'a']);
+  expect(store.syncLegacyCatalog()).toBeUndefined();
+  expect(new Store(directory).list('rule')).toHaveLength(5);
+});
