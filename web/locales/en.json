@@ -854,8 +854,6 @@
   "View all projects": "View all projects",
   "Search recent projects": "Search recent projects",
   "Find by name, folder or stack…": "Find by name, folder or stack…",
-  "Previously prepared": "Previously prepared",
-  "Not prepared here": "Not prepared here",
   "No projects match. Try a folder or stack name.": "No projects match. Try a folder or stack name.",
   "Your projects will appear here as you prepare them.": "Your projects will appear here as you prepare them.",
   "Bring what you already use": "Bring what you already use",
@@ -1583,5 +1581,13 @@
   "Golden hour": "Golden hour",
   "Desert rose": "Desert rose",
   "Save drafting preferences": "Save drafting preferences",
-  "Drafting model": "Drafting model"
+  "Drafting model": "Drafting model",
+  "Prepared": "Prepared",
+  "asset": "asset",
+  "assets": "assets",
+  "Nothing set up yet": "Nothing set up yet",
+  "Keep Library current": "Keep Library current",
+  "Last scan {{date}}. Scan again after adding projects or agent tools.": "Last scan {{date}}. Scan again after adding projects or agent tools.",
+  "Scan again": "Scan again",
+  "In project": "In project"
 }

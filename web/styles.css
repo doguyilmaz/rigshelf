@@ -1416,8 +1416,10 @@ label {
   border-top: 1px solid var(--line);
 }
 .review-check {
-  font-size: 10px;
-  margin-top: 15px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  margin: 0 0 12px;
   align-items: flex-start;
 }
 .preset-glyph {
@@ -3592,8 +3594,7 @@ label {
     font-size: 10px;
   }
   .review-check {
-    flex-wrap: wrap;
-    font-size: 10px;
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

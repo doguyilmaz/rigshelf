@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import type { Entry } from '../../src/core/model';
+import { PRESERVED_REASON } from '../../src/core/recommend';
 import { Badge } from '../components';
 import { t } from '../i18n';
 
@@ -17,13 +18,14 @@ export function KitRow({
   reason?: string;
 }) {
   const flagged = entry.findings.some((finding) => finding.level !== 'info');
+  const inProject = reason === PRESERVED_REASON;
   return (
     <div className={`kit-entry ${selected ? 'selected' : ''}`}>
       <button type="button" className="capability-row" onClick={toggle} aria-pressed={selected}>
         <span className="checkbox">{selected && <Check size={12} />}</span>
         <div>
           <strong>{entry.name}</strong>
-          <span>{reason || entry.description.slice(0, 140)}</span>
+          <span>{(!inProject && reason) || entry.description.slice(0, 140)}</span>
         </div>
         {flagged && (
           <Badge
@@ -32,6 +34,7 @@ export function KitRow({
             {t('Review')}
           </Badge>
         )}
+        {inProject && <Badge tone="green">{t('In project')}</Badge>}
         <Badge>{entry.kind === 'skill' ? 'Skill' : 'MCP'}</Badge>
       </button>
       <button

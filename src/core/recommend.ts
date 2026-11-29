@@ -29,6 +29,8 @@ export function matchingPreset(project: Project): string {
   ];
   return choices.find(([stack]) => project.stacks.includes(stack))?.[1] || 'base';
 }
+export const PRESERVED_REASON = 'Preserved from this project’s existing kit';
+
 export interface Recommendation {
   entry: Omit<Entry, 'body'>;
   score: number;
@@ -166,7 +168,7 @@ function scoreEntry(entry: Omit<Entry, 'body'>, context: ScoreContext): RankedRe
     }
   if (context.existing.has(entry.id)) {
     score += 300;
-    reasons.unshift('Preserved from this project’s existing kit');
+    reasons.unshift(PRESERVED_REASON);
   }
   if (entry.findings.some((finding) => finding.level === 'block'))
     return {

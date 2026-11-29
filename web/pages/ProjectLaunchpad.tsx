@@ -2,6 +2,7 @@ import { ArrowRight, BookOpen, FolderOpen, ScanLine } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { api, shortPath } from '../api';
 import { Button, Notice, Spinner } from '../components';
+import { countText } from '../format';
 import { t } from '../i18n';
 import type { PageProps } from '../main';
 import { ProjectPathInput } from '../ProjectPathInput';
@@ -50,6 +51,12 @@ export function ProjectLaunchpad({
       setScanning(false);
     }
   }
+  const installed = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of state.installations)
+      if (item.projectId) counts.set(item.projectId, (counts.get(item.projectId) ?? 0) + 1);
+    return counts;
+  }, [state.installations]);
   const changed = setup.candidatePath.trim() !== setup.path;
   return (
     <div className="project-launchpad">
@@ -170,7 +177,14 @@ export function ProjectLaunchpad({
                       <small>{shortPath(project.path)}</small>
                     </span>
                     <span className="launchpad-project-state">
-                      {t(last ? 'Previously prepared' : 'Not prepared here')}
+                      {[
+                        last && t('Prepared'),
+                        installed.get(project.id)
+                          ? countText(installed.get(project.id) ?? 0, 'asset')
+                          : !last && t('Nothing set up yet'),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </span>
                     <ArrowRight size={14} />
                   </button>
@@ -198,11 +212,15 @@ export function ProjectLaunchpad({
         <aside className="launchpad-side">
           <div className="launchpad-import">
             <ScanLine size={21} />
-            <h2>{t('Bring what you already use')}</h2>
+            <h2>{t(state.lastScan ? 'Keep Library current' : 'Bring what you already use')}</h2>
             <p>
-              {t(
-                'Find existing Skills, MCP and Plugins in your development folders and agent settings. They stay private in Library until you choose them for a project.',
-              )}
+              {state.lastScan
+                ? t('Last scan {{date}}. Scan again after adding projects or agent tools.', {
+                    date: new Date(state.lastScan.completedAt).toLocaleDateString(),
+                  })
+                : t(
+                    'Find existing Skills, MCP and Plugins in your development folders and agent settings. They stay private in Library until you choose them for a project.',
+                  )}
             </p>
             <Button
               variant="secondary"
@@ -212,7 +230,7 @@ export function ProjectLaunchpad({
               {state.scan.state === 'running' ? (
                 <Spinner text={t('Scanning your folders…')} />
               ) : (
-                t('Find my projects & tools')
+                t(state.lastScan ? 'Scan again' : 'Find my projects & tools')
               )}
             </Button>
             <button type="button" className="inline-button" onClick={() => navigate('settings')}>

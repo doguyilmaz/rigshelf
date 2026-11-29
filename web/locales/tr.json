@@ -854,8 +854,6 @@
   "View all projects": "Tüm projeleri gör",
   "Search recent projects": "Son projelerde ara",
   "Find by name, folder or stack…": "İsim, klasör veya teknolojiyle bul…",
-  "Previously prepared": "Daha önce hazırlandı",
-  "Not prepared here": "Burada hazırlanmadı",
   "No projects match. Try a folder or stack name.": "Eşleşen proje yok. Klasör veya teknoloji adıyla dene.",
   "Your projects will appear here as you prepare them.": "Hazırladığın projeler burada görünür.",
   "Bring what you already use": "Kullandıklarını içeri al",
@@ -1583,5 +1581,13 @@
   "Golden hour": "Altın saat",
   "Desert rose": "Çöl gülü",
   "Save drafting preferences": "Taslak tercihlerini kaydet",
-  "Drafting model": "Taslak modeli"
+  "Drafting model": "Taslak modeli",
+  "Prepared": "Hazırlandı",
+  "asset": "varlık",
+  "assets": "varlık",
+  "Nothing set up yet": "Henüz kurulum yok",
+  "Keep Library current": "Kütüphaneyi güncel tut",
+  "Last scan {{date}}. Scan again after adding projects or agent tools.": "Son tarama {{date}}. Proje veya Agent aracı ekledikten sonra yeniden tara.",
+  "Scan again": "Yeniden tara",
+  "In project": "Projede"
 }

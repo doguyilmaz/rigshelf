@@ -429,35 +429,6 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
               </p>
             </details>
           ))}
-          {blocked && (
-            <Notice tone="warning">
-              {t(
-                'Blocked content is selected. Remove it or resolve the findings in a custom revision before reviewing setup.',
-              )}{' '}
-              {flagged && (
-                <button type="button" className="inline-button" onClick={() => inspect(flagged.id)}>
-                  {t('Inspect findings')}
-                </button>
-              )}
-            </Notice>
-          )}
-          {!!needsReview && !blocked && (
-            <div className="review-check">
-              <label className="check-label">
-                <input
-                  type="checkbox"
-                  checked={setup.reviewed}
-                  onChange={(event) => setup.setReviewed(event.target.checked)}
-                />
-                {t('I reviewed the selected content’s flagged instructions.')}
-              </label>
-              {flagged && (
-                <button type="button" className="inline-button" onClick={() => inspect(flagged.id)}>
-                  {t('Inspect findings')}
-                </button>
-              )}
-            </div>
-          )}
         </div>
         <aside className="workspace-sidebar">
           <section className="workspace-preset">
@@ -554,6 +525,43 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
               </span>
               <span>{countText(rules.length, 'Directive')}</span>
             </div>
+            {blocked && (
+              <Notice tone="warning">
+                {t(
+                  'Blocked content is selected. Remove it or resolve the findings in a custom revision before reviewing setup.',
+                )}{' '}
+                {flagged && (
+                  <button
+                    type="button"
+                    className="inline-button"
+                    onClick={() => inspect(flagged.id)}
+                  >
+                    {t('Inspect findings')}
+                  </button>
+                )}
+              </Notice>
+            )}
+            {!!needsReview && !blocked && (
+              <div className="review-check">
+                <label className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={setup.reviewed}
+                    onChange={(event) => setup.setReviewed(event.target.checked)}
+                  />
+                  {t('I reviewed the selected content’s flagged instructions.')}
+                </label>
+                {flagged && (
+                  <button
+                    type="button"
+                    className="inline-button"
+                    onClick={() => inspect(flagged.id)}
+                  >
+                    {t('Inspect findings')}
+                  </button>
+                )}
+              </div>
+            )}
             {!setup.providers.length && <p role="status">{t('Choose at least one agent')}</p>}
             {setup.selected.length > MAX_PROJECT_KIT_ENTRIES && (
               <p role="status">
