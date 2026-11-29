@@ -331,7 +331,7 @@ try {
   });
   let received = false;
   let released = false;
-  await page.route('**/api/ai/drafts', async (route) => {
+  await page.route('**/api/v2/ai/drafts', async (route) => {
     const response = await route.fetch();
     received = true;
     await gate;
@@ -350,7 +350,7 @@ try {
   await expect(page.locator('.rule-textarea')).toHaveValue(
     'Return concise errors with an actionable next step.',
   );
-  await page.unroute('**/api/ai/drafts');
+  await page.unroute('**/api/v2/ai/drafts');
   checks.push(
     'Canceling before the start response arrives cannot resurrect a previous or late proposal.',
   );

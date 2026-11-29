@@ -44,7 +44,7 @@ const directory = resolve('.local/qa/daily-workflows');
 await mkdir(directory, { recursive: true });
 const checks: string[] = [];
 // Deterministic installed-capability fixture: no native CLI or model service is invoked.
-await page.route('**/api/ai/providers', (route) =>
+await page.route('**/api/v2/ai/runners', (route) =>
   route.fulfill({
     json: [
       { id: 'claude', name: 'Claude Code', available: true },

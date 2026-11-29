@@ -1,15 +1,5 @@
 import { z } from 'zod';
 import type { AiDriver } from '../platform/ai-runner';
-import { getOllamaModels } from '../platform/ollama-models';
-import {
-  aiDraft,
-  aiDraftView,
-  aiProviders,
-  cancelAiDraft,
-  completeAiDraft,
-  listAiDrafts,
-  startAiDraft,
-} from './ai-assistance';
 import type { AiFileInventory } from './ai-files';
 import { reviewBackup } from './backup-review';
 import { backupRoute } from './backup-routes';
@@ -85,7 +75,7 @@ export async function route(
     segments.length > 4
   )
     throw new Error('Invalid API route.');
-  const [resource, id, action] = segments;
+  const [resource, id, _action] = segments;
   if (resource === 'machines' && segments.length <= 2)
     return machineRoute(store, method, id, input, options.machineRunner, options.machineHome);
   if (id) RecordIdSchema.parse(id);
@@ -99,26 +89,6 @@ export async function route(
     ].includes(resource)
   )
     return backupRoute(store, method, segments, input, options);
-  if (resource === 'ai') {
-    if (method === 'GET' && id === 'providers' && segments.length === 2)
-      return aiProviders(store.settings().aiConnections);
-    if (method === 'GET' && id === 'ollama-models' && segments.length === 2)
-      return getOllamaModels({ signal: options.signal });
-    if (id === 'drafts') {
-      if (method === 'GET' && segments.length <= 3)
-        return action
-          ? aiDraftView(aiDraft(store, RecordIdSchema.parse(action)))
-          : listAiDrafts(store).map(aiDraftView);
-      if (method === 'POST' && segments.length === 2)
-        return aiDraftView(startAiDraft(store, input, options.aiDriver));
-      if (method === 'POST' && action && segments.length === 4) {
-        RecordIdSchema.parse(action);
-        if (segments[3] === 'cancel') return aiDraftView(await cancelAiDraft(store, action));
-        if (segments[3] === 'complete') return aiDraftView(completeAiDraft(store, action, input));
-      }
-    }
-    throw new Error('Unknown AI operation.');
-  }
   if (segments[3]) throw new Error('Invalid API route.');
   if (method === 'GET' && resource === 'state' && id === 'catalog' && segments.length === 2)
     return catalogState(store);

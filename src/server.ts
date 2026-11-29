@@ -58,7 +58,10 @@ export function startServer(
   const origins = hosts.map((host) => `http://${host}`);
   const base = origins[0];
   const directoryPicker = createDirectoryPicker(options.chooseDirectory);
-  const services = createServices(store, { backgroundChecks: options.backgroundChecks });
+  const services = createServices(store, {
+    backgroundChecks: options.backgroundChecks,
+    aiDriver: options.aiDriver,
+  });
   const headers = {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',

@@ -1,5 +1,6 @@
 import { Schema, SchemaTransformation } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
+import type { AiDraftView } from '../core/ai-assistance';
 import type { ObservedAiRoots } from '../core/ai-config-roots';
 import type { ConnectionInput, ConnectionSettings } from '../core/connection';
 import type { Discovery } from '../core/discovery';
@@ -33,6 +34,8 @@ import type {
 import type { FilePreview, PlanView } from '../core/plan-view';
 import type { DetectInput, DetectResult, ProjectCheck, ProjectEdit } from '../core/project-setup';
 import type { SourceEdit, SourceIndex, SourceInput } from '../core/source-library';
+import type { AiRunnerOption } from '../platform/ai-runner';
+import type { OllamaModel } from '../platform/ollama-models';
 import {
   AddLinks,
   AddResult,
@@ -610,6 +613,33 @@ export class SetupGroup extends HttpApiGroup.make('setup').add(
   }),
 ) {}
 
+const DraftId = { id: RecordId };
+
+/** Text drafts from the AI panels: start one, follow it, cancel it. */
+export class AiDraftsGroup extends HttpApiGroup.make('aiDrafts').add(
+  HttpApiEndpoint.get('runners', '/ai/runners', { success: Validated<AiRunnerOption[]>() }),
+  HttpApiEndpoint.get('ollamaModels', '/ai/ollama-models', {
+    success: Validated<OllamaModel[]>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('list', '/ai/drafts', { success: Validated<AiDraftView[]>() }),
+  HttpApiEndpoint.get('get', '/ai/drafts/:id', {
+    params: DraftId,
+    success: Validated<AiDraftView>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('start', '/ai/drafts', {
+    payload: Validated<unknown>(),
+    success: Validated<AiDraftView>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('cancel', '/ai/drafts/:id/cancel', {
+    params: DraftId,
+    success: Validated<AiDraftView>(),
+    error: BadRequest,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -628,4 +658,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(SourcesGroup)
   .add(EntriesGroup)
   .add(SetupGroup)
+  .add(AiDraftsGroup)
   .prefix('/api/v2') {}

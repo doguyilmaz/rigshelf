@@ -2,6 +2,14 @@ import { Effect, Layer } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { ZodError } from 'zod';
 import { Api, BadRequest, Conflict, NotFound } from '../api/Api';
+import {
+  aiDraft,
+  aiDraftView,
+  aiProviders,
+  cancelAiDraft,
+  listAiDrafts,
+  startAiDraft,
+} from '../core/ai-assistance';
 import { observedAiRoots } from '../core/ai-config-roots';
 import { connection } from '../core/connection';
 import {
@@ -53,9 +61,11 @@ import {
   sourceIndex,
 } from '../core/source-library';
 import { checkSource, discoverSourceSkills, importUpstreamSkill } from '../core/upstream';
+import { getOllamaModels } from '../platform/ollama-models';
 import { Assets } from './Assets';
 import { AiProviders } from './ai/AiProviders';
 import { Assistant } from './ai/Assistant';
+import { DraftDriver } from './ai/DraftDriver';
 import { Embeddings } from './ai/Embeddings';
 import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
@@ -506,6 +516,28 @@ const SetupHandlers = HttpApiBuilder.group(
   }),
 );
 
+const AiDraftsHandlers = HttpApiBuilder.group(
+  Api,
+  'aiDrafts',
+  Effect.fn(function* (handlers) {
+    const { store } = yield* Catalog;
+    const driver = yield* DraftDriver;
+    return handlers.handleAll({
+      runners: () => Effect.sync(() => aiProviders(store.settings().aiConnections)),
+      ollamaModels: () =>
+        Effect.tryPromise({
+          try: (signal) => getOllamaModels({ signal }),
+          catch: (error) => new BadRequest({ error: coreMessage(error) }),
+        }),
+      list: () => Effect.sync(() => listAiDrafts(store).map(aiDraftView)),
+      get: ({ params }) => attempt(() => aiDraftView(aiDraft(store, params.id))),
+      start: ({ payload }) => attempt(() => aiDraftView(startAiDraft(store, payload, driver))),
+      cancel: ({ params }) =>
+        attempt(async () => aiDraftView(await cancelAiDraft(store, params.id))),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -525,4 +557,5 @@ export const ApiHandlers = Layer.mergeAll(
   SourcesHandlers,
   EntriesHandlers,
   SetupHandlers,
+  AiDraftsHandlers,
 );

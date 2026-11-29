@@ -4,9 +4,11 @@ import { HttpApi, HttpApiBuilder } from 'effect/http-api';
 import { Api } from '../api/Api';
 import { ChatInput } from '../api/schemas';
 import type { Store } from '../core/store';
+import type { AiDriver } from '../platform/ai-runner';
 import { Assets } from './Assets';
 import { AiProviders } from './ai/AiProviders';
 import { Assistant, type ChatRequest } from './ai/Assistant';
+import { DraftDriver } from './ai/DraftDriver';
 import { Embeddings } from './ai/Embeddings';
 import { ApiHandlers } from './api-handlers';
 import { Catalog } from './Catalog';
@@ -32,7 +34,11 @@ HttpApi.reflect(Api, {
 
 export function createServices(
   store: Store,
-  options: { backgroundChecks?: boolean; secrets?: Layer.Layer<Secrets> } = {},
+  options: {
+    backgroundChecks?: boolean;
+    secrets?: Layer.Layer<Secrets>;
+    aiDriver?: AiDriver;
+  } = {},
 ) {
   const layer = Assistant.layer.pipe(
     Layer.provideMerge(
@@ -49,6 +55,9 @@ export function createServices(
     ),
     Layer.provideMerge(Assets.layer),
     Layer.provideMerge(Layer.merge(Catalog.layer(store), options.secrets ?? Secrets.layer)),
+    Layer.provideMerge(
+      options.aiDriver ? Layer.succeed(DraftDriver, options.aiDriver) : Layer.empty,
+    ),
   );
   const runtime = ManagedRuntime.make(layer);
   const api = HttpRouter.toWebHandler(

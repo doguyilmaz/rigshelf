@@ -37,7 +37,7 @@ const errors: string[] = [];
 page.on('pageerror', (error) => errors.push(error.message));
 let lists = 0;
 let mode: 'empty' | 'ready' | 'offline' = 'empty';
-await page.route('**/api/ai/ollama-models', async (request) => {
+await page.route('**/api/v2/ai/ollama-models', async (request) => {
   lists++;
   if (mode === 'offline')
     return request.fulfill({

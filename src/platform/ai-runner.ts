@@ -17,7 +17,12 @@ export type AiDriver = (input: {
   connection?: AiConnection;
 }) => Promise<string | unknown>;
 
-export function aiProviders(connections: AiConnection[] = []) {
+export interface AiRunnerOption {
+  id: AiRequest['runner'];
+  name: string;
+  available: boolean;
+}
+export function aiProviders(connections: AiConnection[] = []): AiRunnerOption[] {
   return [
     { id: 'claude', name: 'Claude Code', available: Boolean(Bun.which('claude')) },
     { id: 'codex', name: 'Codex', available: Boolean(Bun.which('codex')) },

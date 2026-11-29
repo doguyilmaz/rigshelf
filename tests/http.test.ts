@@ -162,7 +162,7 @@ test('AI draft requests use private JSON authorization, return metadata-only sta
     runner: 'claude',
     text: 'Format this fixture note.',
   });
-  const url = `${data.base}/api/ai/drafts`;
+  const url = `${data.base}/api/v2/ai/drafts`;
   expect((await fetch(url, { method: 'POST', body })).status).toBe(403);
   const headers = { 'x-rigshelf-token': data.token, 'content-type': 'application/json' };
   expect(
