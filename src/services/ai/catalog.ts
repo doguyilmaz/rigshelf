@@ -1,3 +1,6 @@
+import type { ProviderDefinition } from '../../api/schemas';
+
+export type { ProviderDefinition } from '../../api/schemas';
 export type ProviderKind = 'cli' | 'api';
 
 /** Ollama's own OLLAMA_HOST setting, defaulting to the local service. */
@@ -8,22 +11,6 @@ export function ollamaOrigin(): string {
   return withScheme.replace(/\/+$/, '');
 }
 export type Task = 'chat' | 'fix' | 'create' | 'analyze';
-
-export interface ProviderDefinition {
-  id: string;
-  label: string;
-  kind: ProviderKind;
-  /** CLI executable name. */
-  command?: string;
-  /** OpenAI-compatible base URL for API providers (Anthropic uses its own client). */
-  baseUrl?: string;
-  /** Keychain entry holding the API key; undefined when no key is needed. */
-  secret?: string;
-  /** Suggested models shown before a live list loads, cheapest first. */
-  suggested: string[];
-  /** A one-line note shown next to the provider. */
-  note: string;
-}
 
 export const providerCatalog: ProviderDefinition[] = [
   {

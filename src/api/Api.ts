@@ -3,6 +3,8 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import {
   AddLinks,
   AddResult,
+  AiPreferences,
+  ApplyEdit,
   ApplyUpdates,
   AssetPage,
   AssetQueryParams,
@@ -10,12 +12,20 @@ import {
   ChangeSet,
   CheckSummary,
   CheckUpdates,
+  Conversation,
   CopyDocument,
+  CreateMcp,
+  CreatePlugin,
+  CreateSkill,
   DocumentBackup,
   DocumentContent,
+  EmbeddingChoiceInput,
+  EmbeddingStatus,
+  FixInput,
   HealthIssue,
   InstallResult,
   InstallSkill,
+  KeyInput,
   KitCreate,
   KitItem,
   KitPin,
@@ -23,13 +33,16 @@ import {
   McpProbe,
   McpTarget,
   PolicyPatch,
+  ProvidersView,
   Report,
   ReportInput,
   Resolution,
   ResolveInput,
   RestoreDocument,
   SaveDocument,
+  SecretStatus,
   Shelf,
+  TaskChoices,
   UndoUpdate,
   UpdateDiff,
   UpdateList,
@@ -195,6 +208,79 @@ export class InstallGroup extends HttpApiGroup.make('install').add(
   }),
 ) {}
 
+const ConversationId = { id: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)) };
+
+/** Model calls, the Assistant's saved conversations and its creators; the chat stream is separate. */
+export class AiGroup extends HttpApiGroup.make('ai').add(
+  HttpApiEndpoint.get('providers', '/ai/providers', { success: ProvidersView }),
+  HttpApiEndpoint.get('models', '/ai/models', {
+    query: { provider: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(60)) },
+    success: Schema.Array(Schema.String),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('preferences', '/ai/preferences', {
+    payload: Schema.Struct({ tasks: TaskChoices }),
+    success: AiPreferences,
+  }),
+  HttpApiEndpoint.post('key', '/ai/keys', {
+    payload: KeyInput,
+    success: Schema.Struct({ name: Schema.String, status: SecretStatus }),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('fix', '/ai/fix', {
+    payload: FixInput,
+    success: Schema.Struct({ text: Schema.String }),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('conversations', '/ai/conversations', {
+    success: Schema.Array(Conversation.mapFields(({ messages: _messages, ...rest }) => rest)),
+  }),
+  HttpApiEndpoint.get('conversation', '/ai/conversation', {
+    query: ConversationId,
+    success: Conversation,
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('deleteConversation', '/ai/conversation/delete', {
+    payload: Schema.Struct(ConversationId),
+    success: Schema.Struct({ ok: Schema.Boolean }),
+  }),
+  HttpApiEndpoint.get('current', '/ai/current', {
+    query: ConversationId,
+    success: Schema.Struct({ content: Schema.String, editable: Schema.Boolean }),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('apply', '/ai/apply', {
+    payload: ApplyEdit,
+    success: Schema.Struct({ ok: Schema.Literal(true) }),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('createSkill', '/ai/create-skill', {
+    payload: CreateSkill,
+    success: Schema.Struct({ entryId: Schema.String, installed: Schema.Array(Schema.String) }),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('createMcp', '/ai/create-mcp', {
+    payload: CreateMcp,
+    success: Schema.Struct({ entryId: Schema.String }),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('createPlugin', '/ai/create-plugin', {
+    payload: CreatePlugin,
+    success: Schema.Struct({ path: Schema.String, skills: Schema.Array(Schema.String) }),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('embeddings', '/ai/embeddings', { success: EmbeddingStatus }),
+  HttpApiEndpoint.post('chooseEmbeddings', '/ai/embeddings/choose', {
+    payload: EmbeddingChoiceInput,
+    success: EmbeddingStatus,
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('buildEmbeddings', '/ai/embeddings/build', {
+    success: Schema.Struct({ embedded: Schema.Number }),
+    error: BadRequest,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -206,4 +292,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(DocumentsGroup)
   .add(LinksGroup)
   .add(InstallGroup)
+  .add(AiGroup)
   .prefix('/api/v2') {}

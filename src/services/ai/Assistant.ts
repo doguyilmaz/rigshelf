@@ -1,5 +1,9 @@
+import type { Conversation } from '../../api/schemas';
+
+export type { Conversation } from '../../api/schemas';
+
 import { randomUUID } from 'node:crypto';
-import { Context, Effect, Layer, Schema, Stream } from 'effect';
+import { Context, Effect, Layer, Schema, Stream, type Types } from 'effect';
 import { saveRule } from '../../core/definitions';
 import { createCustomSkill } from '../../core/ingest';
 import type { Project, Rule } from '../../core/model';
@@ -13,20 +17,7 @@ import { Documents } from '../Documents';
 import { Installer, type InstallTarget } from '../Installer';
 import { type AiFailure, AiProviders } from './AiProviders';
 import type { Task } from './catalog';
-import type { ChatMessage } from './cli';
 import { Embeddings } from './Embeddings';
-
-export interface Conversation {
-  id: string;
-  title: string;
-  provider: string;
-  model: string;
-  projectId?: string;
-  attached: string[];
-  messages: (ChatMessage & { at: string })[];
-  createdAt: string;
-  updatedAt: string;
-}
 
 export interface ChatRequest {
   conversationId?: string;
@@ -230,7 +221,7 @@ export class Assistant extends Context.Service<
             const message = request.message.trim().slice(0, 20_000);
             if (!message) return one({ type: 'error', message: 'Type a message first.' });
             const existing = request.conversationId
-              ? store.get<Conversation>('chat', request.conversationId)
+              ? store.get<Types.DeepMutable<Conversation>>('chat', request.conversationId)
               : undefined;
             const choice =
               request.provider !== undefined
@@ -239,7 +230,7 @@ export class Assistant extends Context.Service<
                   ? { provider: existing.provider, model: existing.model }
                   : yield* providers.choiceFor('chat');
             const stamp = now();
-            const conversation: Conversation = existing ?? {
+            const conversation: Types.DeepMutable<Conversation> = existing ?? {
               id: randomUUID(),
               title: message.split('\n')[0].slice(0, 80),
               provider: choice.provider,

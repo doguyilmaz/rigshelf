@@ -1,9 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, Paperclip, Plus, Square, Trash2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import type { Conversation } from '../../src/services/ai/Assistant';
 import type { AssetSummary } from '../../src/services/asset-model';
-import { call, v2 } from '../app/client';
+import { call } from '../app/client';
 import { ATTACH_KEY } from '../assistant/attach';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
 import {
@@ -149,7 +148,7 @@ export function Assistant(props: PageProps): ReactNode {
   const providers = useProviders();
   const conversations = useQuery({
     queryKey: ['conversations'],
-    queryFn: () => v2<Omit<Conversation, 'messages'>[]>('ai/conversations'),
+    queryFn: () => call('GET /api/v2/ai/conversations'),
   });
   const [active, setActive] = useState<string>();
   const [confirmDelete, setConfirmDelete] = useState<string>();
@@ -193,7 +192,7 @@ export function Assistant(props: PageProps): ReactNode {
 
   const open = async (id: string) => {
     abort.current?.abort();
-    const conversation = await v2<Conversation>('ai/conversation', { id });
+    const conversation = await call('GET /api/v2/ai/conversation', { id });
     setActive(id);
     setMessages(conversation.messages.map(({ role, content }) => ({ role, content })));
     setChoice({ provider: conversation.provider, model: conversation.model });
@@ -209,7 +208,7 @@ export function Assistant(props: PageProps): ReactNode {
     setError('');
   };
   const remove = async (id: string) => {
-    await v2('ai/conversation/delete', { id }, { method: 'POST', body: {} });
+    await call('POST /api/v2/ai/conversation/delete', { id });
     if (id === active) reset();
     await queryClient.invalidateQueries({ queryKey: ['conversations'] });
   };

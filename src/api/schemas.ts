@@ -459,3 +459,114 @@ export const InstallResult = Schema.Struct({
   conflicts: Schema.Array(Schema.String),
 });
 export type InstallResult = typeof InstallResult.Type;
+
+export const ProviderDefinition = Schema.Struct({
+  id: Schema.String,
+  label: Schema.String,
+  kind: Schema.Literals(['cli', 'api']),
+  /** CLI executable name. */
+  command: Schema.optional(Schema.String),
+  /** OpenAI-compatible base URL for API providers (Anthropic uses its own client). */
+  baseUrl: Schema.optional(Schema.String),
+  /** Keychain entry holding the API key; undefined when no key is needed. */
+  secret: Schema.optional(Schema.String),
+  /** Suggested models shown before a live list loads, cheapest first. */
+  suggested: Schema.Array(Schema.String),
+  /** A one-line note shown next to the provider. */
+  note: Schema.String,
+});
+export type ProviderDefinition = typeof ProviderDefinition.Type;
+
+export const ProviderStatus = Schema.Struct({
+  ...ProviderDefinition.fields,
+  available: Schema.Boolean,
+  reason: Schema.optional(Schema.String),
+  /** Started through `aims` so the active AIMS account is used. */
+  via: Schema.optional(Schema.Literal('aims')),
+});
+export type ProviderStatus = typeof ProviderStatus.Type;
+
+export const TaskChoice = Schema.Struct({ provider: Text(60), model: Text(200) });
+export type TaskChoice = typeof TaskChoice.Type;
+export const TaskChoices = Schema.Struct({
+  chat: Schema.optional(TaskChoice),
+  fix: Schema.optional(TaskChoice),
+  create: Schema.optional(TaskChoice),
+  analyze: Schema.optional(TaskChoice),
+});
+export const AiPreferences = Schema.Struct({ id: Schema.Literal('main'), tasks: TaskChoices });
+export type AiPreferences = typeof AiPreferences.Type;
+
+export const SecretStatus = Schema.Literals(['keychain', 'environment', 'missing']);
+
+export const ProvidersView = Schema.Struct({
+  providers: Schema.Array(ProviderStatus),
+  preferences: AiPreferences,
+  keys: Schema.Record(Schema.String, SecretStatus),
+});
+
+export const ChatMessage = Schema.Struct({
+  role: Schema.Literals(['user', 'assistant']),
+  content: Schema.String,
+});
+
+export const Conversation = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  provider: Schema.String,
+  model: Schema.String,
+  projectId: Schema.optional(Schema.String),
+  attached: Schema.Array(Schema.String),
+  messages: Schema.Array(Schema.Struct({ ...ChatMessage.fields, at: Schema.String })),
+  createdAt: Schema.String,
+  updatedAt: Schema.String,
+});
+export type Conversation = typeof Conversation.Type;
+
+export const EmbeddingChoice = Schema.Struct({
+  id: Schema.Literal('main'),
+  provider: Schema.String,
+  model: Schema.String,
+});
+export type EmbeddingChoice = typeof EmbeddingChoice.Type;
+export const EmbeddingStatus = Schema.Struct({
+  choice: Schema.optional(EmbeddingChoice),
+  indexed: Schema.Number,
+  total: Schema.Number,
+});
+export type EmbeddingStatus = typeof EmbeddingStatus.Type;
+
+export const FixInput = Schema.Struct({
+  text: Text(200_000),
+  instruction: Schema.optional(Text(2000)),
+  kind: Schema.optional(Text(40)),
+});
+export const KeyInput = Schema.Struct({ name: Text(80), value: Schema.optional(Text(4000)) });
+export const ApplyEdit = Schema.Struct({ target: Text(4096), content: Text(600_000) });
+export const CreateSkill = Schema.Struct({
+  name: Text(64),
+  description: Text(1024),
+  body: Text(512 * 1024),
+  tags: Schema.optional(Schema.Array(Text(64))),
+  install: Schema.optional(InstallTarget),
+});
+export const CreateMcp = Schema.Struct({
+  name: Text(64),
+  description: Schema.optional(Text(1024)),
+  definition: Schema.Record(Schema.String, Schema.Unknown),
+});
+export const CreatePlugin = Schema.Struct({
+  name: Text(64),
+  description: Schema.optional(Text(1024)),
+  skills: Schema.Array(Text(64)).check(Schema.isMinLength(1), Schema.isMaxLength(60)),
+  projectId: Text(200),
+});
+export const EmbeddingChoiceInput = Schema.Struct({ provider: Text(40), model: Text(200) });
+export const ChatInput = Schema.Struct({
+  conversationId: Schema.optional(Text(100)),
+  provider: Schema.optional(Text(60)),
+  model: Schema.optional(Text(200)),
+  message: Text(20_000),
+  attached: Schema.optional(Schema.Array(Text(4096)).check(Schema.isMaxLength(8))),
+  projectId: Schema.optional(Text(200)),
+});

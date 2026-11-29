@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { History, MessageSquare, Save, WandSparkles } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
-import { call, invalidateCatalog, v2 } from '../app/client';
+import { call, invalidateCatalog } from '../app/client';
 import { Button, Modal, Notice, Spinner } from '../components';
 import { useDraftGuard } from '../drafts';
 import { t } from '../i18n';
@@ -29,18 +29,11 @@ export function DocumentPanel({
   const [improving, setImproving] = useState(false);
   const improve = useMutation({
     mutationFn: () =>
-      v2<{ text: string }>(
-        'ai/fix',
-        {},
-        {
-          method: 'POST',
-          body: {
-            text: draft ?? '',
-            instruction: instruction || undefined,
-            kind: kindNames[asset.kind],
-          },
-        },
-      ),
+      call('POST /api/v2/ai/fix', {
+        text: draft ?? '',
+        instruction: instruction || undefined,
+        kind: kindNames[asset.kind],
+      }),
     onSuccess: (result) => {
       setDraft(result.text);
       setImproving(false);

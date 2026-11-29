@@ -1,3 +1,7 @@
+import type { EmbeddingChoice, EmbeddingStatus } from '../../api/schemas';
+
+export type { EmbeddingChoice, EmbeddingStatus } from '../../api/schemas';
+
 import { OpenAiClient, OpenAiEmbeddingModel } from '@effect/ai-openai-compat';
 import { Context, Effect, Layer, Redacted, Schema } from 'effect';
 import { EmbeddingModel } from 'effect/ai';
@@ -12,22 +16,10 @@ export class EmbeddingError extends Schema.TaggedError<EmbeddingError>()('Embedd
   message: Schema.String,
 }) {}
 
-export interface EmbeddingChoice {
-  id: 'main';
-  provider: string;
-  model: string;
-}
-
 /** Vectors for one embedding model, keyed by asset id; vectors are base64 Float32 arrays. */
 interface EmbeddingIndex {
   id: string;
   items: Record<string, { hash: string; vector: string }>;
-}
-
-export interface EmbeddingStatus {
-  choice?: EmbeddingChoice;
-  indexed: number;
-  total: number;
 }
 
 /** Providers with an OpenAI-compatible /embeddings endpoint. */

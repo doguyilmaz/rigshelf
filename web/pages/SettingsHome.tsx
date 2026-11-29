@@ -2,9 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, KeyRound } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { tasks } from '../../src/services/ai/catalog';
-import type { EmbeddingStatus } from '../../src/services/ai/Embeddings';
 import type { UpdatePolicy } from '../../src/services/Updates';
-import { call, v2 } from '../app/client';
+import { call } from '../app/client';
 import { Segmented } from '../app/Segmented';
 import { accents, setAppearance, type ThemeMode, useAppearance } from '../app/theme';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
@@ -120,8 +119,7 @@ function KeyRow({ name, status }: { name: string; status: string }): ReactNode {
   const queryClient = useQueryClient();
   const [value, setValue] = useState('');
   const save = useMutation({
-    mutationFn: (next: string | undefined) =>
-      v2('ai/keys', {}, { method: 'POST', body: { name, value: next } }),
+    mutationFn: (next: string | undefined) => call('POST /api/v2/ai/keys', { name, value: next }),
     onSuccess: async () => {
       setValue('');
       await queryClient.invalidateQueries({ queryKey: ['ai-providers'] });
@@ -177,7 +175,7 @@ function SemanticSearch(): ReactNode {
   const queryClient = useQueryClient();
   const status = useQuery({
     queryKey: ['embeddings'],
-    queryFn: () => v2<EmbeddingStatus>('ai/embeddings'),
+    queryFn: () => call('GET /api/v2/ai/embeddings'),
   });
   const [provider, setProvider] = useState('');
   const [model, setModel] = useState('');
@@ -185,19 +183,11 @@ function SemanticSearch(): ReactNode {
   const currentModel = model || status.data?.choice?.model || embeddingDefaults[currentProvider];
   const choose = useMutation({
     mutationFn: () =>
-      v2<EmbeddingStatus>(
-        'ai/embeddings/choose',
-        {},
-        {
-          method: 'POST',
-          body: { provider: currentProvider, model: currentModel },
-        },
-      ),
+      call('POST /api/v2/ai/embeddings/choose', { provider: currentProvider, model: currentModel }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['embeddings'] }),
   });
   const build = useMutation({
-    mutationFn: () =>
-      v2<{ embedded: number }>('ai/embeddings/build', {}, { method: 'POST', body: {} }),
+    mutationFn: () => call('POST /api/v2/ai/embeddings/build'),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['embeddings'] }),
   });
   return (
@@ -272,7 +262,7 @@ function AiSettings(): ReactNode {
   const queryClient = useQueryClient();
   const preferences = useMutation({
     mutationFn: (value: Record<string, { provider: string; model: string }>) =>
-      v2('ai/preferences', {}, { method: 'POST', body: { tasks: value } }),
+      call('POST /api/v2/ai/preferences', { tasks: value }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['ai-providers'] }),
   });
   if (providers.isPending) return <Spinner />;

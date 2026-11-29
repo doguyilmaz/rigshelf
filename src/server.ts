@@ -186,29 +186,15 @@ export function startServer(
           },
         );
       }
-      if (services.api.handles(request.method, url.pathname)) {
+      if (url.pathname.startsWith('/api/v2/')) {
+        if (!services.api.handles(request.method, url.pathname))
+          return Response.json({ error: 'Unknown route.' }, { status: 404, headers });
+        if (/^\/api\/v2\/(?:ai|updates|link|install|mcp)\//.test(url.pathname))
+          server.timeout(request, 0);
         const response = await services.api.fetch(request);
         const merged = new Headers(response.headers);
         for (const [name, value] of Object.entries(headers)) merged.set(name, value);
         return new Response(response.body, { status: response.status, headers: merged });
-      }
-      if (url.pathname.startsWith('/api/v2/')) {
-        if (/^\/api\/v2\/(?:ai|updates|link|install)\//.test(url.pathname))
-          server.timeout(request, 0);
-        try {
-          const { status, body } = await services.handle(
-            request.method,
-            url.pathname.slice(8),
-            url.searchParams,
-            hasBody ? await readJson(request) : undefined,
-          );
-          return Response.json(body, { status, headers });
-        } catch (error) {
-          return Response.json(
-            { error: error instanceof Error ? error.message : 'Operation failed' },
-            { status: 500, headers },
-          );
-        }
       }
       if (url.pathname === '/api/state/catalog' && request.method === 'GET') {
         const tag = catalogStateTag(store);

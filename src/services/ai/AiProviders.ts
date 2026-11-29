@@ -1,3 +1,7 @@
+import type { AiPreferences, ProviderStatus, TaskChoice } from '../../api/schemas';
+
+export type { AiPreferences, ProviderStatus, TaskChoice } from '../../api/schemas';
+
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AnthropicClient, AnthropicLanguageModel } from '@effect/ai-anthropic';
@@ -21,23 +25,6 @@ import {
 export class AiFailure extends Schema.TaggedError<AiFailure>()('AiFailure', {
   message: Schema.String,
 }) {}
-
-export interface ProviderStatus extends ProviderDefinition {
-  available: boolean;
-  reason?: string;
-  /** Started through `aims` so the active AIMS account is used. */
-  via?: 'aims';
-}
-
-export interface TaskChoice {
-  provider: string;
-  model: string;
-}
-
-export interface AiPreferences {
-  id: 'main';
-  tasks: Partial<Record<Task, TaskChoice>>;
-}
 
 const fail = (message: string) => new AiFailure({ message });
 const MAX_MODELS = 500;
@@ -66,7 +53,7 @@ export class AiProviders extends Context.Service<
   AiProviders,
   {
     readonly list: () => Effect.Effect<ProviderStatus[]>;
-    readonly models: (providerId: string) => Effect.Effect<string[], AiFailure>;
+    readonly models: (providerId: string) => Effect.Effect<readonly string[], AiFailure>;
     readonly stream: (input: {
       provider: string;
       model: string;

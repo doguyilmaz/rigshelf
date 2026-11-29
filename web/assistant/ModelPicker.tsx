@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { AiPreferences, ProviderStatus } from '../../src/services/ai/AiProviders';
-import { v2 } from '../app/client';
+import { call } from '../app/client';
 import { t } from '../i18n';
 import { Select } from '../Select';
 
@@ -14,7 +14,7 @@ export interface ProvidersResponse {
 export function useProviders() {
   return useQuery({
     queryKey: ['ai-providers'],
-    queryFn: () => v2<ProvidersResponse>('ai/providers'),
+    queryFn: () => call('GET /api/v2/ai/providers'),
     staleTime: 60_000,
   });
 }
@@ -22,7 +22,7 @@ export function useProviders() {
 export function useModels(provider: string) {
   return useQuery({
     queryKey: ['ai-models', provider],
-    queryFn: () => v2<string[]>('ai/models', { provider }),
+    queryFn: () => call('GET /api/v2/ai/models', { provider }),
     enabled: Boolean(provider),
     staleTime: 10 * 60_000,
     retry: false,

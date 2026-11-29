@@ -2,6 +2,7 @@ import { Duration, Effect, Fiber, Layer, ManagedRuntime, Schedule, Schema, Strea
 import { HttpRouter, HttpServer } from 'effect/http';
 import { HttpApi, HttpApiBuilder } from 'effect/http-api';
 import { Api } from '../api/Api';
+import { ChatInput } from '../api/schemas';
 import type { Store } from '../core/store';
 import { Assets } from './Assets';
 import { AiProviders } from './ai/AiProviders';
@@ -15,72 +16,8 @@ import { Installer } from './Installer';
 import { Kits } from './Kits';
 import { LinkResolver } from './LinkResolver';
 import { processPendingReports } from './reports';
-import { isSecretName, Secrets, secretNames } from './Secrets';
+import { Secrets } from './Secrets';
 import { Updates } from './Updates';
-
-export class RequestError extends Schema.TaggedError<RequestError>()('RequestError', {
-  message: Schema.String,
-  status: Schema.Number,
-}) {}
-
-const invalid = (message: string) => new RequestError({ message, status: 400 });
-const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
-const Fix = Schema.Struct({
-  text: Text(200_000),
-  instruction: Schema.optional(Text(2000)),
-  kind: Schema.optional(Text(40)),
-});
-const KeyInput = Schema.Struct({ name: Text(80), value: Schema.optional(Text(4000)) });
-const TaskChoice = Schema.Struct({ provider: Text(60), model: Text(200) });
-const Preferences = Schema.Struct({
-  tasks: Schema.Struct({
-    chat: Schema.optional(TaskChoice),
-    fix: Schema.optional(TaskChoice),
-    create: Schema.optional(TaskChoice),
-    analyze: Schema.optional(TaskChoice),
-  }),
-});
-const Target = Schema.Struct({
-  scope: Schema.Literals(['project', 'global']),
-  projectId: Schema.optional(Text(200)),
-  agents: Schema.Array(Text(40)).check(Schema.isMaxLength(8)),
-});
-const ApplyEdit = Schema.Struct({ target: Text(4096), content: Text(600_000) });
-const CreateSkill = Schema.Struct({
-  name: Text(64),
-  description: Text(1024),
-  body: Text(512 * 1024),
-  tags: Schema.optional(Schema.Array(Text(64))),
-  install: Schema.optional(Target),
-});
-const CreateMcp = Schema.Struct({
-  name: Text(64),
-  description: Schema.optional(Text(1024)),
-  definition: Schema.Record(Schema.String, Schema.Unknown),
-});
-const CreatePlugin = Schema.Struct({
-  name: Text(64),
-  description: Schema.optional(Text(1024)),
-  skills: Schema.Array(Text(64)).check(Schema.isMinLength(1), Schema.isMaxLength(60)),
-  projectId: Text(200),
-});
-export const ChatInput = Schema.Struct({
-  conversationId: Schema.optional(Text(100)),
-  provider: Schema.optional(Text(60)),
-  model: Schema.optional(Text(200)),
-  message: Text(20_000),
-  attached: Schema.optional(Schema.Array(Text(4096)).check(Schema.isMaxLength(8))),
-  projectId: Schema.optional(Text(200)),
-});
-const EmbeddingChoiceInput = Schema.Struct({ provider: Text(40), model: Text(200) });
-const decodeBody = <S extends Schema.Top>(schema: S, body: unknown) =>
-  Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError((error) => invalid(error.message)));
-const requireId = (params: URLSearchParams) => {
-  const id = params.get('id');
-  return id && id.length <= 4096
-    ? Effect.succeed(id)
-    : Effect.fail(invalid('An item id is required.'));
-};
 
 const apiRoutes = new Set<string>();
 HttpApi.reflect(Api, {
@@ -118,97 +55,6 @@ export function createServices(
     { disableLogger: true },
   );
 
-  const route = Effect.fn('http.route')(function* (
-    method: string,
-    path: string,
-    params: URLSearchParams,
-    body: unknown,
-  ) {
-    const ai = yield* AiProviders;
-    const assistant = yield* Assistant;
-    const installer = yield* Installer;
-    const secrets = yield* Secrets;
-    const embeddings = yield* Embeddings;
-    const asRequest = Effect.mapError((error: { message: string }) => invalid(error.message));
-    if (method === 'GET' && path === 'ai/providers') {
-      const keys: Record<string, string> = {};
-      for (const name of secretNames) keys[name] = yield* secrets.status(name);
-      return { providers: yield* ai.list(), preferences: yield* ai.preferences(), keys };
-    }
-    if (method === 'GET' && path === 'ai/models') {
-      const provider = params.get('provider');
-      if (!provider) return yield* invalid('Choose a provider.');
-      return yield* ai.models(provider).pipe(asRequest);
-    }
-    if (method === 'POST' && path === 'ai/preferences') {
-      const input = yield* decodeBody(Preferences, body);
-      return yield* ai.setPreferences(input.tasks);
-    }
-    if (method === 'POST' && path === 'ai/keys') {
-      const input = yield* decodeBody(KeyInput, body);
-      if (!isSecretName(input.name)) return yield* invalid('Unknown key name.');
-      if (input.value) yield* secrets.set(input.name, input.value).pipe(asRequest);
-      else yield* secrets.remove(input.name).pipe(asRequest);
-      return { name: input.name, status: yield* secrets.status(input.name) };
-    }
-    if (method === 'POST' && path === 'ai/fix') {
-      const input = yield* decodeBody(Fix, body);
-      return { text: yield* assistant.fix(input).pipe(asRequest) };
-    }
-    if (method === 'GET' && path === 'ai/conversations') return yield* assistant.conversations();
-    if (method === 'GET' && path === 'ai/conversation')
-      return yield* assistant.conversation(yield* requireId(params)).pipe(asRequest);
-    if (method === 'POST' && path === 'ai/conversation/delete') {
-      yield* assistant.removeConversation(yield* requireId(params));
-      return { ok: true };
-    }
-    if (method === 'GET' && path === 'ai/current')
-      return yield* assistant.currentContent(yield* requireId(params)).pipe(asRequest);
-    if (method === 'POST' && path === 'ai/apply') {
-      const input = yield* decodeBody(ApplyEdit, body);
-      return yield* assistant.applyEdit(input.target, input.content).pipe(asRequest);
-    }
-    if (method === 'POST' && path === 'ai/create-skill') {
-      const input = yield* decodeBody(CreateSkill, body);
-      return yield* assistant
-        .createSkill({
-          ...input,
-          tags: [...(input.tags ?? [])],
-          install: input.install && { ...input.install, agents: [...input.install.agents] },
-        })
-        .pipe(asRequest);
-    }
-    if (method === 'POST' && path === 'ai/create-mcp') {
-      const input = yield* decodeBody(CreateMcp, body);
-      return yield* assistant
-        .createMcp({
-          name: input.name,
-          description: input.description ?? '',
-          definition: input.definition,
-        })
-        .pipe(asRequest);
-    }
-    if (method === 'POST' && path === 'ai/create-plugin') {
-      const input = yield* decodeBody(CreatePlugin, body);
-      return yield* installer
-        .scaffoldPlugin({
-          name: input.name,
-          description: input.description ?? '',
-          skills: [...input.skills],
-          projectId: input.projectId,
-        })
-        .pipe(asRequest);
-    }
-    if (method === 'GET' && path === 'ai/embeddings') return yield* embeddings.status();
-    if (method === 'POST' && path === 'ai/embeddings/choose') {
-      const input = yield* decodeBody(EmbeddingChoiceInput, body);
-      return yield* embeddings.choose(input.provider, input.model).pipe(asRequest);
-    }
-    if (method === 'POST' && path === 'ai/embeddings/build')
-      return { embedded: yield* embeddings.build().pipe(asRequest) };
-    return yield* new RequestError({ message: 'Unknown route.', status: 404 });
-  });
-
   const reportPass = options.backgroundChecks
     ? runtime.runFork(
         Effect.promise(() => {
@@ -234,7 +80,7 @@ export function createServices(
     const events = Stream.unwrap(
       Effect.gen(function* () {
         const input = yield* Schema.decodeUnknownEffect(ChatInput)(body).pipe(
-          Effect.mapError((error) => invalid(error.message)),
+          Effect.mapError((error) => ({ message: error.message })),
         );
         const assistant = yield* Assistant;
         return assistant.chat({
@@ -276,15 +122,6 @@ export function createServices(
       handles: (method: string, pathname: string) => apiRoutes.has(`${method} ${pathname}`),
       fetch: (request: Request) => api.handler(request),
     },
-    handle: (method: string, path: string, params: URLSearchParams, body?: unknown) =>
-      runtime.runPromise(
-        route(method, path, params, body).pipe(
-          Effect.map((body) => ({ status: 200, body }) as const),
-          Effect.catchTag('RequestError', (error) =>
-            Effect.succeed({ status: error.status, body: { error: error.message } } as const),
-          ),
-        ),
-      ),
     runtime,
     dispose: async () => {
       if (background) await runtime.runPromise(Fiber.interrupt(background));

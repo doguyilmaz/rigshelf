@@ -3,6 +3,9 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { Api, BadRequest, Conflict, NotFound } from '../api/Api';
 import type { DocumentLocation } from '../core/model';
 import { Assets } from './Assets';
+import { AiProviders } from './ai/AiProviders';
+import { Assistant } from './ai/Assistant';
+import { Embeddings } from './ai/Embeddings';
 import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
 import { Documents } from './Documents';
@@ -12,6 +15,7 @@ import { Kits } from './Kits';
 import { type Candidate as LinkCandidate, LinkResolver } from './LinkResolver';
 import { mcpTarget, probeMcp } from './mcp-probe';
 import { recentReports, recordReport } from './reports';
+import { isSecretName, Secrets, secretNames } from './Secrets';
 import { shelves } from './shelves';
 import { Updates } from './Updates';
 
@@ -212,6 +216,79 @@ const InstallHandlers = HttpApiBuilder.group(
   }),
 );
 
+const AiHandlers = HttpApiBuilder.group(
+  Api,
+  'ai',
+  Effect.fn(function* (handlers) {
+    const ai = yield* AiProviders;
+    const assistant = yield* Assistant;
+    const installer = yield* Installer;
+    const secrets = yield* Secrets;
+    const embeddings = yield* Embeddings;
+    return handlers.handleAll({
+      providers: Effect.fn(function* () {
+        const keys: Record<string, 'keychain' | 'environment' | 'missing'> = {};
+        for (const name of secretNames) keys[name] = yield* secrets.status(name);
+        return { providers: yield* ai.list(), preferences: yield* ai.preferences(), keys };
+      }),
+      models: ({ query }) => ai.models(query.provider).pipe(asBadRequest),
+      preferences: ({ payload }) => ai.setPreferences(payload.tasks),
+      key: Effect.fn(function* ({ payload }) {
+        if (!isSecretName(payload.name))
+          return yield* new BadRequest({ error: 'Unknown key name.' });
+        if (payload.value) yield* secrets.set(payload.name, payload.value).pipe(asBadRequest);
+        else yield* secrets.remove(payload.name).pipe(asBadRequest);
+        return { name: payload.name, status: yield* secrets.status(payload.name) };
+      }),
+      fix: ({ payload }) =>
+        assistant.fix(payload).pipe(
+          Effect.map((text) => ({ text })),
+          asBadRequest,
+        ),
+      conversations: () => assistant.conversations(),
+      conversation: ({ query }) => assistant.conversation(query.id).pipe(asBadRequest),
+      deleteConversation: ({ payload }) =>
+        Effect.as(assistant.removeConversation(payload.id), { ok: true }),
+      current: ({ query }) => assistant.currentContent(query.id).pipe(asBadRequest),
+      apply: ({ payload }) =>
+        assistant.applyEdit(payload.target, payload.content).pipe(asBadRequest),
+      createSkill: ({ payload }) =>
+        assistant
+          .createSkill({
+            ...payload,
+            tags: [...(payload.tags ?? [])],
+            install: payload.install && { ...payload.install, agents: [...payload.install.agents] },
+          })
+          .pipe(asBadRequest),
+      createMcp: ({ payload }) =>
+        assistant
+          .createMcp({
+            name: payload.name,
+            description: payload.description ?? '',
+            definition: payload.definition,
+          })
+          .pipe(asBadRequest),
+      createPlugin: ({ payload }) =>
+        installer
+          .scaffoldPlugin({
+            name: payload.name,
+            description: payload.description ?? '',
+            skills: [...payload.skills],
+            projectId: payload.projectId,
+          })
+          .pipe(asBadRequest),
+      embeddings: () => embeddings.status(),
+      chooseEmbeddings: ({ payload }) =>
+        embeddings.choose(payload.provider, payload.model).pipe(asBadRequest),
+      buildEmbeddings: () =>
+        embeddings.build().pipe(
+          Effect.map((embedded) => ({ embedded })),
+          asBadRequest,
+        ),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -224,4 +301,5 @@ export const ApiHandlers = Layer.mergeAll(
   DocumentsHandlers,
   LinksHandlers,
   InstallHandlers,
+  AiHandlers,
 );

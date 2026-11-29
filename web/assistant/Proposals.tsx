@@ -3,7 +3,7 @@ import { hunks as diffHunks, lines as diffLines } from 'effect/TextDiff';
 import { Check, FilePen, FilePlus2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { Project } from '../../src/core/model';
-import { call, invalidateCatalog, v2 } from '../app/client';
+import { call, invalidateCatalog } from '../app/client';
 import { Button, Modal } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
@@ -27,12 +27,12 @@ export function EditProposal({
   });
   const current = useQuery({
     queryKey: ['ai-current', target],
-    queryFn: () => v2<{ content: string; editable: boolean }>('ai/current', { id: target }),
+    queryFn: () => call('GET /api/v2/ai/current', { id: target }),
     enabled: reviewing,
     retry: false,
   });
   const apply = useMutation({
-    mutationFn: () => v2('ai/apply', {}, { method: 'POST', body: { target, content } }),
+    mutationFn: () => call('POST /api/v2/ai/apply', { target, content }),
     onSuccess: async () => {
       setReviewing(false);
       notify('Saved. The previous version is kept as a backup where possible.');
@@ -163,21 +163,14 @@ export function CreateProposal({
   });
   const create = useMutation({
     mutationFn: () =>
-      v2<{ entryId: string; installed: string[] }>(
-        'ai/create-skill',
-        {},
-        {
-          method: 'POST',
-          body: {
-            ...proposal,
-            tags: shelf === 'auto' ? proposal.tags : [...proposal.tags, `shelf:${shelf}`],
-            install:
-              scope === 'library'
-                ? undefined
-                : { scope, projectId: scope === 'project' ? projectId : undefined, agents },
-          },
-        },
-      ),
+      call('POST /api/v2/ai/create-skill', {
+        ...proposal,
+        tags: shelf === 'auto' ? proposal.tags : [...proposal.tags, `shelf:${shelf}`],
+        install:
+          scope === 'library'
+            ? undefined
+            : { scope, projectId: scope === 'project' ? projectId : undefined, agents },
+      }),
     onSuccess: async (result) => {
       setOpen(false);
       notify(
@@ -305,8 +298,7 @@ export function CreateMcpProposal({
 }): ReactNode {
   const [open, setOpen] = useState(false);
   const create = useMutation({
-    mutationFn: () =>
-      v2<{ entryId: string }>('ai/create-mcp', {}, { method: 'POST', body: proposal }),
+    mutationFn: () => call('POST /api/v2/ai/create-mcp', proposal),
     onSuccess: async () => {
       setOpen(false);
       notify(t('Saved {{name}} to your library.', { name: proposal.name }));
@@ -372,12 +364,7 @@ export function CreatePluginProposal({
   const [open, setOpen] = useState(false);
   const [projectId, setProjectId] = useState(defaultProject ?? projects[0]?.id ?? '');
   const create = useMutation({
-    mutationFn: () =>
-      v2<{ path: string }>(
-        'ai/create-plugin',
-        {},
-        { method: 'POST', body: { ...proposal, projectId } },
-      ),
+    mutationFn: () => call('POST /api/v2/ai/create-plugin', { ...proposal, projectId }),
     onSuccess: async (result) => {
       setOpen(false);
       notify(
