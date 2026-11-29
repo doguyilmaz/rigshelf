@@ -15,7 +15,9 @@ import { ProjectPathInput } from '../ProjectPathInput';
 import { Select } from '../Select';
 import { setupAdditions } from '../setup-selection';
 import type { SetupController } from '../useProjectSetup';
+import { HealthPanel } from './HealthPanel';
 import { KitRow } from './KitRows';
+import { UpdatesPanel } from './UpdatesPanel';
 
 type Metadata = Omit<Entry, 'body'>;
 type WorkspaceProps = PageProps & {
@@ -296,9 +298,18 @@ function WorkspaceGuidance({
   );
 }
 
-export function ProjectWorkspace({ setup, state, navigate, active, add, inspect }: WorkspaceProps) {
+export function ProjectWorkspace({
+  setup,
+  state,
+  navigate,
+  notify,
+  active,
+  add,
+  inspect,
+}: WorkspaceProps) {
   const [reading, setReading] = useState<Rule>();
   const detected = setup.detected!;
+  const knownProject = state.projects.find((project) => project.path === setup.path);
   const current = setup.path === setup.candidatePath.trim();
   const selected = state.entries.filter((entry) => setup.selected.includes(entry.id));
   const missing = setup.selected.filter((id) => !state.entries.some((entry) => entry.id === id));
@@ -409,6 +420,17 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
       <WorkspaceAgents {...{ setup, state }} />
       <div className="workspace-columns">
         <div className="workspace-main">
+          {knownProject && (
+            <>
+              <UpdatesPanel
+                projects={state.projects}
+                notify={notify}
+                projectId={knownProject.id}
+                hideWhenCurrent
+              />
+              <HealthPanel projects={state.projects} projectId={knownProject.id} />
+            </>
+          )}
           <WorkspaceBrief
             {...{ setup, state, active: active && current }}
             folded={

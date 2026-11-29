@@ -61,13 +61,20 @@ function describe(issue: HealthIssue): string {
 }
 
 /** Read-only findings about installed setup; nothing here changes files. */
-export function HealthPanel({ projects }: { projects: Project[] }): ReactNode {
+export function HealthPanel({
+  projects,
+  projectId,
+}: {
+  projects: Project[];
+  /** Limits findings to one project. */
+  projectId?: string;
+}): ReactNode {
   const health = useQuery({
     queryKey: ['health'],
     queryFn: () => v2<HealthIssue[]>('health'),
     staleTime: 60_000,
   });
-  const issues = health.data ?? [];
+  const issues = (health.data ?? []).filter((issue) => !projectId || issue.projectId === projectId);
   if (!issues.length) return null;
   const projectName = (id?: string) => projects.find((project) => project.id === id)?.name;
   return (

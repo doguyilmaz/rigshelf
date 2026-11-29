@@ -177,10 +177,13 @@ export function UpdatesPanel({
   projects,
   notify,
   projectId,
+  hideWhenCurrent = false,
 }: {
   projects: Project[];
   notify: (text: string, error?: boolean) => void;
   projectId?: string;
+  /** Renders nothing when every installed copy is current. */
+  hideWhenCurrent?: boolean;
 }): ReactNode {
   const list = useQuery({
     queryKey: projectId ? ['updates', projectId] : ['updates'],
@@ -253,6 +256,7 @@ export function UpdatesPanel({
     .flatMap((group) =>
       group.installs.filter((install) => install.state === 'update').map((install) => install.path),
     );
+  if (hideWhenCurrent && (!data || data.counts.update + data.counts.edited === 0)) return null;
   return (
     <section className="rs-inbox-section rs-updates">
       <div className="rs-section-head">
