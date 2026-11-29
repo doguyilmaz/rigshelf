@@ -4417,3 +4417,8 @@ label {
 .plan-group > .plan-file {
   padding-left: 18px;
 }
+
+.plan-group > summary .plan-leave-out {
+  float: right;
+  font-size: 11px;
+}

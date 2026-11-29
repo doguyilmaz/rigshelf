@@ -1,5 +1,6 @@
 import { ArrowRight, FileCode2 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
+import { slug } from '../../src/core/names';
 import type { FilePreview, PlanView } from '../../src/core/plan-view';
 import { api, apiId, shortPath } from '../api';
 import { Badge, Button, Modal, Notice, Spinner } from '../components';
@@ -54,7 +55,10 @@ export function PlanReview({
   notify,
   state,
   navigate,
+  onLeaveOut,
 }: {
+  /** Takes one item out of the kit; the caller closes this review and asks for a new plan. */
+  onLeaveOut?: (entryId: string) => void;
   plan: PlanView;
   onClose: () => void;
   onApplied: () => void;
@@ -69,6 +73,11 @@ export function PlanReview({
   const [view, setView] = useState<'changes' | 'before' | 'after'>('changes');
   const change = plan.changes[file];
   const groups = groupChanges(plan.changes);
+  const entryFor = (skill?: string) =>
+    state.entries.find(
+      (entry) =>
+        plan.entries.includes(entry.id) && entry.kind === 'skill' && slug(entry.name) === skill,
+    )?.id;
   const [preview, setPreview] = useState<FilePreview>();
   useEffect(() => {
     let live = true;
@@ -177,6 +186,18 @@ export function PlanReview({
                   open={groups.length <= 8 || group.items.some((item) => item.index === file)}
                 >
                   <summary>
+                    {plan.status === 'planned' && onLeaveOut && entryFor(group.skill) && (
+                      <button
+                        type="button"
+                        className="inline-button plan-leave-out"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          onLeaveOut(entryFor(group.skill)!);
+                        }}
+                      >
+                        {t('Leave out')}
+                      </button>
+                    )}
                     <strong>{group.skill}</strong>
                     <small>
                       {[...new Set(group.items.map((item) => agentOf(item.value.path)))].join(', ')}

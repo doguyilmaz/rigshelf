@@ -122,6 +122,11 @@ export function Setup(props: SetupProps): ReactNode {
           <PlanReview
             plan={setup.plan}
             onClose={() => setup.setPlan(undefined)}
+            onLeaveOut={(id) => {
+              setup.setPlan(undefined);
+              setup.toggleEntry(id);
+              props.notify(t('Left out of the kit. Review the setup again when ready.'));
+            }}
             onApplied={setup.applied}
             notify={props.notify}
             state={state}
