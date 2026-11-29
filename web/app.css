@@ -180,7 +180,23 @@ body {
 }
 .rs-head-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.rs-page,
+.rs-library-main,
+.rs-kits-main,
+.rs-settings-body {
+  min-width: 0;
+}
+.rs-page-head > div:first-child {
+  min-width: 0;
+}
+.rs-page-head h1,
+.rs-kit-grid strong,
+.rs-kit-detail h2,
+.rs-quick-actions strong {
+  overflow-wrap: anywhere;
 }
 .rs-head-actions .button svg,
 .rs-document-actions .button svg {
@@ -610,6 +626,21 @@ body {
   .rs-page-head {
     flex-wrap: wrap;
     align-items: flex-start;
+  }
+}
+@media (max-width: 560px) {
+  .rs-quick-actions {
+    grid-template-columns: 1fr;
+  }
+  .rs-segmented {
+    flex-wrap: wrap;
+  }
+  .rs-kit-detail .rs-section-head,
+  .rs-section-head {
+    flex-wrap: wrap;
+  }
+  .rs-toolbar {
+    grid-template-columns: 1fr;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1623,7 +1654,7 @@ body {
 }
 .rs-kit-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;

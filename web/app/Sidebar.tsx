@@ -76,6 +76,7 @@ export function Sidebar({
         key={item.id}
         href={`#${item.id}`}
         className="rs-nav-link"
+        aria-label={count ? t('{{name}}, {{count}} new', { name: t(item.name), count }) : t(item.name)}
         aria-current={page === item.id ? 'page' : undefined}
         onClick={(event) => {
           event.preventDefault();
@@ -90,12 +91,22 @@ export function Sidebar({
   };
   return (
     <aside className="rs-sidebar">
-      <button type="button" className="rs-brand" onClick={() => navigate('inbox')}>
+      <button
+        type="button"
+        className="rs-brand"
+        aria-label={t('{{brand}} Inbox', { brand: brand.name })}
+        onClick={() => navigate('inbox')}
+      >
         <BrandMark size={22} />
         <span>{brand.name}</span>
         {remote && <small title={t('Remote machine')}>{remote}</small>}
       </button>
-      <button type="button" className="rs-search-trigger" onClick={onSearch}>
+      <button
+        type="button"
+        className="rs-search-trigger"
+        aria-label={t('Search')}
+        onClick={onSearch}
+      >
         <Search size={15} aria-hidden />
         <span>{t('Search')}</span>
         <kbd>⌘K</kbd>

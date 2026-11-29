@@ -273,8 +273,8 @@ function App(): ReactNode {
         navigate={navigate}
         onSearch={() => setPalette(true)}
       />
-      <BuildUpdate />
       <div className="main-shell">
+        <BuildUpdate />
         {state.scan.state === 'running' && (
           <div className="experience-scan" role="status">
             <Spinner text={state.scan.message} />
