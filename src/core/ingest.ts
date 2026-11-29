@@ -15,6 +15,16 @@ import {
 import { hash, inside, now, safeRelative, scanText, slug } from './safety';
 import type { Store } from './store';
 
+/** Name and description from frontmatter that is not valid YAML, read line by line as agents do. */
+export function recoverFrontmatter(yaml: string): Record<string, string> {
+  return Object.fromEntries(
+    yaml.split('\n').flatMap((line) => {
+      const field = line.match(/^(name|description):\s*(.+)$/);
+      return field ? [[field[1], field[2].trim().replace(/^["']|["']$/g, '')]] : [];
+    }),
+  );
+}
+
 export function skillMetadata(body: string): {
   name: string;
   description: string;
@@ -26,12 +36,7 @@ export function skillMetadata(body: string): {
   try {
     parsed = match ? parseYaml(match[1], { maxAliasCount: 10 }) : {};
   } catch {
-    parsed = Object.fromEntries(
-      (match?.[1] || '').split('\n').flatMap((line) => {
-        const field = line.match(/^(name|description):\s*(.+)$/);
-        return field ? [[field[1], field[2].replace(/^["']|["']$/g, '')]] : [];
-      }),
-    );
+    parsed = recoverFrontmatter(match?.[1] || '');
     parseFindings.push({
       code: 'invalid-yaml',
       level: 'review',

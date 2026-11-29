@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { chmod, lstat, mkdir, readdir, stat, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { parse as parseYaml } from 'yaml';
 import { exportLibrary, importLibrary } from '../src/core/backup';
 import { detectProject } from '../src/core/detect';
 import { importSkillDirectory } from '../src/core/ingest';
@@ -366,6 +367,29 @@ describe('brownfield projects', () => {
     expect(skill.map((change) => change.path)).toEqual(['.claude/skills/tool-guide/SKILL.md']);
     expect(Buffer.from(skill[0].after || '', 'base64').toString()).not.toContain('allowed-tools');
     expect(plan.warnings.join('\n')).toContain('shared with Codex');
+  });
+
+  test('a Skill whose frontmatter is not valid YAML still plans, kept as-is for Claude and repaired for Codex', async () => {
+    const { store, project, home, root } = await setup();
+    const directory = join(root, 'loose-skill');
+    const body =
+      '---\nname: release-flow\ndescription: Use when moving a version toward release: store, notes and tags.\n---\n\nSteps.\n';
+    await Bun.write(join(directory, 'SKILL.md'), body);
+    const entry = await importSkillDirectory(store, directory, home);
+    expect(entry.findings.map((finding) => finding.code)).toContain('invalid-yaml');
+    const plan = await createPlan(store, request(project, [entry.id], { allowReviewed: true }));
+    const written = (path: string) =>
+      Buffer.from(
+        plan.changes.find((change) => change.path === path)?.after || '',
+        'base64',
+      ).toString();
+    expect(written('.claude/skills/release-flow/SKILL.md')).toBe(body);
+    const codex = written('.agents/skills/release-flow/SKILL.md');
+    const frontmatter = codex.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+    expect(parseYaml(frontmatter)).toEqual({
+      name: 'release-flow',
+      description: 'Use when moving a version toward release: store, notes and tags.',
+    });
   });
 
   test('an AGENTS.md link to CLAUDE.md receives guidance through CLAUDE.md without a self-import', async () => {

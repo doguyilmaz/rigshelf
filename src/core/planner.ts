@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { detectProject, readText } from './detect';
 import { guidanceFindings } from './guidance';
+import { recoverFrontmatter } from './ingest';
 import { readKit } from './kit';
 import { bridgeDefinition, bridgeReason } from './mcp-compat';
 import { checkedMcpDefinition } from './mcp-definition';
@@ -119,7 +120,14 @@ export function managedBlock(before: string | null, content: string): string {
 function portableSkill(body: string, provider: string): string {
   const match = body.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (!match) throw new Error('Skill needs valid frontmatter before installation.');
-  const metadata = parseYaml(match[1], { maxAliasCount: 10 }) as Record<string, unknown>;
+  let metadata: Record<string, unknown>;
+  let recovered = false;
+  try {
+    metadata = parseYaml(match[1], { maxAliasCount: 10 }) as Record<string, unknown>;
+  } catch {
+    metadata = recoverFrontmatter(match[1]);
+    recovered = true;
+  }
   if (
     !metadata ||
     typeof metadata.name !== 'string' ||
@@ -147,7 +155,8 @@ function portableSkill(body: string, provider: string): string {
       ...(provider === 'grok' ? [] : ['disable-model-invocation', 'user-invocable']),
     ])
       delete metadata[key];
-  if (JSON.stringify(metadata) === originalMetadata) return body;
+  if (JSON.stringify(metadata) === originalMetadata && (!recovered || provider === 'claude'))
+    return body;
   return `---\n${stringifyYaml(metadata).trimEnd()}\n---\n${body.slice(match[0].length)}`;
 }
 
