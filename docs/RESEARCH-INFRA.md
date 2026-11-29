@@ -38,3 +38,16 @@ Why Effect AI instead:
 Where they would help later: if the Assistant ever needs client-side tools (acting in the browser) or approval prompts per tool call, TanStack AI's isomorphic tools and approval flow are the closest fit; for a hosted variant of Rigshelf, the AI SDK's gateway and MCP client would save work. Revisit when TanStack AI reaches 1.0.
 
 Keys use `Bun.secrets` (macOS Keychain, libsecret, Windows Credential Manager) with environment variables as a fallback. Embeddings (Ollama `embeddinggemma`/`nomic-embed-text`, OpenAI `text-embedding-3-small`, Gemini, OpenRouter) power optional semantic search: Settings → AI providers builds the index, and the Assistant uses it to find related assets. Lexical search works without it.
+
+## Stack notes checked against Rigshelf
+
+| Idea | Decision |
+| --- | --- |
+| `@pierre/diffs` / `@pierre/trees` for review and compare | Measured: lazy-loaded only on review, it still grows `dist` from 1.7 MB / 41 files to 13 MB / 447 files (every Shiki grammar becomes a chunk) and loads about 520 KB gzipped on the first diff. The files Rigshelf compares are Markdown, JSON and TOML, so plan review and update diffs reuse Effect `TextDiff` hunks instead. Revisit if code-heavy diffs become common. |
+| Legend List for long lists | Built for React Native first; Library lists are paged on the server, so no virtualizer is needed. |
+| TanStack Start, SSR | Rigshelf is a local single-page workbench; Vite + TanStack Query cover it without a server renderer. |
+| Drizzle / SQLite | Not used: the library is plain files by design (see DATA.md); an optional database stays on the roadmap. |
+| Auth (Better Auth, basic auth) | Not needed locally: the workbench binds to 127.0.0.1 and requires the per-install access token; remote machines are reached through SSH tunnels. |
+| Cron and background jobs | Effect fibers in the workbench: upstream checks hourly, agent reports and legacy catalog sync every 20 seconds. |
+| `Bun.spawn` for MCP servers | Already used for agent CLIs. A "test this MCP server" action (start it, list tools, stop) is a candidate; it must only run on an explicit click because definitions come from third parties. |
+| Self-updating review criteria from feedback | Matches the update policy: changes are proposed and applied only after approval unless the owner opts into silent updates per asset. |
