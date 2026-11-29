@@ -5,7 +5,7 @@ import type { DocumentLocation, Entry, Installation, Project, Rule, Source } fro
 import { classifyEntry, foldSearch, technologies } from '../core/taxonomy';
 import type { AssetKind, AssetPage, AssetQuery, AssetScope, AssetSummary } from './asset-model';
 import { shelvesFor } from './shelves';
-import { groupState, updateGroups } from './update-status';
+import { updateGroups } from './update-status';
 
 export interface AssetIndexInput {
   entries: Omit<Entry, 'body'>[];
@@ -54,12 +54,14 @@ function searchText(summary: AssetSummary): string {
 function entryAssets(input: AssetIndexInput): IndexedAsset[] {
   const flagged = (entry: Omit<Entry, 'body'>) =>
     entry.findings.some((finding) => finding.level !== 'info');
-  const states = new Map(
-    updateGroups(input.entries, input.sources, input.installations).map((group) => [
-      group.key,
-      groupState(group),
-    ]),
-  );
+  const rank = { update: 3, edited: 2, current: 1, unknown: 0 } as const;
+  const stateByEntry = new Map<string, keyof typeof rank>();
+  for (const group of updateGroups(input.entries, input.sources, input.installations))
+    for (const install of group.installs) {
+      const previous = stateByEntry.get(install.entryId);
+      if (!previous || rank[install.state] > rank[previous])
+        stateByEntry.set(install.entryId, install.state);
+    }
   return libraryItems(input, 'all').map((item) => {
     const { entry } = item;
     const described = classify(`${entry.name} ${entry.description}`, entry.tags);
@@ -91,7 +93,12 @@ function entryAssets(input: AssetIndexInput): IndexedAsset[] {
       flagged: flagged(entry),
       bundled: false,
       updatedAt: entry.updatedAt,
-      state: states.get(`${entry.kind}:${entry.name}`),
+      state: item.versions
+        .map((version) => stateByEntry.get(version.id))
+        .reduce<keyof typeof rank | undefined>(
+          (best, value) => (value && (!best || rank[value] > rank[best]) ? value : best),
+          undefined,
+        ),
     };
     return { summary, search: searchText(summary) };
   });

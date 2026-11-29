@@ -13,6 +13,7 @@ export interface InstallStatus {
 }
 
 export interface UpdateGroup {
+  /** `kind:sourceId:name` for an upstream family, `kind::name` when no single family fits. */
   key: string;
   kind: Metadata['kind'];
   name: string;
@@ -26,75 +27,112 @@ export interface UpdateGroup {
 const upstreamTypes = new Set<Source['type']>(['github', 'listing', 'plugin']);
 
 const time = (value: string) => Date.parse(value) || 0;
+const repoOf = (url: string) =>
+  url
+    .toLowerCase()
+    .match(/github\.com\/([^/]+\/[^/#?]+)/)?.[1]
+    ?.replace(/\.git$/, '');
+
+interface Family {
+  key: string;
+  source: Source;
+  versions: Metadata[];
+  digests: Set<string>;
+}
 
 /**
- * Groups every Skill/MCP by kind and name, picks the newest upstream revision as "latest", then
- * labels each installation: identical bytes are current, bytes matching an older upstream
- * revision need an update, anything else was edited locally (or came from an unknown revision).
+ * Labels each installed Skill/MCP against its own upstream family (one source, one name).
+ * The family comes from the installed entry's source, then `skills-lock.json` evidence, then an
+ * exact digest match. When none of those decide between several sources, the copy stays
+ * "unknown" instead of being tied to another author's Skill of the same name.
  */
 export function updateGroups(
   entries: Metadata[],
   sources: Source[],
   installations: Installation[],
+  lockRepos: Map<string, string> = new Map(),
 ): UpdateGroup[] {
   const sourceById = new Map(sources.map((source) => [source.id, source]));
   const entryById = new Map(entries.map((entry) => [entry.id, entry]));
-  const byName = new Map<string, Metadata[]>();
+  const families = new Map<string, Family>();
+  const byName = new Map<string, Family[]>();
   for (const entry of entries) {
-    if (entry.kind !== 'skill' && entry.kind !== 'mcp') continue;
-    const key = `${entry.kind}:${entry.name}`;
-    const list = byName.get(key) ?? [];
-    list.push(entry);
-    byName.set(key, list);
+    if ((entry.kind !== 'skill' && entry.kind !== 'mcp') || entry.archived) continue;
+    const source = sourceById.get(entry.sourceId);
+    if (!source || !upstreamTypes.has(source.type)) continue;
+    const key = `${entry.kind}:${source.id}:${entry.name}`;
+    let family = families.get(key);
+    if (!family) {
+      family = { key, source, versions: [], digests: new Set() };
+      families.set(key, family);
+      const nameKey = `${entry.kind}:${entry.name}`;
+      byName.set(nameKey, [...(byName.get(nameKey) ?? []), family]);
+    }
+    family.versions.push(entry);
+    family.digests.add(entry.digest);
   }
-  const installsByName = new Map<string, Installation[]>();
+  for (const family of families.values())
+    family.versions.sort((left, right) => time(right.updatedAt) - time(left.updatedAt));
+
+  const familyFor = (installation: Installation, entry: Metadata): Family | undefined => {
+    const own = families.get(`${entry.kind}:${entry.sourceId}:${entry.name}`);
+    if (own) return own;
+    const named = byName.get(`${entry.kind}:${entry.name}`) ?? [];
+    const lockRepo = lockRepos.get(installation.path);
+    if (lockRepo) {
+      const locked = named.filter((family) => repoOf(family.source.url) === lockRepo);
+      if (locked.length === 1) return locked[0];
+    }
+    const matching = named.filter((family) => family.digests.has(entry.digest));
+    if (matching.length === 1) return matching[0];
+    if (matching.length === 0 && named.length === 1) return named[0];
+    return undefined;
+  };
+
+  const groups = new Map<string, UpdateGroup>();
   for (const installation of installations) {
     const entry = entryById.get(installation.entryId);
     if (!entry || (entry.kind !== 'skill' && entry.kind !== 'mcp')) continue;
-    const key = `${entry.kind}:${entry.name}`;
-    const list = installsByName.get(key) ?? [];
-    list.push(installation);
-    installsByName.set(key, list);
-  }
-  const groups: UpdateGroup[] = [];
-  for (const [key, versions] of byName) {
-    const installs = installsByName.get(key);
-    if (!installs?.length) continue;
-    const upstream = versions
-      .filter((entry) => upstreamTypes.has(sourceById.get(entry.sourceId)?.type ?? 'local'))
-      .filter((entry) => !entry.archived)
-      .sort((left, right) => time(right.updatedAt) - time(left.updatedAt));
-    const latest = upstream[0];
-    const known = new Set(upstream.map((entry) => entry.digest));
-    const source = latest ? sourceById.get(latest.sourceId) : undefined;
-    groups.push({
-      key,
-      kind: versions[0].kind,
-      name: versions[0].name,
-      latestId: latest?.id ?? '',
-      latestUpdatedAt: latest?.updatedAt ?? '',
-      source: source && { id: source.id, name: source.name, url: source.url },
-      installs: installs.map((installation) => {
-        const digest = entryById.get(installation.entryId)?.digest;
-        const state: InstallState = !latest
-          ? 'unknown'
-          : digest === latest.digest
-            ? 'current'
-            : digest && known.has(digest)
-              ? 'update'
-              : 'edited';
-        return {
-          path: installation.path,
-          projectId: installation.projectId,
-          provider: installation.provider,
-          scope: installation.scope,
-          entryId: installation.entryId,
-          state,
-        };
-      }),
+    const family = familyFor(installation, entry);
+    const latest = family?.versions[0];
+    const key = family?.key ?? `${entry.kind}::${entry.name}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        key,
+        kind: entry.kind,
+        name: entry.name,
+        latestId: latest?.id ?? '',
+        latestUpdatedAt: latest?.updatedAt ?? '',
+        source: family && {
+          id: family.source.id,
+          name: family.source.name,
+          url: family.source.url,
+        },
+        installs: [],
+      };
+      groups.set(key, group);
+    }
+    const state: InstallState =
+      !family || !latest
+        ? 'unknown'
+        : entry.digest === latest.digest
+          ? 'current'
+          : family.digests.has(entry.digest)
+            ? 'update'
+            : 'edited';
+    group.installs.push({
+      path: installation.path,
+      projectId: installation.projectId,
+      provider: installation.provider,
+      scope: installation.scope,
+      entryId: installation.entryId,
+      state,
     });
   }
-  return groups.sort((left, right) => left.name.localeCompare(right.name));
+  return [...groups.values()].sort(
+    (left, right) => left.name.localeCompare(right.name) || left.key.localeCompare(right.key),
+  );
 }
 
 /** The most actionable state across installations: update, then edited, then current. */

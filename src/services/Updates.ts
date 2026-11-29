@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -6,7 +7,7 @@ import { Context, Effect, Layer, Schema, TextDiff } from 'effect';
 import { readLocalBytes } from '../core/local-files';
 import type { Project } from '../core/model';
 import { MAX_TEXT_BYTES, type Source } from '../core/model';
-import { assertWritePath, inside, now, safeRelative } from '../core/safety';
+import { assertWritePath, hash, inside, now, safeRelative } from '../core/safety';
 import { refreshSourceSkills, type SkillRefresh } from '../core/upstream';
 import { Catalog } from './Catalog';
 import { Secrets } from './Secrets';
@@ -45,8 +46,11 @@ export interface UpdateList {
 
 interface FileChange {
   file: string;
-  before: string | null;
-  after: string;
+  /** Hash of the replaced bytes; null when the file did not exist. */
+  beforeHash: string | null;
+  afterHash: string | null;
+  /** Kept only when the replaced bytes are not in the previous Snapshot (a forced local edit). */
+  preimage?: string;
 }
 export interface UpdateReceipt {
   id: string;
@@ -98,23 +102,49 @@ export class Updates extends Context.Service<
       const secrets = yield* Secrets;
       const policy = () =>
         ({ ...defaultPolicy, ...store.get<UpdatePolicy>('update-policy', 'main') }) as UpdatePolicy;
-      const groups = () =>
-        updateGroups(store.entries(true), store.sources(), store.installations());
-      const findInstall = (path: string) => {
-        for (const group of groups()) {
-          const install = group.installs.find((item) => item.path === path);
-          if (install) return { group, install };
+      /** `skills-lock.json` in a project names the repository each installed Skill came from. */
+      const lockRepos = () => {
+        const repos = new Map<string, string>();
+        const lockByProject = new Map<string, Record<string, string>>();
+        for (const project of store.projects()) {
+          try {
+            const raw = readFileSync(join(project.path, 'skills-lock.json'), 'utf8');
+            if (raw.length > 1024 * 1024) continue;
+            const skills =
+              (JSON.parse(raw) as { skills?: Record<string, { source?: unknown }> }).skills ?? {};
+            const map: Record<string, string> = {};
+            for (const [name, value] of Object.entries(skills))
+              if (typeof value?.source === 'string') map[name] = value.source.toLowerCase();
+            lockByProject.set(project.id, map);
+          } catch {}
         }
-        return undefined;
+        for (const installation of store.installations()) {
+          const map = installation.projectId
+            ? lockByProject.get(installation.projectId)
+            : undefined;
+          const name = installation.path.split('/').at(-1);
+          if (map && name && map[name]) repos.set(installation.path, map[name]);
+        }
+        return repos;
       };
+      const groups = () =>
+        updateGroups(store.entries(true), store.sources(), store.installations(), lockRepos());
+      const installIndex = () => {
+        const index = new Map<string, { group: UpdateGroup; install: InstallStatus }>();
+        for (const group of groups())
+          for (const install of group.installs) index.set(install.path, { group, install });
+        return index;
+      };
+      const findInstall = (path: string) => installIndex().get(path);
 
       const apply = Effect.fn('Updates.apply')(function* (
         paths: string[],
         options: { force?: boolean } = {},
       ) {
         const receipt: UpdateReceipt = { id: randomUUID(), createdAt: now(), items: [] };
+        const index = installIndex();
         for (const path of new Set(paths)) {
-          const found = findInstall(path);
+          const found = index.get(path);
           if (!found) return yield* fail(`Not an installed Skill Rigshelf knows: ${path}`);
           const { group, install } = found;
           if (group.kind !== 'skill')
@@ -136,6 +166,10 @@ export class Updates extends Context.Service<
               const directory = await realpath(install.path);
               if (!inside(homedir(), directory) && !(projectPath && inside(projectPath, directory)))
                 throw new Error('the folder resolves outside your home and project');
+              const previous = new Map(
+                store.files(install.entryId).map((file) => [file.path, file.content]),
+              );
+              const latestPaths = new Set(files.map((file) => file.path));
               for (const file of files) {
                 const target = await assertWritePath(directory, safeRelative(file.path));
                 const before = await readFile(target)
@@ -143,7 +177,25 @@ export class Updates extends Context.Service<
                   .catch(() => null);
                 if (before === file.content) continue;
                 await writeAtomic(target, Buffer.from(file.content, 'base64'), file.executable);
-                changes.push({ file: file.path, before, after: file.content });
+                changes.push({
+                  file: file.path,
+                  beforeHash: before === null ? null : hash(before),
+                  afterHash: hash(file.content),
+                  ...(before !== null && before !== previous.get(file.path)
+                    ? { preimage: before }
+                    : {}),
+                });
+              }
+              // Files the previous revision shipped and upstream dropped; untouched copies only.
+              for (const [file, content] of previous) {
+                if (latestPaths.has(file)) continue;
+                const target = await assertWritePath(directory, safeRelative(file));
+                const current = await readFile(target)
+                  .then((bytes) => bytes.toString('base64'))
+                  .catch(() => null);
+                if (current !== content) continue;
+                await rm(target);
+                changes.push({ file, beforeHash: hash(content), afterHash: null });
               }
             },
             catch: (error) =>
@@ -320,13 +372,23 @@ export class Updates extends Context.Service<
             try: async () => {
               for (const item of receipt.items) {
                 const directory = await realpath(item.path);
+                const previous = new Map(
+                  store.files(item.entryBefore).map((file) => [file.path, file]),
+                );
                 for (const change of item.changes) {
                   const target = await assertWritePath(directory, safeRelative(change.file));
-                  if (change.before === null) await rm(target, { force: true });
-                  else {
-                    const executable = Boolean((await stat(target)).mode & 0o111);
-                    await writeAtomic(target, Buffer.from(change.before, 'base64'), executable);
+                  if (change.beforeHash === null) {
+                    await rm(target, { force: true });
+                    continue;
                   }
+                  const content = change.preimage ?? previous.get(change.file)?.content;
+                  if (content === undefined || hash(content) !== change.beforeHash)
+                    throw new Error(`no saved copy of ${change.file}`);
+                  await writeAtomic(
+                    target,
+                    Buffer.from(content, 'base64'),
+                    previous.get(change.file)?.executable ?? false,
+                  );
                 }
               }
             },
