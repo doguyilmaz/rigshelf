@@ -1624,5 +1624,6 @@
   "It receives these environment variables: {{names}}.": "Şu ortam değişkenlerini alır: {{names}}.",
   "This URL reads environment variables. Move secrets into headers before testing.": "Bu URL ortam değişkenlerini okuyor. Test etmeden önce gizli bilgileri başlıklara (headers) taşı.",
   "The definition changed since you reviewed it. Review it again.": "Tanım, sen incelediğinden beri değişti. Yeniden incele.",
-  "Kit": "Kit"
+  "Kit": "Kit",
+  "More": "Daha fazla"
 }

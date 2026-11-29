@@ -2053,3 +2053,36 @@ body {
 :root.rs-theme-switching *::after {
   transition: none;
 }
+
+.rs-nav-more > summary {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 10px;
+  color: var(--faint);
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-s);
+}
+.rs-nav-more > summary::-webkit-details-marker {
+  display: none;
+}
+.rs-nav-more > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.2s var(--ease-out);
+}
+.rs-nav-more[open] > summary::after {
+  transform: rotate(45deg);
+}
+@media (hover: hover) {
+  .rs-nav-more > summary:hover {
+    color: var(--ink);
+  }
+}

@@ -41,11 +41,14 @@ export const primaryNavigation: Item[] = [
 ];
 export const secondaryNavigation: Item[] = [
   { id: 'setup', name: 'Set up a project', icon: Plus },
-  { id: 'directives', name: 'Directives', icon: ListFilter },
-  { id: 'sources', name: 'Sources', icon: Boxes },
   { id: 'activity', name: 'Activity', icon: History },
 ];
-export const navigation = [...primaryNavigation, ...secondaryNavigation];
+/** Pages most people rarely need; folded in the sidebar, always in search. */
+export const moreNavigation: Item[] = [
+  { id: 'directives', name: 'Directives', icon: ListFilter },
+  { id: 'sources', name: 'Sources', icon: Boxes },
+];
+export const navigation = [...primaryNavigation, ...secondaryNavigation, ...moreNavigation];
 
 const nextMode: Record<ThemeMode, ThemeMode> = { system: 'light', light: 'dark', dark: 'system' };
 const modeIcon: Record<ThemeMode, LucideIcon> = { system: SunMoon, light: Sun, dark: Moon };
@@ -121,6 +124,10 @@ export function Sidebar({
       </nav>
       <nav aria-label={t('Tools')} className="rs-nav rs-nav-secondary">
         {secondaryNavigation.map(link)}
+        <details className="rs-nav-more" open={moreNavigation.some((item) => item.id === page)}>
+          <summary>{t('More')}</summary>
+          {moreNavigation.map(link)}
+        </details>
       </nav>
       <div className="rs-sidebar-foot">
         {link({ id: 'settings', name: 'Settings', icon: Settings2 })}

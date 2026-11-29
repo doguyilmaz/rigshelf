@@ -1624,5 +1624,6 @@
   "It receives these environment variables: {{names}}.": "It receives these environment variables: {{names}}.",
   "This URL reads environment variables. Move secrets into headers before testing.": "This URL reads environment variables. Move secrets into headers before testing.",
   "The definition changed since you reviewed it. Review it again.": "The definition changed since you reviewed it. Review it again.",
-  "Kit": "Kit"
+  "Kit": "Kit",
+  "More": "More"
 }

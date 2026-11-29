@@ -25,6 +25,6 @@ Status: proposal for the owner. The fixes listed under "Done" are on `refactor/r
 2. **One review surface.** The file list is now grouped by Skill with its agents and file count (built). Still proposed: per-item include/exclude in the review itself.
 3. **Update and setup are one action.** Built: the kit screen shows this project's updates with their diffs and "Update this project"; it stays hidden when every copy is current.
 4. **Health inline.** Built: this project's setup health findings appear on the kit screen. Still proposed: offering their fixes inside the plan.
-5. **Remove the legacy pages from the main path.** Directives and Sources stay reachable from Settings; the sidebar keeps Inbox, Library, Kits, Projects, Assistant.
+5. **Remove the legacy pages from the main path.** Built: Directives and Sources sit in a folded "More" group in the sidebar and stay in search.
 
 Each step keeps the existing safety model: plans write nothing until Apply, every write is recorded for undo, and authored text outside Rigshelf's markers is preserved.
