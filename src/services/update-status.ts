@@ -1,29 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Types } from 'effect';
 import type { Entry, Installation, Project, Source } from '../core/model';
 import type { InstallState } from './asset-model';
 
 type Metadata = Omit<Entry, 'body'>;
 
-export interface InstallStatus {
-  path: string;
-  projectId: string | null;
-  provider: string;
-  scope: Installation['scope'];
-  entryId: string;
-  state: InstallState;
-}
+export type { InstallStatus, UpdateGroup } from '../api/schemas';
 
-export interface UpdateGroup {
-  /** `kind:sourceId:name` for an upstream family, `kind::name` when no single family fits. */
-  key: string;
-  kind: Metadata['kind'];
-  name: string;
-  latestId: string;
-  latestUpdatedAt: string;
-  source?: { id: string; name: string; url: string };
-  installs: InstallStatus[];
-}
+import type { UpdateGroup } from '../api/schemas';
 
 /** Sources that publish revisions; local folders only mirror what is installed. */
 const upstreamTypes = new Set<Source['type']>(['github', 'listing', 'plugin']);
@@ -91,7 +76,7 @@ export function updateGroups(
     return undefined;
   };
 
-  const groups = new Map<string, UpdateGroup>();
+  const groups = new Map<string, Types.DeepMutable<UpdateGroup>>();
   for (const installation of installations) {
     // Plugin caches belong to the agent's own plugin manager; Rigshelf never rewrites them.
     if (installation.storage === 'plugin-cache' || installation.plugin) continue;

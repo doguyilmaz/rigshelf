@@ -4,7 +4,7 @@ import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { tasks } from '../../src/services/ai/catalog';
 import type { EmbeddingStatus } from '../../src/services/ai/Embeddings';
 import type { UpdatePolicy } from '../../src/services/Updates';
-import { v2 } from '../app/client';
+import { call, v2 } from '../app/client';
 import { Segmented } from '../app/Segmented';
 import { accents, setAppearance, type ThemeMode, useAppearance } from '../app/theme';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
@@ -337,11 +337,10 @@ function UpdateSettings(): ReactNode {
   const queryClient = useQueryClient();
   const policy = useQuery({
     queryKey: ['update-policy'],
-    queryFn: () => v2<UpdatePolicy>('updates/policy'),
+    queryFn: () => call('GET /api/v2/updates/policy'),
   });
   const save = useMutation({
-    mutationFn: (patch: Partial<UpdatePolicy>) =>
-      v2<UpdatePolicy>('updates/policy', {}, { method: 'POST', body: patch }),
+    mutationFn: (patch: Partial<UpdatePolicy>) => call('POST /api/v2/updates/policy', patch),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['update-policy'] });
       await queryClient.invalidateQueries({ queryKey: ['updates'] });

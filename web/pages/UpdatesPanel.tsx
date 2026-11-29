@@ -2,14 +2,9 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { ChevronDown, RefreshCw, Undo2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { Project } from '../../src/core/model';
-import type {
-  CheckSummary,
-  UpdateDiff,
-  UpdateList,
-  UpdateReceipt,
-} from '../../src/services/Updates';
+import type { UpdateList, UpdateReceipt } from '../../src/services/Updates';
 import { shortPath } from '../api';
-import { invalidateCatalog, v2 } from '../app/client';
+import { call, invalidateCatalog } from '../app/client';
 import { Button, Modal, Spinner } from '../components';
 import { DiffHunks } from '../DiffHunks';
 import { t } from '../i18n';
@@ -36,7 +31,7 @@ function DiffView({
 }): ReactNode {
   const diff = useQuery({
     queryKey: ['update-diff', path],
-    queryFn: () => v2<UpdateDiff>('updates/diff', { path }),
+    queryFn: () => call('GET /api/v2/updates/diff', { path }),
   });
   return (
     <Modal
@@ -187,7 +182,7 @@ export function UpdatesPanel({
 }): ReactNode {
   const list = useQuery({
     queryKey: projectId ? ['updates', projectId] : ['updates'],
-    queryFn: () => v2<UpdateList>('updates', { project: projectId }),
+    queryFn: () => call('GET /api/v2/updates', { project: projectId }),
   });
   const [diffPath, setDiffPath] = useState<string>();
   const [receipt, setReceipt] = useState<UpdateReceipt>();
@@ -195,7 +190,7 @@ export function UpdatesPanel({
   const [confirming, setConfirming] = useState(false);
   const [showEdited, setShowEdited] = useState(false);
   const check = useMutation({
-    mutationFn: () => v2<CheckSummary>('updates/check', {}, { method: 'POST', body: {} }),
+    mutationFn: () => call('POST /api/v2/updates/check', {}),
     onSuccess: async (summary) => {
       notify(
         summary.failed.length
@@ -215,7 +210,7 @@ export function UpdatesPanel({
   });
   const apply = useMutation({
     mutationFn: (input: { paths: string[]; force?: boolean }) =>
-      v2<UpdateReceipt>('updates/apply', {}, { method: 'POST', body: input }),
+      call('POST /api/v2/updates/apply', input),
     onSuccess: async (result) => {
       setReceipt(result.items.length ? result : undefined);
       setDiffPath(undefined);
@@ -235,14 +230,12 @@ export function UpdatesPanel({
     onError: (error) => notify(error.message, true),
   });
   const autoPolicy = useMutation({
-    mutationFn: (autoKeys: string[]) =>
-      v2('updates/policy', {}, { method: 'POST', body: { autoKeys } }),
+    mutationFn: (autoKeys: string[]) => call('POST /api/v2/updates/policy', { autoKeys }),
     onSuccess: () => invalidateCatalog(),
     onError: (error) => notify(error.message, true),
   });
   const undo = useMutation({
-    mutationFn: (receiptId: string) =>
-      v2<UpdateReceipt>('updates/undo', {}, { method: 'POST', body: { receiptId } }),
+    mutationFn: (receiptId: string) => call('POST /api/v2/updates/undo', { receiptId }),
     onSuccess: async () => {
       setReceipt(undefined);
       notify('Restored the previous files.');

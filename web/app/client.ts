@@ -66,7 +66,9 @@ export async function call<R extends Route>(
   route: R,
   ...[input, options]: [Input<R>] extends [never]
     ? [input?: undefined, options?: CallOptions]
-    : [input: Input<R>, options?: CallOptions]
+    : Record<never, never> extends Input<R>
+      ? [input?: Input<R>, options?: CallOptions]
+      : [input: Input<R>, options?: CallOptions]
 ): Promise<Success<R>> {
   const [method, path] = String(route).split(' ') as [string, string];
   const body = method === 'GET' ? undefined : input;

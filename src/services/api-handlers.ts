@@ -10,6 +10,7 @@ import { Kits } from './Kits';
 import { mcpTarget, probeMcp } from './mcp-probe';
 import { recentReports, recordReport } from './reports';
 import { shelves } from './shelves';
+import { Updates } from './Updates';
 
 const SystemHandlers = HttpApiBuilder.group(
   Api,
@@ -136,6 +137,28 @@ const KitsHandlers = HttpApiBuilder.group(
   }),
 );
 
+const UpdatesHandlers = HttpApiBuilder.group(
+  Api,
+  'updates',
+  Effect.fn(function* (handlers) {
+    const updates = yield* Updates;
+    return handlers.handleAll({
+      list: ({ query }) => updates.list(query.project),
+      check: ({ payload }) => updates.check(payload.sourceIds ? [...payload.sourceIds] : undefined),
+      diff: ({ query }) => updates.diff(query.path).pipe(asBadRequest),
+      apply: ({ payload }) =>
+        updates.apply([...payload.paths], { force: payload.force }).pipe(asBadRequest),
+      undo: ({ payload }) => updates.undo(payload.receiptId).pipe(asBadRequest),
+      policy: () => updates.policy(),
+      setPolicy: ({ payload }) =>
+        updates.setPolicy({
+          ...payload,
+          autoKeys: payload.autoKeys ? [...payload.autoKeys] : undefined,
+        }),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -144,4 +167,5 @@ export const ApiHandlers = Layer.mergeAll(
   AssetsHandlers,
   InboxHandlers,
   KitsHandlers,
+  UpdatesHandlers,
 );

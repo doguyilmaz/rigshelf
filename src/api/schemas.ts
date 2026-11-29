@@ -229,3 +229,127 @@ export const KitCreate = Schema.Struct({
   parentId: Schema.optional(Schema.NullOr(Text(100))),
   stacks: Schema.optional(Schema.Array(Text(64)).check(Schema.isMaxLength(50))),
 });
+
+export const EntryKind = Schema.Literals(['skill', 'mcp', 'plugin', 'resource']);
+
+export const InstallStatus = Schema.Struct({
+  path: Schema.String,
+  projectId: Schema.NullOr(Schema.String),
+  provider: Schema.String,
+  scope: Schema.Literals(['project', 'global']),
+  entryId: Schema.String,
+  state: InstallState,
+});
+export type InstallStatus = typeof InstallStatus.Type;
+
+export const UpdateGroup = Schema.Struct({
+  /** `kind:sourceId:name` for an upstream family, `kind::name` when no single family fits. */
+  key: Schema.String,
+  kind: EntryKind,
+  name: Schema.String,
+  latestId: Schema.String,
+  latestUpdatedAt: Schema.String,
+  source: Schema.optional(
+    Schema.Struct({ id: Schema.String, name: Schema.String, url: Schema.String }),
+  ),
+  installs: Schema.Array(InstallStatus),
+});
+export type UpdateGroup = typeof UpdateGroup.Type;
+
+export const UpdatePolicy = Schema.Struct({
+  id: Schema.Literal('main'),
+  /** 'ask' shows updates; 'auto' applies them after each check, never over local edits. */
+  mode: Schema.Literals(['ask', 'auto']),
+  /** Hours between background upstream checks; 0 turns background checks off. */
+  checkEveryHours: Schema.Number,
+  /** Group keys (kind:name) that update silently even when mode is 'ask'. */
+  autoKeys: Schema.Array(Schema.String),
+  lastCheckAt: Schema.optional(Schema.String),
+});
+export type UpdatePolicy = typeof UpdatePolicy.Type;
+
+export const CheckSummary = Schema.Struct({
+  at: Schema.String,
+  sources: Schema.Number,
+  imported: Schema.Number,
+  unchanged: Schema.Number,
+  failed: Schema.Array(Schema.Struct({ source: Schema.String, error: Schema.String })),
+  applied: Schema.Number,
+});
+export type CheckSummary = typeof CheckSummary.Type;
+
+export const UpdateList = Schema.Struct({
+  groups: Schema.Array(Schema.Struct({ ...UpdateGroup.fields, state: InstallState })),
+  counts: Schema.Struct({ update: Schema.Number, edited: Schema.Number, current: Schema.Number }),
+  policy: UpdatePolicy,
+  lastCheck: Schema.optional(CheckSummary),
+});
+export type UpdateList = typeof UpdateList.Type;
+
+export const FileChange = Schema.Struct({
+  file: Schema.String,
+  /** Hash of the replaced bytes; null when the file did not exist. */
+  beforeHash: Schema.NullOr(Schema.String),
+  afterHash: Schema.NullOr(Schema.String),
+  /** Kept only when the replaced bytes are not in the previous Snapshot (a forced local edit). */
+  preimage: Schema.optional(Schema.String),
+});
+export type FileChange = typeof FileChange.Type;
+
+export const UpdateReceipt = Schema.Struct({
+  id: Schema.String,
+  createdAt: Schema.String,
+  items: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      entryBefore: Schema.String,
+      entryAfter: Schema.String,
+      changes: Schema.Array(FileChange),
+      /** The project's `skills-lock.json` before its entry for this Skill was brought up to date. */
+      lockBefore: Schema.optional(Schema.Struct({ path: Schema.String, text: Schema.String })),
+    }),
+  ),
+  /** Copies that could not be updated; the others in the batch are kept and can be undone. */
+  failed: Schema.optional(
+    Schema.Array(Schema.Struct({ path: Schema.String, error: Schema.String })),
+  ),
+  undone: Schema.optional(Schema.Boolean),
+});
+export type UpdateReceipt = typeof UpdateReceipt.Type;
+
+export const DiffHunk = Schema.Struct({
+  beforeStart: Schema.Number,
+  beforeLines: Schema.Number,
+  afterStart: Schema.Number,
+  afterLines: Schema.Number,
+  lines: Schema.Array(
+    Schema.Struct({
+      _tag: Schema.Literals(['Equal', 'Delete', 'Insert']),
+      text: Schema.String,
+      ranges: Schema.optional(Schema.Array(Schema.Tuple([Schema.Number, Schema.Number]))),
+    }),
+  ),
+});
+
+export const UpdateDiff = Schema.Struct({
+  path: Schema.String,
+  name: Schema.String,
+  state: InstallState,
+  files: Schema.Array(
+    Schema.Struct({ file: Schema.String, status: Schema.Literals(['added', 'changed', 'same']) }),
+  ),
+  hunks: Schema.Array(DiffHunk),
+});
+export type UpdateDiff = typeof UpdateDiff.Type;
+
+export const ApplyUpdates = Schema.Struct({
+  paths: Schema.Array(Text(4096)).check(Schema.isMaxLength(500)),
+  force: Schema.optional(Schema.Boolean),
+});
+export const CheckUpdates = Schema.Struct({ sourceIds: Schema.optional(Schema.Array(Text(200))) });
+export const UndoUpdate = Schema.Struct({ receiptId: Text(100) });
+export const PolicyPatch = Schema.Struct({
+  mode: Schema.optional(Schema.Literals(['ask', 'auto'])),
+  checkEveryHours: Schema.optional(Schema.Number),
+  autoKeys: Schema.optional(Schema.Array(Text(300))),
+});

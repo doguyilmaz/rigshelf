@@ -1,10 +1,13 @@
 import { Schema } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import {
+  ApplyUpdates,
   AssetPage,
   AssetQueryParams,
   AssetSummary,
   ChangeSet,
+  CheckSummary,
+  CheckUpdates,
   HealthIssue,
   KitCreate,
   KitItem,
@@ -12,9 +15,15 @@ import {
   KitSummary,
   McpProbe,
   McpTarget,
+  PolicyPatch,
   Report,
   ReportInput,
   Shelf,
+  UndoUpdate,
+  UpdateDiff,
+  UpdateList,
+  UpdatePolicy,
+  UpdateReceipt,
 } from './schemas';
 
 /**
@@ -101,6 +110,34 @@ export class KitsGroup extends HttpApiGroup.make('kits').add(
   }),
 ) {}
 
+export class UpdatesGroup extends HttpApiGroup.make('updates').add(
+  HttpApiEndpoint.get('list', '/updates', {
+    query: { project: Schema.optional(Schema.String.check(Schema.isMaxLength(200))) },
+    success: UpdateList,
+  }),
+  HttpApiEndpoint.post('check', '/updates/check', { payload: CheckUpdates, success: CheckSummary }),
+  HttpApiEndpoint.get('diff', '/updates/diff', {
+    query: { path: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)) },
+    success: UpdateDiff,
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('apply', '/updates/apply', {
+    payload: ApplyUpdates,
+    success: UpdateReceipt,
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('undo', '/updates/undo', {
+    payload: UndoUpdate,
+    success: UpdateReceipt,
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('policy', '/updates/policy', { success: UpdatePolicy }),
+  HttpApiEndpoint.post('setPolicy', '/updates/policy', {
+    payload: PolicyPatch,
+    success: UpdatePolicy,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -108,4 +145,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(AssetsGroup)
   .add(InboxGroup)
   .add(KitsGroup)
+  .add(UpdatesGroup)
   .prefix('/api/v2') {}

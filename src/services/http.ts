@@ -29,19 +29,6 @@ const SaveDocument = Schema.Struct({
   content: Schema.String,
   digest: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
 });
-const ApplyUpdates = Schema.Struct({
-  paths: Schema.Array(Schema.String.check(Schema.isMaxLength(4096))).check(Schema.isMaxLength(500)),
-  force: Schema.optional(Schema.Boolean),
-});
-const CheckUpdates = Schema.Struct({
-  sourceIds: Schema.optional(Schema.Array(Schema.String.check(Schema.isMaxLength(200)))),
-});
-const UndoUpdate = Schema.Struct({ receiptId: Schema.String.check(Schema.isMaxLength(100)) });
-const PolicyPatch = Schema.Struct({
-  mode: Schema.optional(Schema.Literals(['ask', 'auto'])),
-  checkEveryHours: Schema.optional(Schema.Number),
-  autoKeys: Schema.optional(Schema.Array(Schema.String.check(Schema.isMaxLength(300)))),
-});
 const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 const Fix = Schema.Struct({
   text: Text(200_000),
@@ -188,7 +175,6 @@ export function createServices(
     body: unknown,
   ) {
     const documents = yield* Documents;
-    const updates = yield* Updates;
     const ai = yield* AiProviders;
     const assistant = yield* Assistant;
     const installer = yield* Installer;
@@ -196,7 +182,6 @@ export function createServices(
     const links = yield* LinkResolver;
     const embeddings = yield* Embeddings;
     const asRequest = Effect.mapError((error: { message: string }) => invalid(error.message));
-    const updateFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
     const documentFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
     if (method === 'GET' && path === 'ai/providers') {
       const keys: Record<string, string> = {};
@@ -291,33 +276,6 @@ export function createServices(
     if (method === 'POST' && path === 'link/add') {
       const input = yield* decodeBody(AddLinks, body);
       return yield* links.add(input.candidates as unknown as Candidate[], input.importAll ?? true);
-    }
-    if (method === 'GET' && path === 'updates')
-      return yield* updates.list(params.get('project') ?? undefined);
-    if (method === 'POST' && path === 'updates/check') {
-      const input = yield* decodeBody(CheckUpdates, body ?? {});
-      return yield* updates.check(input.sourceIds ? [...input.sourceIds] : undefined);
-    }
-    if (method === 'GET' && path === 'updates/diff') {
-      const target = params.get('path');
-      if (!target) return yield* invalid('A path is required.');
-      return yield* updates.diff(target).pipe(updateFailure);
-    }
-    if (method === 'POST' && path === 'updates/apply') {
-      const input = yield* decodeBody(ApplyUpdates, body);
-      return yield* updates.apply([...input.paths], { force: input.force }).pipe(updateFailure);
-    }
-    if (method === 'POST' && path === 'updates/undo') {
-      const input = yield* decodeBody(UndoUpdate, body);
-      return yield* updates.undo(input.receiptId).pipe(updateFailure);
-    }
-    if (method === 'GET' && path === 'updates/policy') return yield* updates.policy();
-    if (method === 'POST' && path === 'updates/policy') {
-      const input = yield* decodeBody(PolicyPatch, body);
-      return yield* updates.setPolicy({
-        ...input,
-        autoKeys: input.autoKeys ? [...input.autoKeys] : undefined,
-      });
     }
     if (method === 'GET' && path === 'document')
       return yield* documents.read(yield* requireId(params)).pipe(documentFailure);

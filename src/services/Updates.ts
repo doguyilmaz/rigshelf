@@ -2,7 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Context, Effect, Layer, Schema, TextDiff } from 'effect';
+import { Context, Effect, Layer, Schema, TextDiff, type Types } from 'effect';
+import type {
+  CheckSummary,
+  FileChange,
+  UpdateDiff,
+  UpdateList,
+  UpdatePolicy,
+  UpdateReceipt,
+} from '../api/schemas';
 import { readLocalBytes } from '../core/local-files';
 import type { Project } from '../core/model';
 import { MAX_TEXT_BYTES, type Source } from '../core/model';
@@ -24,68 +32,17 @@ import {
   updateGroups,
 } from './update-status';
 
+export type {
+  CheckSummary,
+  UpdateDiff,
+  UpdateList,
+  UpdatePolicy,
+  UpdateReceipt,
+} from '../api/schemas';
+
 export class UpdateError extends Schema.TaggedError<UpdateError>()('UpdateError', {
   message: Schema.String,
 }) {}
-
-export interface UpdatePolicy {
-  id: 'main';
-  /** 'ask' shows updates; 'auto' applies them after each check, never over local edits. */
-  mode: 'ask' | 'auto';
-  /** Hours between background upstream checks; 0 turns background checks off. */
-  checkEveryHours: number;
-  /** Group keys (kind:name) that update silently even when mode is 'ask'. */
-  autoKeys: string[];
-  lastCheckAt?: string;
-}
-
-export interface CheckSummary {
-  at: string;
-  sources: number;
-  imported: number;
-  unchanged: number;
-  failed: { source: string; error: string }[];
-  applied: number;
-}
-
-export interface UpdateList {
-  groups: (UpdateGroup & { state: InstallStatus['state'] })[];
-  counts: { update: number; edited: number; current: number };
-  policy: UpdatePolicy;
-  lastCheck?: CheckSummary;
-}
-
-interface FileChange {
-  file: string;
-  /** Hash of the replaced bytes; null when the file did not exist. */
-  beforeHash: string | null;
-  afterHash: string | null;
-  /** Kept only when the replaced bytes are not in the previous Snapshot (a forced local edit). */
-  preimage?: string;
-}
-export interface UpdateReceipt {
-  id: string;
-  createdAt: string;
-  items: {
-    path: string;
-    entryBefore: string;
-    entryAfter: string;
-    changes: FileChange[];
-    /** The project's `skills-lock.json` before its entry for this Skill was brought up to date. */
-    lockBefore?: { path: string; text: string };
-  }[];
-  /** Copies that could not be updated; the others in the batch are kept and can be undone. */
-  failed?: { path: string; error: string }[];
-  undone?: boolean;
-}
-
-export interface UpdateDiff {
-  path: string;
-  name: string;
-  state: InstallStatus['state'];
-  files: { file: string; status: 'added' | 'changed' | 'same' }[];
-  hunks: TextDiff.Hunk[];
-}
 
 const defaultPolicy: UpdatePolicy = { id: 'main', mode: 'ask', checkEveryHours: 24, autoKeys: [] };
 const MAX_RECEIPTS = 30;
@@ -162,7 +119,11 @@ export class Updates extends Context.Service<
         paths: string[],
         options: { force?: boolean } = {},
       ) {
-        const receipt: UpdateReceipt = { id: randomUUID(), createdAt: now(), items: [] };
+        const receipt: Types.DeepMutable<UpdateReceipt> = {
+          id: randomUUID(),
+          createdAt: now(),
+          items: [],
+        };
         const index = installIndex();
         const installations = new Map(store.installations().map((item) => [item.path, item]));
         const failed: { path: string; error: string }[] = [];
@@ -290,7 +251,7 @@ export class Updates extends Context.Service<
           set.add(`${entry.upstreamPath}/SKILL.md`);
           paths.set(entry.sourceId, set);
         }
-        const summary: CheckSummary = {
+        const summary: Types.DeepMutable<CheckSummary> = {
           at: now(),
           sources: paths.size,
           imported: 0,
