@@ -1,6 +1,6 @@
 ---
 name: rigshelf
-description: Prepares project kits from the Rigshelf private Skills/MCP library, maintains reusable Presets and directives, answers pending workbench drafts, and reports newly added or updated AI assets. Use when the user requests Rigshelf setup or kit maintenance, and whenever you add, update or remove a Skill, MCP server, Plugin, rule, instruction or memory file in any project.
+description: Prepares project kits from the private Rigshelf library and reports AI asset changes. Use for Rigshelf setup or kit maintenance, and whenever you add, update or remove a Skill, MCP server, Plugin, rule or memory file in a project.
 ---
 
 # Rigshelf integration

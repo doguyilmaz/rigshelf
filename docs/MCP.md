@@ -47,6 +47,7 @@ Default read/plan tools:
 | Tool | Purpose and principal input |
 | --- | --- |
 | `rigshelf_backup_review` | Read selected saved destinations; explicitly prepare Sync, restore and merge reviews, reconcile status or page backup changes/history. Does not publish, merge or restore. |
+| `rigshelf_report` | Record that an agent added, updated or removed an AI asset (`path`, `action`, optional `kind`, `name`, `agent`, `note`). Only records; the open workbench rescans that project and lists it in Inbox. Available on read/plan connections. |
 | `rigshelf_projects` | Project metadata; `query`, `offset`, `limit`. No instruction bodies. |
 | `rigshelf_project_files` | Inventoried AI file metadata for `projectId`; filter by `query`, `scope`, `kind`. |
 | `rigshelf_project_document` | Explicit document read using `projectId` and `documentId` or an inventoried `path`. |
