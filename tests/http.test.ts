@@ -481,3 +481,76 @@ test('a Skill imported from a source over HTTP comes back as JSON even with unse
     mock.restore();
   }
 });
+
+test('forced shutdown waits for a link import that is writing to the library after its client disconnects', async () => {
+  const data = await serverFixture();
+  const actualFetch = globalThis.fetch;
+  let release: () => void = () => undefined;
+  let entered: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const began = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(
+      async (input: Parameters<typeof fetch>[0]) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith('/commits/HEAD')) return Response.json({ sha: 'd'.repeat(40) });
+        if (url.pathname.includes('/git/trees/'))
+          return Response.json({
+            truncated: false,
+            tree: [{ path: 'skills/probe/SKILL.md', type: 'blob', mode: '100644', size: 60 }],
+          });
+        if (url.hostname === 'raw.githubusercontent.com') {
+          entered();
+          await gate;
+          return new Response('---\nname: probe\ndescription: An isolated fixture.\n---\nBody\n');
+        }
+        if (url.hostname === 'api.github.com') return Response.json({ archived: false });
+        throw new Error('Unexpected fixture network request.');
+      },
+      { preconnect: actualFetch.preconnect },
+    ),
+  );
+  let closing: Promise<void> | undefined;
+  try {
+    const pending = actualFetch(`${data.base}/api/v2/link/add`, {
+      method: 'POST',
+      headers: { 'x-rigshelf-token': data.token, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        candidates: [
+          {
+            type: 'repo',
+            id: 'example/link-fixture',
+            repo: 'example/link-fixture',
+            skills: ['probe'],
+            label: 'example/link-fixture',
+            reason: 'fixture',
+            known: false,
+          },
+        ],
+      }),
+    }).catch(() => undefined);
+    await began;
+    let closed = false;
+    closing = data.server.stop(true).then(() => {
+      closed = true;
+    });
+    await pending;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(closed).toBe(false);
+    release();
+    await closing;
+    expect(data.store.entries().some((entry) => entry.name === 'probe')).toBe(true);
+  } finally {
+    release();
+    try {
+      await closing;
+      await data.server.stop(true);
+    } finally {
+      mock.restore();
+    }
+  }
+});

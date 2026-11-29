@@ -237,7 +237,7 @@ export class Updates extends Context.Service<
           store.event('updates.applied', `${receipt.items.length} installed copies updated`);
         }
         return receipt;
-      });
+      }, Effect.uninterruptible);
 
       const check = Effect.fn('Updates.check')(function* (sourceIds?: string[]) {
         setGithubToken(yield* secrets.get('github'));
@@ -417,7 +417,7 @@ export class Updates extends Context.Service<
           store.put('update-receipt', undone);
           store.event('updates.undone', `${receipt.items.length} installed copies restored`);
           return undone;
-        }),
+        }, Effect.uninterruptible),
         policy: () => Effect.sync(policy),
         setPolicy: (patch) =>
           Effect.sync(() => {

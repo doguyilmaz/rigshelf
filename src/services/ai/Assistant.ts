@@ -369,7 +369,7 @@ export class Assistant extends Context.Service<
             });
           } else return yield* fail('This item cannot be edited.');
           return { ok: true as const };
-        }),
+        }, Effect.uninterruptible),
         currentContent: Effect.fn('Assistant.currentContent')(function* (target: string) {
           const summary = yield* assets.get(target);
           if (!summary) return yield* fail('The proposed target is not in your library.');
@@ -403,7 +403,7 @@ export class Assistant extends Context.Service<
                 .pipe(Effect.mapError((error) => fail(error.message)))
             : undefined;
           return { entryId: entry.id, installed: [...(installed?.written ?? [])] };
-        }),
+        }, Effect.uninterruptible),
         createMcp: Effect.fn('Assistant.createMcp')(function* (input) {
           const entry = yield* Effect.tryPromise({
             try: () =>
@@ -416,7 +416,7 @@ export class Assistant extends Context.Service<
               fail(error instanceof Error ? error.message : 'Could not save the MCP server.'),
           });
           return { entryId: entry.id };
-        }),
+        }, Effect.uninterruptible),
       });
     }),
   );

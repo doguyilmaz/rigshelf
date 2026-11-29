@@ -386,7 +386,7 @@ export class LinkResolver extends Context.Service<
             else result.failed.push({ label: candidate.label, error: String(outcome.failure) });
           }
           return result;
-        }),
+        }, Effect.uninterruptible),
       });
     }),
   );

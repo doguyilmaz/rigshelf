@@ -194,7 +194,7 @@ export class Documents extends Context.Service<
                 : 'Could not write the file into that project.',
             ),
         });
-      });
+      }, Effect.uninterruptible);
       return Documents.of({
         copyToProject,
         read: Effect.fn('Documents.read')(function* (assetId: string) {
@@ -208,7 +208,7 @@ export class Documents extends Context.Service<
           if (hash(raw) !== digest)
             return yield* fail('The file changed since you opened it. Reload it, then edit again.');
           return yield* write(assetId, target, location, raw, content);
-        }),
+        }, Effect.uninterruptible),
         backups: (assetId: string) =>
           Effect.sync(() => backupsOf(assetId).map(({ content: _content, ...rest }) => rest)),
         restore: Effect.fn('Documents.restore')(function* (backupId: string) {
@@ -216,7 +216,7 @@ export class Documents extends Context.Service<
           if (!backup) return yield* fail('That backup no longer exists.');
           const { location, target, raw } = yield* load(backup.assetId);
           return yield* write(backup.assetId, target, location, raw, backup.content);
-        }),
+        }, Effect.uninterruptible),
       });
     }),
   );

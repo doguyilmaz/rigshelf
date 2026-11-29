@@ -105,7 +105,7 @@ export class Installer extends Context.Service<
         });
         store.event('plugin.scaffolded', `${name} in ${project.name}`);
         return { path: join(project.path, relativeRoot), skills: input.skills };
-      });
+      }, Effect.uninterruptible);
       return Installer.of({
         scaffoldPlugin,
         installSkill: Effect.fn('Installer.installSkill')(function* (
@@ -204,7 +204,7 @@ export class Installer extends Context.Service<
           if (result.written.length)
             store.event('skill.installed', `${entry.name} → ${result.written.length} folders`);
           return result;
-        }),
+        }, Effect.uninterruptible),
       });
     }),
   );
