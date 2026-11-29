@@ -2,7 +2,7 @@ import { Layers2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import type { Rule } from '../../src/core/model';
 import { AiAssist } from '../AiAssist';
-import { api, apiId } from '../api';
+import { call } from '../app/client';
 import { Badge, Button, CopyButton, Empty, Notice, PageHeader, Spinner } from '../components';
 import { definitionId } from '../definition-id';
 import { requestDiscard, useDraftGuard } from '../drafts';
@@ -167,11 +167,12 @@ export function RuleEditor({
         id: value.id || definitionId(value.name, state.rules),
       };
       const next = saved.id
-        ? await api<Rule>(`rules/${apiId(saved.id)}`, 'PATCH', {
-            value: definition,
-            expected: saved,
-          })
-        : await api<Rule>('rules', 'POST', definition);
+        ? await call(
+            'PATCH /api/v2/rules/:id',
+            { value: definition, expected: saved },
+            { params: { id: saved.id } },
+          )
+        : await call('POST /api/v2/rules', definition);
       setValue(next);
       setSaved(next);
       await refresh();
@@ -186,7 +187,11 @@ export function RuleEditor({
     setSaveError('');
     setBusy(true);
     try {
-      await api(`rules/${apiId(value.id)}`, 'DELETE', { expected: saved });
+      await call(
+        'POST /api/v2/rules/:id/remove',
+        { expected: saved },
+        { params: { id: value.id } },
+      );
       await refresh();
       if (mounted.current) onRemove();
     } catch (error) {

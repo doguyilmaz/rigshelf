@@ -19,10 +19,15 @@ import { processPendingReports } from './reports';
 import { Secrets } from './Secrets';
 import { Updates } from './Updates';
 
-const apiRoutes = new Set<string>();
+/** Each route as `METHOD` plus a pattern; `:name` segments match one path segment. */
+const apiRoutes: { method: string; pattern: RegExp }[] = [];
 HttpApi.reflect(Api, {
   onGroup: () => {},
-  onEndpoint: ({ endpoint }) => apiRoutes.add(`${endpoint.method} ${endpoint.path}`),
+  onEndpoint: ({ endpoint }) =>
+    apiRoutes.push({
+      method: endpoint.method,
+      pattern: new RegExp(`^${endpoint.path.replace(/:\w+/g, '[^/]+')}$`),
+    }),
 });
 
 export function createServices(
@@ -119,7 +124,8 @@ export function createServices(
     chat,
     /** Routes defined in `src/api/Api.ts`; everything else still goes through `handle`. */
     api: {
-      handles: (method: string, pathname: string) => apiRoutes.has(`${method} ${pathname}`),
+      handles: (method: string, pathname: string) =>
+        apiRoutes.some((route) => route.method === method && route.pattern.test(pathname)),
       fetch: (request: Request) => api.handler(request),
     },
     runtime,

@@ -5,6 +5,7 @@ import { registerBackupTools } from './backup-mcp';
 import { aiDraft, completeAiDraft, listAiDrafts } from './core/ai-assistance';
 import type { AiFileInventory } from './core/ai-files';
 import { brand } from './core/brand';
+import { writeDefinition } from './core/definitions';
 import { documentChoices } from './core/document-index';
 import { entryView } from './core/entry-view';
 import {
@@ -540,16 +541,7 @@ export async function serveMcp(
         ),
       },
       async ({ createOnly, expected, ...value }) => {
-        if (createOnly && expected)
-          throw new Error('Choose create-only or a checked update, not both.');
-        return output(
-          await route(
-            store,
-            expected ? 'PATCH' : createOnly ? 'POST' : 'PUT',
-            expected ? `rules/${value.id}` : 'rules',
-            expected ? { value, expected } : value,
-          ),
-        );
+        return output(writeDefinition(store, 'rule', value, { createOnly, expected }));
       },
     );
     server.tool(
@@ -573,16 +565,7 @@ export async function serveMcp(
         ),
       },
       async ({ createOnly, expected, ...value }) => {
-        if (createOnly && expected)
-          throw new Error('Choose create-only or a checked update, not both.');
-        return output(
-          await route(
-            store,
-            expected ? 'PATCH' : createOnly ? 'POST' : 'PUT',
-            expected ? `presets/${value.id}` : 'presets',
-            expected ? { value, expected } : value,
-          ),
-        );
+        return output(writeDefinition(store, 'preset', value, { createOnly, expected }));
       },
     );
     server.tool(

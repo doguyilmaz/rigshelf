@@ -2,7 +2,7 @@ import { ArrowRight, Check, Copy, GitBranch, Plus, Settings2, Trash2 } from 'luc
 import { type FormEvent, type ReactNode, useState } from 'react';
 import type { Preset } from '../../src/core/model';
 import { AiAssist } from '../AiAssist';
-import { api, apiId } from '../api';
+import { call } from '../app/client';
 import {
   Badge,
   Button,
@@ -205,8 +205,13 @@ function PresetEditor({
         ...editedPreset(),
         id: value.id || definitionId(value.name, state.presets),
       };
-      if (isNew) await api('presets', 'POST', next);
-      else await api(`presets/${apiId(preset.id)}`, 'PATCH', { value: next, expected: preset });
+      if (isNew) await call('POST /api/v2/presets', next);
+      else
+        await call(
+          'PATCH /api/v2/presets/:id',
+          { value: next, expected: preset },
+          { params: { id: preset.id } },
+        );
       await refresh();
       notify(t('Preset saved'));
       if (mounted.current) onClose();
@@ -220,7 +225,7 @@ function PresetEditor({
     setSaveError('');
     setBusy(true);
     try {
-      await api('presets', 'POST', {
+      await call('POST /api/v2/presets', {
         ...editedPreset(),
         id: `${value.id.slice(0, 52)}-${crypto.randomUUID().slice(0, 6)}`,
         name: `${value.name.slice(0, 90)} copy`,
@@ -238,7 +243,11 @@ function PresetEditor({
     setSaveError('');
     setBusy(true);
     try {
-      await api(`presets/${apiId(preset.id)}`, 'DELETE', { expected: preset });
+      await call(
+        'POST /api/v2/presets/:id/remove',
+        { expected: preset },
+        { params: { id: preset.id } },
+      );
       await refresh();
       if (mounted.current) onClose();
     } catch (error) {

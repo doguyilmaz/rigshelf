@@ -13,7 +13,7 @@ import { readReviewResponse } from '../src/core/review-response';
 import { hash } from '../src/core/safety';
 import { route } from '../src/core/service';
 import { checkProject, watchProject } from '../src/core/watch';
-import { fixture, sampleSkill } from './helpers';
+import { definitions, fixture, sampleSkill } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
 async function setup() {
@@ -328,7 +328,7 @@ test('applicable directives require content review and credentials cannot be cop
     createPlan(store, { ...request, providers: ['codex'], allowReviewed: true }),
   ).rejects.toThrow('credentials');
   await expect(
-    route(store, 'PUT', 'rules', { ...rule, content: 'token="fictional-private-value"' }),
+    definitions.putRule(store, { ...rule, content: 'token="fictional-private-value"' }),
   ).rejects.toThrow('credential');
   expect(exportLibrary(store).excluded.some((value) => value.id === rule.id)).toBe(true);
   expect(

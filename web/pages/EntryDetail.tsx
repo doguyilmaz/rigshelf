@@ -5,6 +5,7 @@ import { pluginEvidenceLabels } from '../../src/core/plugin-evidence';
 import { isClassificationTag } from '../../src/core/taxonomy';
 import { AiAssist } from '../AiAssist';
 import { api, apiId, formatDate, shortPath } from '../api';
+import { call } from '../app/client';
 import { ClassificationEditor } from '../ClassificationEditor';
 import {
   Badge,
@@ -70,10 +71,11 @@ function EveryProjectAction({
       const entryIds = pinned
         ? base.entryIds.filter((id) => id !== entryId)
         : [...base.entryIds.filter((id) => !revisionIds.includes(id)), entryId];
-      await api(`presets/${apiId(base.id)}`, 'PATCH', {
-        value: { ...base, entryIds },
-        expected: base,
-      });
+      await call(
+        'PATCH /api/v2/presets/:id',
+        { value: { ...base, entryIds }, expected: base },
+        { params: { id: base.id } },
+      );
       notify(
         t(
           pinned

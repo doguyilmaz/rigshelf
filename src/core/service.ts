@@ -19,14 +19,6 @@ import { backupRoute } from './backup-routes';
 import type { BackupTransportFactory } from './backup-transport';
 import { connection } from './connection';
 import { contentPreview } from './content-preview';
-import {
-  removePreset,
-  removeRule,
-  savePreset,
-  saveRule,
-  updatePreset,
-  updateRule,
-} from './definitions';
 import { detectProject } from './detect';
 import { discoverSkills } from './discovery';
 import { documentPlan, projectDocument } from './documents';
@@ -404,18 +396,6 @@ export async function route(
     return planView(await executePlan(store, id, action));
   if (method === 'POST' && resource === 'plans' && id && action === 'recover')
     return planView(await recoverPlan(store, id));
-  if ((method === 'PUT' || method === 'POST') && resource === 'presets' && !id)
-    return savePreset(store, input, { createOnly: method === 'POST' });
-  if (method === 'PATCH' && resource === 'presets' && id && !action)
-    return updatePreset(store, id, input);
-  if (method === 'DELETE' && resource === 'presets' && id && !action)
-    return removePreset(store, id, input);
-  if ((method === 'PUT' || method === 'POST') && resource === 'rules' && !id)
-    return saveRule(store, input, { createOnly: method === 'POST' });
-  if (method === 'PATCH' && resource === 'rules' && id && !action)
-    return updateRule(store, id, input);
-  if (method === 'DELETE' && resource === 'rules' && id && !action)
-    return removeRule(store, id, input);
   if (method === 'POST' && resource === 'backup-review' && !id) {
     z.object({}).strict().parse(input);
     return reviewBackup(store);

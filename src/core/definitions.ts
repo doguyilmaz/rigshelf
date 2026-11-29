@@ -101,3 +101,25 @@ export function removeRule(store: Store, id: string, input: unknown): { removed:
     return { removed: true as const };
   });
 }
+
+/**
+ * Saves a Preset or Directive the way the CLI and MCP ask for it: a checked update when the caller
+ * passes the version it edited, create-only on request, otherwise an explicit upsert.
+ */
+export function writeDefinition(
+  store: Store,
+  kind: 'preset' | 'rule',
+  value: { id?: unknown },
+  options: { createOnly?: boolean; expected?: unknown } = {},
+): Preset | Rule {
+  if (options.createOnly && options.expected !== undefined)
+    throw new Error('Choose create-only or a checked update, not both.');
+  if (options.expected !== undefined) {
+    const id = typeof value.id === 'string' ? value.id : '';
+    const edit = { value, expected: options.expected };
+    return kind === 'preset' ? updatePreset(store, id, edit) : updateRule(store, id, edit);
+  }
+  return kind === 'preset'
+    ? savePreset(store, value, { createOnly: options.createOnly })
+    : saveRule(store, value, { createOnly: options.createOnly });
+}

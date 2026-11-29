@@ -183,6 +183,7 @@ export const PresetSchema = z.object({
   providers: ProvidersSchema,
 });
 export type Preset = z.infer<typeof PresetSchema>;
+export type PresetInput = z.input<typeof PresetSchema>;
 export const RuleSchema = z.object({
   id: SafeName,
   name: z.string().min(1).max(100),
@@ -193,6 +194,7 @@ export const RuleSchema = z.object({
   provenance: z.string().max(1000).default('Custom'),
 });
 export type Rule = z.infer<typeof RuleSchema>;
+export type RuleInput = z.input<typeof RuleSchema>;
 export const SetupSchema = z.object({
   projectPath: z.string().min(1).max(4096),
   providers: ProvidersSchema,

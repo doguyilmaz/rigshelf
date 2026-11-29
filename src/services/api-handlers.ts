@@ -1,6 +1,16 @@
 import { Effect, Layer } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
+import { ZodError } from 'zod';
 import { Api, BadRequest, Conflict, NotFound } from '../api/Api';
+import {
+  DefinitionConflict,
+  removePreset,
+  removeRule,
+  savePreset,
+  saveRule,
+  updatePreset,
+  updateRule,
+} from '../core/definitions';
 import { inventoryHistory } from '../core/inventory-baselines';
 import { type DocumentLocation, SettingsSchema } from '../core/model';
 import { inventoryScan } from '../core/scan-lifecycle';
@@ -339,6 +349,38 @@ const SettingsHandlers = HttpApiBuilder.group(
   }),
 );
 
+/** Runs a synchronous core operation; a definition conflict is a 409, any other failure a 400. */
+const core = <T>(run: () => T) =>
+  Effect.try({
+    try: run,
+    catch: (error) =>
+      error instanceof DefinitionConflict
+        ? new Conflict({ error: error.message })
+        : new BadRequest({ error: coreMessage(error) }),
+  });
+const coreMessage = (error: unknown) =>
+  error instanceof ZodError
+    ? (error.issues[0]?.message ?? 'Invalid input.')
+    : error instanceof Error
+      ? error.message
+      : 'Operation failed.';
+
+const DefinitionsHandlers = HttpApiBuilder.group(
+  Api,
+  'definitions',
+  Effect.fn(function* (handlers) {
+    const { store } = yield* Catalog;
+    return handlers.handleAll({
+      createPreset: ({ payload }) => core(() => savePreset(store, payload, { createOnly: true })),
+      updatePreset: ({ params, payload }) => core(() => updatePreset(store, params.id, payload)),
+      removePreset: ({ params, payload }) => core(() => removePreset(store, params.id, payload)),
+      createRule: ({ payload }) => core(() => saveRule(store, payload, { createOnly: true })),
+      updateRule: ({ params, payload }) => core(() => updateRule(store, params.id, payload)),
+      removeRule: ({ params, payload }) => core(() => removeRule(store, params.id, payload)),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -354,4 +396,5 @@ export const ApiHandlers = Layer.mergeAll(
   AiHandlers,
   ScanHandlers,
   SettingsHandlers,
+  DefinitionsHandlers,
 );

@@ -23,23 +23,31 @@ export type Route = keyof Routes;
 export type Success<R extends Route> = HttpApiEndpoint.Success<Routes[R]>['Type'];
 type Payload<R extends Route> = HttpApiEndpoint.Payload<Routes[R]>['Type'];
 type Query<R extends Route> = HttpApiEndpoint.Query<Routes[R]>['Type'];
+type PathParams<R extends Route> = HttpApiEndpoint.Params<Routes[R]>['Type'];
 /** GET routes take their query; others take their JSON body. */
 type Input<R extends Route> = R extends `GET ${string}` ? Query<R> : Payload<R>;
 
-interface CallOptions {
-  signal?: AbortSignal;
-}
+/** Routes with `:name` segments need their values; they are encoded into the path. */
+type CallOptions<R extends Route> = { signal?: AbortSignal } & ([PathParams<R>] extends [never]
+  ? { params?: undefined }
+  : { params: PathParams<R> });
 
 /** Typed call to a route defined in the shared API; the request and the response follow its schemas. */
 export async function call<R extends Route>(
   route: R,
-  ...[input, options]: [Input<R>] extends [never]
-    ? [input?: undefined, options?: CallOptions]
-    : Record<never, never> extends Input<R>
-      ? [input?: Input<R>, options?: CallOptions]
-      : [input: Input<R>, options?: CallOptions]
+  ...[input, options]: [PathParams<R>] extends [never]
+    ? [Input<R>] extends [never]
+      ? [input?: undefined, options?: CallOptions<R>]
+      : Record<never, never> extends Input<R>
+        ? [input?: Input<R>, options?: CallOptions<R>]
+        : [input: Input<R>, options?: CallOptions<R>]
+    : [input: Input<R>, options: CallOptions<R>]
 ): Promise<Success<R>> {
-  const [method, path] = String(route).split(' ') as [string, string];
+  const [method, template] = String(route).split(' ') as [string, string];
+  const params = (options?.params ?? {}) as Record<string, string>;
+  const path = template.replace(/:(\w+)/g, (_, name: string) =>
+    encodeURIComponent(params[name] ?? ''),
+  );
   const body = method === 'GET' ? undefined : (input ?? {});
   const search = new URLSearchParams();
   if (method === 'GET' && input)

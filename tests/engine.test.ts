@@ -14,7 +14,7 @@ import { checkedProject, hash, safeRelative } from '../src/core/safety';
 import { sanitizeMcp, scan } from '../src/core/scanner';
 import { catalogState, route, state } from '../src/core/service';
 import { checkProject } from '../src/core/watch';
-import { fixture, sampleSkill } from './helpers';
+import { definitions, fixture, sampleSkill } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -471,7 +471,7 @@ describe('direct local inventory and scoped recommendations', () => {
     );
     const base = store.get<Parameters<typeof route>[3] & { id: string }>('preset', 'base')!;
     await expect(
-      route(store, 'PUT', 'presets', { ...(base as object), parentId: 'expo' }),
+      definitions.putPreset(store, { ...(base as object), parentId: 'expo' }),
     ).rejects.toThrow('cycle');
     expect(store.get<{ parentId: string | null }>('preset', 'base')?.parentId).toBeNull();
   });
@@ -530,7 +530,7 @@ describe('direct local inventory and scoped recommendations', () => {
   test('specific scopes follow global rules regardless of numeric priority', async () => {
     const { store, project } = await setup();
     const detected = await detectProject(project, 'TypeScript backend API');
-    await route(store, 'PUT', 'rules', {
+    await definitions.putRule(store, {
       id: 'project-last',
       name: 'Project rule',
       scope: detected.id,

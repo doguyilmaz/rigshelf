@@ -3,6 +3,7 @@ import { hostname } from 'node:os';
 import { parseArgs } from 'node:util';
 import { backupHelp, runBackupCommand } from './backup-cli';
 import { readImport, setupProject, writeExport } from './cli-operations';
+import { writeDefinition } from './core/definitions';
 import { readRecord } from './core/local-files';
 import { printable } from './core/machine-ssh';
 import { PresetSchema, ProviderSchema, RuleSchema } from './core/model';
@@ -377,17 +378,13 @@ async function main(): Promise<void> {
       case 'save-rule': {
         if (values['create-only'] && values.expect !== undefined)
           throw new Error('Choose --create-only or --expect, not both.');
-        const resource = command === 'save-preset' ? 'presets' : 'rules';
-        const schema = command === 'save-preset' ? PresetSchema : RuleSchema;
+        const kind = command === 'save-preset' ? 'preset' : 'rule';
+        const schema = kind === 'preset' ? PresetSchema : RuleSchema;
         const value = schema.parse(await readRecord(required()));
-        const checked = values.expect !== undefined;
-        const expected = checked ? await readRecord(values.expect!) : undefined;
-        result = await route(
-          store,
-          checked ? 'PATCH' : values['create-only'] ? 'POST' : 'PUT',
-          checked ? `${resource}/${value.id}` : resource,
-          checked ? { value, expected } : value,
-        );
+        result = writeDefinition(store, kind, value, {
+          createOnly: values['create-only'],
+          expected: values.expect !== undefined ? await readRecord(values.expect) : undefined,
+        });
         break;
       }
       case 'archive':

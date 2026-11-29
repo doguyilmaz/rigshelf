@@ -54,7 +54,7 @@ test('definition collisions and stale checked edits report HTTP 409 without retu
   const data = await serverFixture();
   const preset = data.store.get<Preset>('preset', 'expo')!;
   const headers = { 'x-rigshelf-token': data.token, 'content-type': 'application/json' };
-  const duplicate = await fetch(`${data.base}/api/presets`, {
+  const duplicate = await fetch(`${data.base}/api/v2/presets`, {
     method: 'POST',
     headers,
     body: JSON.stringify(preset),
@@ -62,14 +62,14 @@ test('definition collisions and stale checked edits report HTTP 409 without retu
   expect(duplicate.status).toBe(409);
   const newer = { ...preset, description: 'Newer private fixture definition.' };
   data.store.put('preset', newer);
-  const stale = await fetch(`${data.base}/api/presets/${preset.id}`, {
+  const stale = await fetch(`${data.base}/api/v2/presets/${preset.id}`, {
     method: 'PATCH',
     headers,
     body: JSON.stringify({ value: preset, expected: preset }),
   });
   expect(stale.status).toBe(409);
   expect(await stale.text()).not.toContain(newer.description);
-  const invalid = await fetch(`${data.base}/api/presets/${preset.id}`, {
+  const invalid = await fetch(`${data.base}/api/v2/presets/${preset.id}`, {
     method: 'PATCH',
     headers,
     body: JSON.stringify({ value: preset, expected: null }),

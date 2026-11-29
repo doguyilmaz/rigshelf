@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
-import type { Settings, SettingsInput } from '../core/model';
+import type { Preset, PresetInput, Rule, RuleInput, Settings, SettingsInput } from '../core/model';
 import {
   AddLinks,
   AddResult,
@@ -308,6 +308,47 @@ export class SettingsGroup extends HttpApiGroup.make('settings').add(
   }),
 ) {}
 
+const DefinitionId = { id: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)) };
+const Removed = Schema.Struct({ removed: Schema.Literal(true) });
+
+/** Presets and directives; edits carry the version they were made from, so a newer one is never overwritten. */
+export class DefinitionsGroup extends HttpApiGroup.make('definitions').add(
+  HttpApiEndpoint.post('createPreset', '/presets', {
+    payload: Validated<PresetInput>(),
+    success: Validated<Preset>(),
+    error: [BadRequest, Conflict],
+  }),
+  HttpApiEndpoint.patch('updatePreset', '/presets/:id', {
+    params: DefinitionId,
+    payload: Validated<{ value: PresetInput; expected: PresetInput }>(),
+    success: Validated<Preset>(),
+    error: [BadRequest, Conflict],
+  }),
+  HttpApiEndpoint.post('removePreset', '/presets/:id/remove', {
+    params: DefinitionId,
+    payload: Validated<{ expected?: PresetInput }>(),
+    success: Removed,
+    error: [BadRequest, Conflict],
+  }),
+  HttpApiEndpoint.post('createRule', '/rules', {
+    payload: Validated<RuleInput>(),
+    success: Validated<Rule>(),
+    error: [BadRequest, Conflict],
+  }),
+  HttpApiEndpoint.patch('updateRule', '/rules/:id', {
+    params: DefinitionId,
+    payload: Validated<{ value: RuleInput; expected: RuleInput }>(),
+    success: Validated<Rule>(),
+    error: [BadRequest, Conflict],
+  }),
+  HttpApiEndpoint.post('removeRule', '/rules/:id/remove', {
+    params: DefinitionId,
+    payload: Validated<{ expected?: RuleInput }>(),
+    success: Removed,
+    error: [BadRequest, Conflict],
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -322,4 +363,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(AiGroup)
   .add(ScanGroup)
   .add(SettingsGroup)
+  .add(DefinitionsGroup)
   .prefix('/api/v2') {}
