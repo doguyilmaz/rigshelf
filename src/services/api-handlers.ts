@@ -5,6 +5,7 @@ import type { DocumentLocation } from '../core/model';
 import { Assets } from './Assets';
 import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
+import { Documents } from './Documents';
 import { setupHealth } from './health';
 import { Kits } from './Kits';
 import { mcpTarget, probeMcp } from './mcp-probe';
@@ -159,6 +160,25 @@ const UpdatesHandlers = HttpApiBuilder.group(
   }),
 );
 
+const DocumentsHandlers = HttpApiBuilder.group(
+  Api,
+  'documents',
+  Effect.fn(function* (handlers) {
+    const documents = yield* Documents;
+    return handlers.handleAll({
+      read: ({ query }) => documents.read(query.id).pipe(asBadRequest),
+      save: ({ payload }) =>
+        documents.save(payload.id, payload.content, payload.digest).pipe(asBadRequest),
+      backups: ({ query }) => documents.backups(query.id),
+      copy: ({ payload }) =>
+        documents
+          .copyToProject(payload.id, payload.projectId, payload.overwrite ?? false)
+          .pipe(asBadRequest),
+      restore: ({ payload }) => documents.restore(payload.backupId).pipe(asBadRequest),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -168,4 +188,5 @@ export const ApiHandlers = Layer.mergeAll(
   InboxHandlers,
   KitsHandlers,
   UpdatesHandlers,
+  DocumentsHandlers,
 );

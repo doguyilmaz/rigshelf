@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import type { Project } from '../../src/core/model';
 import type { AssetSummary } from '../../src/services/asset-model';
 import type { InstallResult } from '../../src/services/Installer';
-import { invalidateCatalog, v2 } from '../app/client';
+import { call, invalidateCatalog, v2 } from '../app/client';
 import { Button, Modal } from '../components';
 import { t } from '../i18n';
 import { Select } from '../Select';
@@ -166,15 +166,7 @@ export function CopyToProjectDialog({
   );
   const [overwrite, setOverwrite] = useState(false);
   const copy = useMutation({
-    mutationFn: () =>
-      v2<{ path: string; replaced: boolean }>(
-        'document/copy',
-        {},
-        {
-          method: 'POST',
-          body: { id: asset.id, projectId, overwrite },
-        },
-      ),
+    mutationFn: () => call('POST /api/v2/document/copy', { id: asset.id, projectId, overwrite }),
     onSuccess: async (result) => {
       notify(t('Copied to {{path}}.', { path: result.path }));
       await invalidateCatalog();

@@ -2,18 +2,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { History, MessageSquare, Save, WandSparkles } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
-import type { DocumentContent } from '../../src/services/Documents';
-import { invalidateCatalog, v2 } from '../app/client';
+import { call, invalidateCatalog, v2 } from '../app/client';
 import { Button, Modal, Notice, Spinner } from '../components';
 import { useDraftGuard } from '../drafts';
 import { t } from '../i18n';
 import { kindNames } from './AssetRow';
-
-interface BackupSummary {
-  id: string;
-  createdAt: string;
-  digest: string;
-}
 
 export function DocumentPanel({
   asset,
@@ -28,7 +21,7 @@ export function DocumentPanel({
 }): ReactNode {
   const document = useQuery({
     queryKey: ['document', asset.id],
-    queryFn: ({ signal }) => v2<DocumentContent>('document', { id: asset.id }, { signal }),
+    queryFn: ({ signal }) => call('GET /api/v2/document', { id: asset.id }, { signal }),
   });
   const [draft, setDraft] = useState<string>();
   const [showBackups, setShowBackups] = useState(false);
@@ -63,19 +56,16 @@ export function DocumentPanel({
   useDraftGuard(dirty, asset.name);
   const backups = useQuery({
     queryKey: ['document-backups', asset.id],
-    queryFn: () => v2<BackupSummary[]>('document/backups', { id: asset.id }),
+    queryFn: () => call('GET /api/v2/document/backups', { id: asset.id }),
     enabled: showBackups,
   });
   const save = useMutation({
     mutationFn: () =>
-      v2<DocumentContent>(
-        'document',
-        {},
-        {
-          method: 'POST',
-          body: { id: asset.id, content: draft ?? '', digest: document.data?.digest ?? '' },
-        },
-      ),
+      call('POST /api/v2/document', {
+        id: asset.id,
+        content: draft ?? '',
+        digest: document.data?.digest ?? '',
+      }),
     onSuccess: async () => {
       notify('Saved. The previous version is kept as a backup.');
       await document.refetch();
@@ -85,8 +75,7 @@ export function DocumentPanel({
     onError: (error) => notify(error.message, true),
   });
   const restore = useMutation({
-    mutationFn: (backupId: string) =>
-      v2<DocumentContent>('document/restore', {}, { method: 'POST', body: { backupId } }),
+    mutationFn: (backupId: string) => call('POST /api/v2/document/restore', { backupId }),
     onSuccess: async () => {
       notify('Restored the earlier version.');
       await document.refetch();

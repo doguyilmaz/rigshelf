@@ -8,6 +8,9 @@ import {
   ChangeSet,
   CheckSummary,
   CheckUpdates,
+  CopyDocument,
+  DocumentBackup,
+  DocumentContent,
   HealthIssue,
   KitCreate,
   KitItem,
@@ -18,6 +21,8 @@ import {
   PolicyPatch,
   Report,
   ReportInput,
+  RestoreDocument,
+  SaveDocument,
   Shelf,
   UndoUpdate,
   UpdateDiff,
@@ -138,6 +143,35 @@ export class UpdatesGroup extends HttpApiGroup.make('updates').add(
   }),
 ) {}
 
+const AssetId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096));
+
+export class DocumentsGroup extends HttpApiGroup.make('documents').add(
+  HttpApiEndpoint.get('read', '/document', {
+    query: { id: AssetId },
+    success: DocumentContent,
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('save', '/document', {
+    payload: SaveDocument,
+    success: DocumentContent,
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('backups', '/document/backups', {
+    query: { id: AssetId },
+    success: Schema.Array(DocumentBackup.mapFields(({ content: _content, ...rest }) => rest)),
+  }),
+  HttpApiEndpoint.post('copy', '/document/copy', {
+    payload: CopyDocument,
+    success: Schema.Struct({ path: Schema.String, replaced: Schema.Boolean }),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('restore', '/document/restore', {
+    payload: RestoreDocument,
+    success: DocumentContent,
+    error: BadRequest,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -146,4 +180,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(InboxGroup)
   .add(KitsGroup)
   .add(UpdatesGroup)
+  .add(DocumentsGroup)
   .prefix('/api/v2') {}

@@ -24,11 +24,6 @@ export class RequestError extends Schema.TaggedError<RequestError>()('RequestErr
 }) {}
 
 const invalid = (message: string) => new RequestError({ message, status: 400 });
-const SaveDocument = Schema.Struct({
-  id: Schema.String.check(Schema.isMaxLength(4096)),
-  content: Schema.String,
-  digest: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
-});
 const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 const Fix = Schema.Struct({
   text: Text(200_000),
@@ -117,12 +112,6 @@ const AddLinks = Schema.Struct({
   candidates: Schema.Array(CandidateInput).check(Schema.isMaxLength(120)),
   importAll: Schema.optional(Schema.Boolean),
 });
-const CopyDocument = Schema.Struct({
-  id: Text(4096),
-  projectId: Text(200),
-  overwrite: Schema.optional(Schema.Boolean),
-});
-const RestoreDocument = Schema.Struct({ backupId: Schema.String.check(Schema.isMaxLength(100)) });
 const decodeBody = <S extends Schema.Top>(schema: S, body: unknown) =>
   Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError((error) => invalid(error.message)));
 const requireId = (params: URLSearchParams) => {
@@ -174,7 +163,6 @@ export function createServices(
     params: URLSearchParams,
     body: unknown,
   ) {
-    const documents = yield* Documents;
     const ai = yield* AiProviders;
     const assistant = yield* Assistant;
     const installer = yield* Installer;
@@ -182,7 +170,6 @@ export function createServices(
     const links = yield* LinkResolver;
     const embeddings = yield* Embeddings;
     const asRequest = Effect.mapError((error: { message: string }) => invalid(error.message));
-    const documentFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
     if (method === 'GET' && path === 'ai/providers') {
       const keys: Record<string, string> = {};
       for (const name of secretNames) keys[name] = yield* secrets.status(name);
@@ -276,24 +263,6 @@ export function createServices(
     if (method === 'POST' && path === 'link/add') {
       const input = yield* decodeBody(AddLinks, body);
       return yield* links.add(input.candidates as unknown as Candidate[], input.importAll ?? true);
-    }
-    if (method === 'GET' && path === 'document')
-      return yield* documents.read(yield* requireId(params)).pipe(documentFailure);
-    if (method === 'POST' && path === 'document') {
-      const input = yield* decodeBody(SaveDocument, body);
-      return yield* documents.save(input.id, input.content, input.digest).pipe(documentFailure);
-    }
-    if (method === 'GET' && path === 'document/backups')
-      return yield* documents.backups(yield* requireId(params));
-    if (method === 'POST' && path === 'document/copy') {
-      const input = yield* decodeBody(CopyDocument, body);
-      return yield* documents
-        .copyToProject(input.id, input.projectId, input.overwrite ?? false)
-        .pipe(documentFailure);
-    }
-    if (method === 'POST' && path === 'document/restore') {
-      const input = yield* decodeBody(RestoreDocument, body);
-      return yield* documents.restore(input.backupId).pipe(documentFailure);
     }
     return yield* new RequestError({ message: 'Unknown route.', status: 404 });
   });

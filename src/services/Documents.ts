@@ -1,7 +1,10 @@
+export type { DocumentBackup, DocumentContent } from '../api/schemas';
+
 import { randomUUID } from 'node:crypto';
 import { mkdir, realpath, rename, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { Context, Effect, Layer, Schema } from 'effect';
+import type { DocumentBackup, DocumentContent } from '../api/schemas';
 import { readLocalBytes } from '../core/local-files';
 import type { DocumentLocation, Project } from '../core/model';
 import { MAX_TEXT_BYTES } from '../core/model';
@@ -12,27 +15,6 @@ import { Catalog } from './Catalog';
 export class DocumentError extends Schema.TaggedError<DocumentError>()('DocumentError', {
   message: Schema.String,
 }) {}
-
-export interface DocumentContent {
-  id: string;
-  path: string;
-  content: string;
-  digest: string;
-  redacted: boolean;
-  editable: boolean;
-  kind: string;
-  provider: string;
-  scope: string;
-}
-
-export interface DocumentBackup {
-  id: string;
-  assetId: string;
-  path: string;
-  content: string;
-  digest: string;
-  createdAt: string;
-}
 
 const MAX_BACKUPS_PER_FILE = 20;
 const copyableKinds = new Set(['agent', 'command', 'rule', 'instruction', 'memory']);

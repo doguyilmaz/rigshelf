@@ -353,3 +353,38 @@ export const PolicyPatch = Schema.Struct({
   checkEveryHours: Schema.optional(Schema.Number),
   autoKeys: Schema.optional(Schema.Array(Text(300))),
 });
+
+export const DocumentContent = Schema.Struct({
+  id: Schema.String,
+  path: Schema.String,
+  content: Schema.String,
+  digest: Schema.String,
+  redacted: Schema.Boolean,
+  editable: Schema.Boolean,
+  kind: Schema.String,
+  provider: Schema.String,
+  scope: Schema.String,
+});
+export type DocumentContent = typeof DocumentContent.Type;
+
+export const DocumentBackup = Schema.Struct({
+  id: Schema.String,
+  assetId: Schema.String,
+  path: Schema.String,
+  content: Schema.String,
+  digest: Schema.String,
+  createdAt: Schema.String,
+});
+export type DocumentBackup = typeof DocumentBackup.Type;
+
+export const SaveDocument = Schema.Struct({
+  id: Text(4096),
+  content: Schema.String,
+  digest: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
+});
+export const CopyDocument = Schema.Struct({
+  id: Text(4096),
+  projectId: Text(200),
+  overwrite: Schema.optional(Schema.Boolean),
+});
+export const RestoreDocument = Schema.Struct({ backupId: Text(100) });
