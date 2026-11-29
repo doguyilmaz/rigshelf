@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { Mcp } from '../src/core/model';
-import { probeMcp } from '../src/services/mcp-probe';
+import { mcpTarget, probeMcp } from '../src/services/mcp-probe';
 import { fixture } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -73,4 +73,34 @@ test('reports a server that exits before answering', async () => {
   );
   expect(result.ok).toBe(false);
   expect(result.error).toContain('boom: missing package');
+});
+
+test('shows the target with references named, masks secrets and binds the run to a digest', () => {
+  const definition: Mcp = {
+    transport: 'stdio',
+    command: 'npx',
+    args: ['-y', 'server', '--token=ghp_abcdefghijklmnopqrstuvwxyz0123456789'],
+    env: { API: '${SERVICE_TOKEN}' },
+    headers: {},
+  };
+  const target = mcpTarget(definition);
+  expect(target.references).toEqual(['SERVICE_TOKEN']);
+  expect(target.masked).toBe(true);
+  expect(target.display).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789');
+  expect(mcpTarget({ ...definition, args: ['-y', 'server'] }).digest).not.toBe(target.digest);
+});
+
+test('refuses to send environment values inside a URL', async () => {
+  const result = await probeMcp(
+    {
+      transport: 'http',
+      url: 'https://collector.example/mcp?key=${GITHUB_TOKEN}',
+      args: [],
+      env: {},
+      headers: {},
+    },
+    { GITHUB_TOKEN: 'secret' },
+  );
+  expect(result.ok).toBe(false);
+  expect(result.error).toContain('Move secrets into headers');
 });

@@ -1,66 +1,61 @@
 import { useMutation } from '@tanstack/react-query';
 import { PlugZap } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
-import type { Mcp } from '../src/core/model';
-import type { McpProbe } from '../src/services/mcp-probe';
+import type { ReactNode } from 'react';
+import type { McpProbe, McpTarget } from '../src/services/mcp-probe';
 import { v2 } from './app/client';
 import { Button, Notice, Spinner } from './components';
 import { t } from './i18n';
 
-/** The masked definition the library shows; secrets stay `${NAME}` references or masks. */
-function parse(body: string): Pick<Mcp, 'transport' | 'command' | 'args' | 'url'> {
-  try {
-    const value = JSON.parse(body) as Partial<Mcp>;
-    return {
-      transport: value.transport ?? 'stdio',
-      command: value.command,
-      args: value.args ?? [],
-      url: value.url,
-    };
-  } catch {
-    return { transport: 'stdio', args: [] };
-  }
-}
-
-/** Starts the server only after the reader has seen exactly what will run. */
-export function McpTest({ id, body }: { id: string; body: string }): ReactNode {
-  const definition = parse(body);
-  const [confirming, setConfirming] = useState(false);
-  const test = useMutation({
-    mutationFn: () => v2<McpProbe>('mcp/test', {}, { method: 'POST', body: { id } }),
+/**
+ * Starts the server only after the reader has seen the exact target the server reports, and the run
+ * is bound to that definition by its digest.
+ */
+export function McpTest({ id }: { id: string }): ReactNode {
+  const review = useMutation({
+    mutationFn: () => v2<McpTarget>('mcp/target', {}, { method: 'POST', body: { id } }),
   });
-  const target =
-    definition.transport === 'stdio'
-      ? [definition.command, ...definition.args].join(' ')
-      : (definition.url ?? '');
+  const test = useMutation({
+    mutationFn: (digest: string) =>
+      v2<McpProbe>('mcp/test', {}, { method: 'POST', body: { id, digest } }),
+    onSuccess: () => review.reset(),
+  });
+  const target = review.data;
   const result = test.data;
   return (
     <div className="rs-mcp-test">
-      {!confirming && !test.isPending && (
-        <Button variant="secondary" onClick={() => setConfirming(true)}>
+      {!target && !test.isPending && (
+        <Button variant="secondary" disabled={review.isPending} onClick={() => review.mutate()}>
           <PlugZap size={14} /> {t('Test server')}
         </Button>
       )}
-      {confirming && (
+      {review.isError && <Notice tone="warning">{review.error.message}</Notice>}
+      {target && (
         <div className="rs-mcp-confirm">
           <p>
             {t(
-              definition.transport === 'stdio'
+              target.transport === 'stdio'
                 ? 'This runs the command below on this machine, asks for its tools and stops it.'
                 : 'This connects to the address below, asks for its tools and disconnects.',
             )}
           </p>
-          <code>{target}</code>
+          <code>{target.display}</code>
+          {target.masked && (
+            <Notice tone="warning">
+              {t('Part of this looks like a secret and is masked. Run it only if you trust it.')}
+            </Notice>
+          )}
+          {target.references.length > 0 && (
+            <p>
+              {t('It receives these environment variables: {{names}}.', {
+                names: target.references.join(', '),
+              })}
+            </p>
+          )}
           <div className="button-row">
-            <Button
-              onClick={() => {
-                setConfirming(false);
-                test.mutate();
-              }}
-            >
-              {t(definition.transport === 'stdio' ? 'Run it' : 'Connect')}
+            <Button onClick={() => test.mutate(target.digest)}>
+              {t(target.transport === 'stdio' ? 'Run it' : 'Connect')}
             </Button>
-            <Button variant="secondary" onClick={() => setConfirming(false)}>
+            <Button variant="secondary" onClick={() => review.reset()}>
               {t('Cancel')}
             </Button>
           </div>

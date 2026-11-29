@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Mcp } from '../core/model';
-import { redact } from '../core/safety';
+import { hash, redact } from '../core/safety';
 import { cliEnvironment } from './ai/cli';
 
 /**
@@ -177,22 +177,69 @@ async function probeHttp(
   }
 }
 
+/** What a test would start or contact, shown to the reader before anything runs. */
+export interface McpTarget {
+  transport: Mcp['transport'];
+  /** The command line or URL, with secret-looking text masked. */
+  display: string;
+  /** True when masking hid part of what will run. */
+  masked: boolean;
+  /** Environment variables the server receives, by name only. */
+  references: string[];
+  /** Binds a confirmation to this exact definition. */
+  digest: string;
+}
+
+function referenced(values: string[]): string[] {
+  const names = new Set<string>();
+  for (const value of values) for (const match of value.matchAll(REFERENCE)) names.add(match[1]!);
+  return [...names].sort();
+}
+
+export function mcpTarget(definition: Mcp): McpTarget {
+  const raw =
+    definition.transport === 'stdio'
+      ? [definition.command ?? '', ...definition.args].join(' ')
+      : (definition.url ?? '');
+  const display = redact(raw);
+  return {
+    transport: definition.transport,
+    display,
+    masked: display !== raw,
+    references: referenced([
+      definition.command ?? '',
+      definition.url ?? '',
+      ...definition.args,
+      ...Object.values(definition.env),
+      ...Object.values(definition.headers),
+    ]),
+    digest: hash(JSON.stringify(definition)),
+  };
+}
+
 export async function probeMcp(
   definition: Mcp,
   environment: Record<string, string | undefined> = process.env,
   timeoutMs = TIMEOUT_MS,
 ): Promise<McpProbe> {
   const started = performance.now();
+  const elapsed = () => Math.round(performance.now() - started);
+  if (definition.url && referenced([definition.url]).length)
+    return {
+      ok: false,
+      tools: [],
+      missing: [],
+      error: 'This URL reads environment variables. Move secrets into headers before testing.',
+      elapsedMs: elapsed(),
+    };
   const { resolve, missing } = resolver(environment);
   for (const value of [
     definition.command ?? '',
-    definition.url ?? '',
     ...definition.args,
     ...Object.values(definition.env),
     ...Object.values(definition.headers),
   ])
     resolve(value);
-  const elapsed = () => Math.round(performance.now() - started);
   if (missing.size)
     return {
       ok: false,
