@@ -607,7 +607,7 @@ export function AddToLibrary({
       }
       let entry: Entry | undefined;
       if (tab === 'custom')
-        entry = await api<Entry>('custom', 'POST', {
+        entry = await call('POST /api/v2/custom', {
           name,
           description,
           body,
@@ -616,7 +616,7 @@ export function AddToLibrary({
             .map((value) => value.trim())
             .filter(Boolean),
         });
-      if (tab === 'local') entry = await api<Entry>('local-import', 'POST', { path: localPath });
+      if (tab === 'local') entry = await call('POST /api/v2/local-import', { path: localPath });
       if (tab === 'mcp')
         entry = await api<Entry>('mcp', 'POST', {
           name,

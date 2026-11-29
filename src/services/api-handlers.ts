@@ -11,6 +11,18 @@ import {
   updatePreset,
   updateRule,
 } from '../core/definitions';
+import {
+  archiveEntry,
+  createCustom,
+  editEntry,
+  entryDetail,
+  entryFile,
+  forkEntry,
+  importLocalSkill,
+  purgeEntry,
+  removeEntryFile,
+  writeEntryFile,
+} from '../core/entries';
 import { inventoryHistory } from '../core/inventory-baselines';
 import { type DocumentLocation, SettingsSchema } from '../core/model';
 import { inventoryScan } from '../core/scan-lifecycle';
@@ -423,6 +435,27 @@ const SourcesHandlers = HttpApiBuilder.group(
   }),
 );
 
+const EntriesHandlers = HttpApiBuilder.group(
+  Api,
+  'entries',
+  Effect.fn(function* (handlers) {
+    const { store } = yield* Catalog;
+    return handlers.handleAll({
+      detail: ({ params }) => attempt(() => entryDetail(store, params.id)),
+      edit: ({ params, payload }) => attempt(() => editEntry(store, params.id, payload)),
+      archive: ({ params }) => attempt(() => archiveEntry(store, params.id)),
+      purge: ({ params }) => attempt(() => purgeEntry(store, params.id)),
+      file: ({ params }) => attempt(() => entryFile(store, params.id, Number(params.index))),
+      writeFile: ({ params, payload }) => attempt(() => writeEntryFile(store, params.id, payload)),
+      removeFile: ({ params, payload }) =>
+        attempt(() => removeEntryFile(store, params.id, payload)),
+      createCustom: ({ payload }) => attempt(() => createCustom(store, payload)),
+      fork: ({ payload }) => attempt(() => forkEntry(store, payload)),
+      importLocal: ({ payload }) => attempt(() => importLocalSkill(store, payload)),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -440,4 +473,5 @@ export const ApiHandlers = Layer.mergeAll(
   SettingsHandlers,
   DefinitionsHandlers,
   SourcesHandlers,
+  EntriesHandlers,
 );

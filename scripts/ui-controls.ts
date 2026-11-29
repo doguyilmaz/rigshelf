@@ -185,7 +185,7 @@ try {
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route('**/api/entries/*', async (request) => {
+  await page.route('**/api/v2/entries/*', async (request) => {
     await pending;
     await request.continue();
   });
@@ -211,7 +211,7 @@ try {
   await expect(editor).toHaveAttribute('inert', '');
   await expect(editor).toHaveCount(0);
   await expect(entry).toBeFocused();
-  await page.unroute('**/api/entries/*');
+  await page.unroute('**/api/v2/entries/*');
   checks.push(
     'Normal-motion dialogs retain their frame across delayed data and tabs, leave before unmounting, and restore focus.',
   );

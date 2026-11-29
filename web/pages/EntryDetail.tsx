@@ -258,7 +258,7 @@ function EntryInspector({
   const trusted = state.trust?.some((value) => value.id === id && value.digest === entry.digest);
   useEffect(() => {
     let live = true;
-    void api<Detail>(`entries/${apiId(id)}`)
+    void call('GET /api/v2/entries/:id', undefined, { params: { id } })
       .then((value) => {
         if (live) setDetail(value);
       })
@@ -290,7 +290,7 @@ function EntryInspector({
               mcp: JSON.parse(draft),
               tags: tagValues,
             })
-          : await api<Entry>('fork', 'POST', {
+          : await call('POST /api/v2/fork', {
               fromId: id,
               name,
               ...(editing ? { body: draft, description, tags: tagValues } : {}),
@@ -382,7 +382,12 @@ function EntryInspector({
               disabled={busy}
               onClick={() =>
                 void act(
-                  () => api(`entries/${apiId(id)}`, 'PATCH', { tags: tagValues, sourceId: source }),
+                  () =>
+                    call(
+                      'PATCH /api/v2/entries/:id',
+                      { tags: tagValues, sourceId: source },
+                      { params: { id } },
+                    ),
                   'Relationships saved.',
                 )
               }
@@ -692,7 +697,12 @@ function EntryInspector({
               disabled={busy}
               onClick={() =>
                 void act(
-                  () => api(`entries/${apiId(id)}`, 'PATCH', { tags: entry.tags, archived: false }),
+                  () =>
+                    call(
+                      'PATCH /api/v2/entries/:id',
+                      { tags: entry.tags, archived: false },
+                      { params: { id } },
+                    ),
                   'Snapshot restored to the library.',
                 )
               }
@@ -709,7 +719,7 @@ function EntryInspector({
                   disabled={busy}
                   onClick={() =>
                     void act(async () => {
-                      await api(`entries/${apiId(id)}/purge`, 'DELETE');
+                      await call('DELETE /api/v2/entries/:id/purge', undefined, { params: { id } });
                       onClose();
                     }, 'Unreferenced snapshot deleted.')
                   }
@@ -736,7 +746,7 @@ function EntryInspector({
               disabled={busy}
               onClick={() =>
                 void act(async () => {
-                  await api(`entries/${apiId(id)}`, 'DELETE');
+                  await call('DELETE /api/v2/entries/:id', undefined, { params: { id } });
                   onClose();
                 }, 'Snapshot archived.')
               }
@@ -794,12 +804,10 @@ function SnapshotFiles({
     const controller = new AbortController();
     setFile(undefined);
     setError('');
-    void api<FileContent>(
-      `entries/${apiId(detail.entry.id)}/files/${fileRequest.index}`,
-      'GET',
-      undefined,
-      controller.signal,
-    )
+    void call('GET /api/v2/entries/:id/files/:index', undefined, {
+      params: { id: detail.entry.id, index: String(fileRequest.index) },
+      signal: controller.signal,
+    })
       .then((value) => {
         if (!controller.signal.aborted) {
           setFile(value);
@@ -816,15 +824,18 @@ function SnapshotFiles({
     if (!adding && !file) return;
     setBusy(true);
     try {
-      const entry = await api<Entry>(
-        `entries/${apiId(detail.entry.id)}/files`,
-        remove ? 'DELETE' : 'POST',
-        {
-          path: adding ? newPath : file!.path,
-          text: adding ? newText : draft,
-          executable: adding ? executable : file!.executable,
-        },
-      );
+      const params = { params: { id: detail.entry.id } };
+      const entry = remove
+        ? await call('POST /api/v2/entries/:id/files/remove', { path: file!.path }, params)
+        : await call(
+            'POST /api/v2/entries/:id/files',
+            {
+              path: adding ? newPath : file!.path,
+              text: adding ? newText : draft,
+              executable: adding ? executable : file!.executable,
+            },
+            params,
+          );
       await refresh();
       onRevision(entry.id);
       notify(

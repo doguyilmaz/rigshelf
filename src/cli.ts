@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { backupHelp, runBackupCommand } from './backup-cli';
 import { readImport, setupProject, writeExport } from './cli-operations';
 import { writeDefinition } from './core/definitions';
+import { archiveEntry, editEntry, importLocalSkill } from './core/entries';
 import { readRecord } from './core/local-files';
 import { printable } from './core/machine-ssh';
 import { PresetSchema, ProviderSchema, RecordIdSchema, RuleSchema } from './core/model';
@@ -320,7 +321,7 @@ async function main(): Promise<void> {
         result = await importUpstreamSkill(store, RecordIdSchema.parse(required()), extra);
         break;
       case 'import-local':
-        result = await route(store, 'POST', 'local-import', { path: required() });
+        result = await importLocalSkill(store, { path: required() });
         break;
       case 'trust': {
         result = await route(store, 'POST', `trust/${required()}`, {});
@@ -390,15 +391,12 @@ async function main(): Promise<void> {
         break;
       }
       case 'archive':
-        result = await route(store, 'DELETE', `entries/${required()}`, undefined);
+        result = archiveEntry(store, required());
         break;
       case 'restore': {
         const entry = store.entry(required());
         if (!entry) throw new Error('Entry not found');
-        result = await route(store, 'PATCH', `entries/${entry.id}`, {
-          tags: entry.tags,
-          archived: false,
-        });
+        result = editEntry(store, entry.id, { tags: entry.tags, archived: false });
         break;
       }
       case 'mcp':

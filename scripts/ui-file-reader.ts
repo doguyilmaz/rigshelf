@@ -324,7 +324,7 @@ try {
     deliveredSnapshot = resolve;
   });
   let firstSnapshot = true;
-  await page.route(`**/api/entries/${skill.id}/files/*`, async (route) => {
+  await page.route(`**/api/v2/entries/${skill.id}/files/*`, async (route) => {
     if (firstSnapshot) {
       firstSnapshot = false;
       const response = await route.fetch();
@@ -351,7 +351,7 @@ try {
       ),
   );
   await expect(dialog.locator('.content-preview')).toHaveText('Reference 517');
-  await page.unroute(`**/api/entries/${skill.id}/files/*`);
+  await page.unroute(`**/api/v2/entries/${skill.id}/files/*`);
   await dialog.getByLabel('Search supporting files', { exact: true }).fill('guide-519');
   await dialog.getByRole('button', { name: 'references/guide-519.md', exact: true }).click();
   await expect(dialog.locator('.content-preview')).toContainText('Reference 519');

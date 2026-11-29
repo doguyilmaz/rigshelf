@@ -217,9 +217,9 @@ test('mutations require JSON and malformed input leaves the private store unchan
   const { base, token, store } = await serverFixture();
   const headers = { 'x-rigshelf-token': token };
   expect(
-    (await fetch(`${base}/api/custom`, { method: 'POST', headers, body: 'name=bad' })).status,
+    (await fetch(`${base}/api/v2/custom`, { method: 'POST', headers, body: 'name=bad' })).status,
   ).toBe(415);
-  const response = await fetch(`${base}/api/custom`, {
+  const response = await fetch(`${base}/api/v2/custom`, {
     method: 'POST',
     headers: { ...headers, 'content-type': 'application/json' },
     body: JSON.stringify({ name: 'missing-content' }),
@@ -230,7 +230,7 @@ test('mutations require JSON and malformed input leaves the private store unchan
 
 test('metadata and source content are returned as data and cannot change security response headers', async () => {
   const { base, token } = await serverFixture();
-  const response = await fetch(`${base}/api/custom`, {
+  const response = await fetch(`${base}/api/v2/custom`, {
     method: 'POST',
     headers: { 'x-rigshelf-token': token, 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -553,4 +553,35 @@ test('forced shutdown waits for a link import that is writing to the library aft
       mock.restore();
     }
   }
+});
+
+test('entry routes read a snapshot and its files, archive it and refuse malformed indexes', async () => {
+  const { base, token, store } = await serverFixture();
+  const headers = { 'x-rigshelf-token': token, 'content-type': 'application/json' };
+  const created = (await (
+    await fetch(`${base}/api/v2/custom`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: 'http-guide', description: 'A fixture.', body: 'Steps.' }),
+    })
+  ).json()) as { id: string };
+  const detail = (await (
+    await fetch(`${base}/api/v2/entries/${created.id}`, { headers })
+  ).json()) as { entry: { name: string }; files: { path: string }[] };
+  expect(detail.entry.name).toBe('http-guide');
+  const index = detail.files.findIndex((file) => file.path === 'SKILL.md');
+  const file = (await (
+    await fetch(`${base}/api/v2/entries/${created.id}/files/${index}`, { headers })
+  ).json()) as { path: string; text: string };
+  expect(file.path).toBe('SKILL.md');
+  expect(file.text).toContain('Steps.');
+  expect((await fetch(`${base}/api/v2/entries/${created.id}/files/x`, { headers })).status).toBe(
+    400,
+  );
+  const archived = await fetch(`${base}/api/v2/entries/${created.id}`, {
+    method: 'DELETE',
+    headers: { 'x-rigshelf-token': token },
+  });
+  expect(await archived.json()).toEqual({ archived: true });
+  expect(store.entry(created.id)?.archived).toBe(true);
 });

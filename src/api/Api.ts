@@ -1,6 +1,15 @@
 import { Schema, SchemaTransformation } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import type {
+  CustomSkillInput,
+  EntryDetail,
+  EntryEdit,
+  EntryFile,
+  EntryFileWrite,
+  EntryView,
+  ForkInput,
+} from '../core/entries';
+import type {
   Entry,
   Preset,
   PresetInput,
@@ -370,13 +379,12 @@ export class DefinitionsGroup extends HttpApiGroup.make('definitions').add(
   }),
 ) {}
 
-const SourceId = {
-  id: Schema.String.check(
-    Schema.isMinLength(1),
-    Schema.isMaxLength(200),
-    Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
-  ),
-};
+const RecordId = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(200),
+  Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
+);
+const SourceId = { id: RecordId };
 const SourceSkill = Schema.Struct({ path: Schema.String, name: Schema.String });
 
 /** Saved sources: adding, editing and removing them, and reading the Skills a GitHub source holds. */
@@ -424,6 +432,65 @@ export class SourcesGroup extends HttpApiGroup.make('sources').add(
   }),
 ) {}
 
+const EntryParams = { id: RecordId };
+
+/** Library entries: reading and editing snapshots, their files, and adding custom or local Skills. */
+export class EntriesGroup extends HttpApiGroup.make('entries').add(
+  HttpApiEndpoint.get('detail', '/entries/:id', {
+    params: EntryParams,
+    success: Validated<EntryDetail>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.patch('edit', '/entries/:id', {
+    params: EntryParams,
+    payload: Validated<EntryEdit>(),
+    success: Validated<EntryView>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.delete('archive', '/entries/:id', {
+    params: EntryParams,
+    success: Schema.Struct({ archived: Schema.Literal(true) }),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.delete('purge', '/entries/:id/purge', {
+    params: EntryParams,
+    success: Removed,
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('file', '/entries/:id/files/:index', {
+    params: { id: RecordId, index: Schema.String.check(Schema.isPattern(/^\d{1,9}$/)) },
+    success: Validated<EntryFile>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('writeFile', '/entries/:id/files', {
+    params: EntryParams,
+    payload: Validated<EntryFileWrite>(),
+    success: Validated<Entry>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('removeFile', '/entries/:id/files/remove', {
+    params: EntryParams,
+    payload: Schema.Struct({ path: Schema.String.check(Schema.isMaxLength(4096)) }),
+    success: Validated<Entry>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('createCustom', '/custom', {
+    payload: Validated<CustomSkillInput>(),
+    success: Validated<Entry>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('fork', '/fork', {
+    payload: Validated<ForkInput>(),
+    success: Validated<Entry>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('importLocal', '/local-import', {
+    payload: Schema.Struct({ path: Schema.String.check(Schema.isMaxLength(4096)) }),
+    success: Validated<Entry>(),
+    error: BadRequest,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -440,4 +507,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(SettingsGroup)
   .add(DefinitionsGroup)
   .add(SourcesGroup)
+  .add(EntriesGroup)
   .prefix('/api/v2') {}

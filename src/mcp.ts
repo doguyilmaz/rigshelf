@@ -7,6 +7,7 @@ import type { AiFileInventory } from './core/ai-files';
 import { brand } from './core/brand';
 import { writeDefinition } from './core/definitions';
 import { documentChoices } from './core/document-index';
+import { createCustom, entryFile } from './core/entries';
 import { entryView } from './core/entry-view';
 import {
   type Plan,
@@ -277,9 +278,7 @@ export async function serveMcp(
     'Read one bounded, masked supporting file by its snapshot index. Binary files return metadata only.',
     { id: z.string(), index: z.number().int().min(0), offset: z.number().int().min(0).default(0) },
     async ({ id, index, offset }) => {
-      const file = (await route(store, 'GET', `entries/${id}/files/${index}`, undefined)) as {
-        text: string;
-      };
+      const file = entryFile(store, id, index);
       return output({
         ...file,
         text: file.text.slice(offset, offset + 25000),
@@ -576,7 +575,7 @@ export async function serveMcp(
         body: z.string().max(512 * 1024),
         tags: z.array(z.string()).default([]),
       },
-      async (input) => output(await route(store, 'POST', 'custom', input)),
+      async (input) => output(createCustom(store, input)),
     );
     server.tool(
       'rigshelf_import_skill',

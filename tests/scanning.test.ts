@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { mkdir, rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { editEntry } from '../src/core/entries';
 import { importSkillDirectory, saveSkill } from '../src/core/ingest';
 import type { Source } from '../src/core/model';
 import { createPlan, executePlan } from '../src/core/planner';
@@ -181,7 +182,7 @@ test('rescans preserve archive visibility, custom tags and edited source relatio
   );
   await scan(store, { roots: [project], globals: false, home });
   const entry = store.entries()[0];
-  await route(store, 'PATCH', `entries/${entry.id}`, {
+  editEntry(store, entry.id, {
     tags: ['manually-reviewed'],
     archived: true,
   });

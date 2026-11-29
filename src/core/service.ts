@@ -18,13 +18,10 @@ import { reviewBackup } from './backup-review';
 import { backupRoute } from './backup-routes';
 import type { BackupTransportFactory } from './backup-transport';
 import { connection } from './connection';
-import { contentPreview } from './content-preview';
 import { detectProject } from './detect';
 import { discoverSkills } from './discovery';
 import { documentPlan, projectDocument } from './documents';
-import { entryView } from './entry-view';
 import { guidanceFindings } from './guidance';
-import { createCustomSkill, importSkillDirectory } from './ingest';
 import { readInventoryBaseline } from './inventory-baselines';
 import { machineRoute } from './machine-routes';
 import type { RemoteRunner } from './machine-ssh';
@@ -47,19 +44,9 @@ import { recoverPlan } from './recovery';
 import { readReviewResponse } from './review-response';
 import { checkedProject, hash, now, redact, scanText, slug } from './safety';
 import { sanitizeMcp, scanProgress } from './scanner';
-import { reviseSkill } from './skill-revisions';
 import type { Store } from './store';
 import { checkProject } from './watch';
 
-const CustomSchema = z.object({
-  name: z.string().min(1).max(64),
-  description: z.string().min(1).max(1024),
-  body: z
-    .string()
-    .min(1)
-    .max(512 * 1024),
-  tags: z.array(z.string().max(64)).max(30).default([]),
-});
 /** The large, slowly changing part of the workbench state; served separately with an ETag. */
 export function catalogState(store: Store) {
   const inventory = store.get<AiFileInventory>('global-ai-inventory', 'main');
@@ -166,14 +153,7 @@ export async function route(
     }
     throw new Error('Unknown AI operation.');
   }
-  if (
-    segments[3] &&
-    !(
-      method === 'GET' &&
-      ((resource === 'entries' && action === 'files') ||
-        (resource === 'plans' && action === 'changes'))
-    )
-  )
+  if (segments[3] && !(method === 'GET' && resource === 'plans' && action === 'changes'))
     throw new Error('Invalid API route.');
   if (method === 'POST' && resource === 'discover') return discoverSkills(store, input);
   if (method === 'POST' && resource === 'connection') return connection(input);
@@ -182,115 +162,6 @@ export async function route(
   if (method === 'GET' && resource === 'state' && !id) return state(store);
   if (method === 'GET' && resource === 'scan-history' && id)
     return readInventoryBaseline(store, id);
-  if (method === 'GET' && resource === 'entries' && id && action === 'files') {
-    const index = z.coerce.number().int().min(0).parse(segments[3]);
-    const file = store.fileAt(id, index);
-    if (!file) throw new Error('Snapshot file not found');
-    return {
-      path: file.path,
-      executable: file.executable,
-      ...contentPreview(file.content, 512 * 1024),
-    };
-  }
-  if (method === 'POST' && resource === 'entries' && id && action === 'files') {
-    const entry = store.entry(id);
-    if (!entry?.custom) throw new Error('Fork upstream content before editing its files.');
-    const value = z
-      .object({
-        path: z.string(),
-        text: z.string().max(512 * 1024),
-        executable: z.boolean().default(false),
-      })
-      .parse(input);
-    return reviseSkill(store, id, {
-      file: {
-        path: value.path,
-        content: Buffer.from(value.text).toString('base64'),
-        executable: value.executable,
-      },
-    });
-  }
-  if (method === 'DELETE' && resource === 'entries' && id && action === 'files') {
-    if (!store.entry(id)?.custom)
-      throw new Error('Fork upstream content before editing its files.');
-    const value = z.object({ path: z.string().min(1).max(4096) }).parse(input);
-    return reviseSkill(store, id, { removePath: value.path });
-  }
-  if (method === 'GET' && resource === 'entries' && id && !action) {
-    const entry = store.entry(id);
-    if (!entry) throw new Error('Snapshot no longer exists. Refresh the library.');
-    return {
-      entry: entryView(entry),
-      files: store.fileMetadata(id),
-    };
-  }
-  if (method === 'POST' && resource === 'custom')
-    return createCustomSkill(store, CustomSchema.parse(input));
-  if (method === 'POST' && resource === 'fork') {
-    const value = z
-      .object({
-        fromId: z.string(),
-        name: z.string().max(64).optional(),
-        description: z.string().max(1024).optional(),
-        body: z
-          .string()
-          .max(512 * 1024)
-          .optional(),
-        tags: z.array(z.string().max(64)).optional(),
-      })
-      .parse(input);
-    return reviseSkill(store, value.fromId, value);
-  }
-  if (method === 'POST' && resource === 'local-import') {
-    const value = z.object({ path: z.string().min(1) }).parse(input);
-    return importSkillDirectory(store, value.path, homedir());
-  }
-  if (method === 'PATCH' && resource === 'entries' && id && !action) {
-    const entry = store.entry(id);
-    if (!entry) throw new Error('Entry not found');
-    const value = z
-      .object({
-        tags: z.array(z.string().min(1).max(64)).max(50),
-        sourceId: z.string().optional(),
-        archived: z.boolean().optional(),
-        body: z
-          .string()
-          .max(512 * 1024)
-          .optional(),
-      })
-      .parse(input);
-    if (value.sourceId && !store.get('source', value.sourceId)) throw new Error('Unknown source');
-    entry.tags = value.tags;
-    if (value.archived !== undefined) entry.archived = value.archived;
-    if (value.sourceId) entry.sourceId = value.sourceId;
-    if (value.body !== undefined) {
-      if (!entry.custom || entry.kind !== 'skill')
-        throw new Error('Fork upstream content as a custom skill before editing.');
-      return reviseSkill(store, id, { body: value.body, tags: value.tags });
-    }
-    store.saveEntry(entry);
-    store.event('entry.updated', entry.name);
-    return entryView(entry);
-  }
-  if (method === 'DELETE' && resource === 'entries' && id && (!action || action === 'purge')) {
-    const entry = store.entry(id);
-    if (!entry) throw new Error('Entry not found');
-    if (action === 'purge') {
-      if (
-        !entry.archived ||
-        store.installations().some((location) => location.entryId === id) ||
-        store.planReferences(id)
-      )
-        throw new Error('Only archived, unreferenced snapshots can be permanently deleted.');
-      store.deleteEntry(id);
-      store.event('entry.deleted', entry.name);
-      return { removed: true };
-    }
-    entry.archived = true;
-    store.saveEntry(entry);
-    store.event('entry.archived', `${entry.name}; installed and pinned copies remain available.`);
-    return { archived: true };
-  }
   if (method === 'POST' && resource === 'mcp') {
     const value = z
       .object({
