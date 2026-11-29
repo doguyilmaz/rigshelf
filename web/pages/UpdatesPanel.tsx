@@ -145,8 +145,9 @@ function GroupRow({
         </span>
         <Button
           variant="secondary"
-          disabled={busy || !outdated.length}
+          disabled={busy || !outdated.length || group.kind !== 'skill'}
           onClick={() => onApply(outdated.map((install) => install.path))}
+          title={group.kind === 'skill' ? undefined : t('MCP updates go through project setup.')}
         >
           {t('Update everywhere')}
         </Button>
@@ -203,6 +204,7 @@ export function UpdatesPanel({
   const [diffPath, setDiffPath] = useState<string>();
   const [receipt, setReceipt] = useState<UpdateReceipt>();
   const [showAll, setShowAll] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [showEdited, setShowEdited] = useState(false);
   const check = useMutation({
     mutationFn: () => v2<CheckSummary>('updates/check', {}, { method: 'POST', body: {} }),
@@ -229,7 +231,17 @@ export function UpdatesPanel({
     onSuccess: async (result) => {
       setReceipt(result.items.length ? result : undefined);
       setDiffPath(undefined);
-      notify(t('Updated {{count}} installed copies.', { count: result.items.length }));
+      setConfirming(false);
+      notify(
+        result.failed?.length
+          ? t('Updated {{count}} copies; {{failed}} need attention: {{first}}', {
+              count: result.items.length,
+              failed: result.failed.length,
+              first: result.failed[0].error,
+            })
+          : t('Updated {{count}} installed copies.', { count: result.items.length }),
+        Boolean(result.failed?.length),
+      );
       await invalidateCatalog();
     },
     onError: (error) => notify(error.message, true),
@@ -251,9 +263,11 @@ export function UpdatesPanel({
     onError: (error) => notify(error.message, true),
   });
   const data = list.data;
-  const outdated = data?.groups.flatMap((group) =>
-    group.installs.filter((install) => install.state === 'update').map((install) => install.path),
-  );
+  const outdated = data?.groups
+    .filter((group) => group.kind === 'skill')
+    .flatMap((group) =>
+      group.installs.filter((install) => install.state === 'update').map((install) => install.path),
+    );
   return (
     <section className="rs-inbox-section rs-updates">
       <div className="rs-section-head">
@@ -273,7 +287,9 @@ export function UpdatesPanel({
         </Button>
         <Button
           disabled={!outdated?.length || apply.isPending}
-          onClick={() => outdated && apply.mutate({ paths: outdated })}
+          onClick={() =>
+            outdated && (projectId ? apply.mutate({ paths: outdated }) : setConfirming(true))
+          }
         >
           {projectId ? t('Update this project') : t('Update all')}
         </Button>
@@ -342,6 +358,28 @@ export function UpdatesPanel({
           );
         })()
       )}
+      <ModalPresence>
+        {confirming && outdated && (
+          <Modal
+            title={t('Update {{count}} installed copies?', { count: outdated.length })}
+            onClose={() => setConfirming(false)}
+          >
+            <p>
+              {t(
+                'Each outdated Skill copy is replaced with its latest revision from the same source. Locally edited copies are left alone. You can undo this right after.',
+              )}
+            </p>
+            <div className="modal-actions">
+              <Button variant="secondary" onClick={() => setConfirming(false)}>
+                {t('Cancel')}
+              </Button>
+              <Button disabled={apply.isPending} onClick={() => apply.mutate({ paths: outdated })}>
+                {apply.isPending ? t('Updating…') : t('Update all')}
+              </Button>
+            </div>
+          </Modal>
+        )}
+      </ModalPresence>
       <ModalPresence>
         {diffPath && (
           <DiffView

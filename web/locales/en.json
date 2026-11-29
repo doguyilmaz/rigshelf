@@ -1556,5 +1556,10 @@
   "t3": "t3",
   "Using the {{kit}} kit": "Using the {{kit}} kit",
   "This kind of file is not edited by the Assistant. Change it yourself in the Library.": "This kind of file is not edited by the Assistant. Change it yourself in the Library.",
-  "The proposal is much shorter than the current text. Check that nothing was cut off.": "The proposal is much shorter than the current text. Check that nothing was cut off."
+  "The proposal is much shorter than the current text. Check that nothing was cut off.": "The proposal is much shorter than the current text. Check that nothing was cut off.",
+  "MCP updates go through project setup.": "MCP updates go through project setup.",
+  "Updated {{count}} copies; {{failed}} need attention: {{first}}": "Updated {{count}} copies; {{failed}} need attention: {{first}}",
+  "Update {{count}} installed copies?": "Update {{count}} installed copies?",
+  "Each outdated Skill copy is replaced with its latest revision from the same source. Locally edited copies are left alone. You can undo this right after.": "Each outdated Skill copy is replaced with its latest revision from the same source. Locally edited copies are left alone. You can undo this right after.",
+  "Updating…": "Updating…"
 }

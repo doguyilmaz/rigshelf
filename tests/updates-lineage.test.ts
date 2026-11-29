@@ -160,3 +160,27 @@ test('an update removes files upstream dropped, matches the new snapshot exactly
     aliceNew.id,
   );
 });
+
+test('a batch keeps the copies it updated when one in the middle fails', async () => {
+  const { data, fromAlice, mine, runtime } = await setup();
+  const second = join(data.project, '.claude/skills/shared-name');
+  await mkdir(second, { recursive: true });
+  await writeFile(join(second, 'SKILL.md'), skill('alice v1'));
+  await writeFile(join(second, 'old.md'), 'legacy');
+  data.store.installation({
+    entryId: data.store.installations().find((item) => item.path === fromAlice)!.entryId,
+    projectId: 'app',
+    provider: 'claude',
+    path: second,
+    scope: 'project',
+    lastSeen: new Date().toISOString(),
+  });
+  const receipt = await runtime.runPromise(
+    Updates.use((updates) => updates.apply([fromAlice, mine, second])),
+  );
+  expect(receipt.items.map((item) => item.path)).toEqual([fromAlice, second]);
+  expect(receipt.failed?.map((item) => item.path)).toEqual([mine]);
+  expect(data.store.get('update-receipt', receipt.id)).toBeTruthy();
+  await runtime.runPromise(Updates.use((updates) => updates.undo(receipt.id)));
+  expect(await readFile(join(second, 'SKILL.md'), 'utf8')).toBe(skill('alice v1'));
+});

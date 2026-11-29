@@ -1556,5 +1556,10 @@
   "t3": "T3 Code",
   "Using the {{kit}} kit": "{{kit}} kiti kullanılıyor",
   "This kind of file is not edited by the Assistant. Change it yourself in the Library.": "Asistan bu tür dosyaları düzenlemez. Library’de kendin değiştir.",
-  "The proposal is much shorter than the current text. Check that nothing was cut off.": "Öneri mevcut metinden çok daha kısa. Bir şeyin kesilmediğinden emin ol."
+  "The proposal is much shorter than the current text. Check that nothing was cut off.": "Öneri mevcut metinden çok daha kısa. Bir şeyin kesilmediğinden emin ol.",
+  "MCP updates go through project setup.": "MCP güncellemeleri proje kurulumu üzerinden yapılır.",
+  "Updated {{count}} copies; {{failed}} need attention: {{first}}": "{{count}} kopya güncellendi; {{failed}} tanesi ilgi bekliyor: {{first}}",
+  "Update {{count}} installed copies?": "{{count}} yüklü kopya güncellensin mi?",
+  "Each outdated Skill copy is replaced with its latest revision from the same source. Locally edited copies are left alone. You can undo this right after.": "Her eski skill kopyası aynı kaynaktaki en son sürümle değiştirilir. Yerelde düzenlenmiş kopyalara dokunulmaz. Hemen ardından geri alabilirsin.",
+  "Updating…": "Güncelleniyor…"
 }

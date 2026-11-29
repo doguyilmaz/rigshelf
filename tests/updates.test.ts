@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Effect, Layer, ManagedRuntime } from 'effect';
+import { Layer, ManagedRuntime } from 'effect';
 import { saveSkill } from '../src/core/ingest';
 import type { Source } from '../src/core/model';
 import { Catalog } from '../src/services/Catalog';
@@ -108,10 +108,9 @@ test('updates an outdated copy in place and undoes it from the receipt', async (
 
 test('refuses to overwrite a locally edited copy unless confirmed, and shows the diff first', async () => {
   const { runtime, editedPath } = await setup();
-  const refused = await runtime.runPromise(
-    Updates.use((updates) => updates.apply([editedPath])).pipe(Effect.flip),
-  );
-  expect(refused.message).toContain('edited locally');
+  const refused = await runtime.runPromise(Updates.use((updates) => updates.apply([editedPath])));
+  expect(refused.items).toHaveLength(0);
+  expect(refused.failed?.[0]?.error).toContain('edited locally');
   const diff = await runtime.runPromise(Updates.use((updates) => updates.diff(editedPath)));
   expect(diff.state).toBe('edited');
   expect(diff.hunks.flatMap((hunk) => hunk.lines).some((line) => line._tag === 'Insert')).toBe(

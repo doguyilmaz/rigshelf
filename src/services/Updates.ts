@@ -56,6 +56,8 @@ export interface UpdateReceipt {
   id: string;
   createdAt: string;
   items: { path: string; entryBefore: string; entryAfter: string; changes: FileChange[] }[];
+  /** Copies that could not be updated; the others in the batch are kept and can be undone. */
+  failed?: { path: string; error: string }[];
   undone?: boolean;
 }
 
@@ -143,24 +145,38 @@ export class Updates extends Context.Service<
       ) {
         const receipt: UpdateReceipt = { id: randomUUID(), createdAt: now(), items: [] };
         const index = installIndex();
+        const failed: { path: string; error: string }[] = [];
         for (const path of new Set(paths)) {
+          const skip = (error: string) => failed.push({ path, error });
           const found = index.get(path);
-          if (!found) return yield* fail(`Not an installed Skill Rigshelf knows: ${path}`);
+          if (!found) {
+            skip('Not an installed Skill Rigshelf knows.');
+            continue;
+          }
           const { group, install } = found;
-          if (group.kind !== 'skill')
-            return yield* fail(`${group.name}: MCP updates go through project setup.`);
+          if (group.kind !== 'skill') {
+            skip(`${group.name}: MCP updates go through project setup.`);
+            continue;
+          }
           if (install.state === 'current') continue;
-          if (install.state === 'edited' && !options.force)
-            return yield* fail(`${group.name} was edited locally. Review the diff, then confirm.`);
-          if (!group.latestId) return yield* fail(`${group.name} has no upstream revision.`);
+          if (install.state === 'edited' && !options.force) {
+            skip(`${group.name} was edited locally. Review the diff, then confirm.`);
+            continue;
+          }
+          if (!group.latestId) {
+            skip(`${group.name} has no upstream revision.`);
+            continue;
+          }
           const files = store.files(group.latestId);
-          if (!files.some((file) => file.path === 'SKILL.md'))
-            return yield* fail(`${group.name}: the latest snapshot has no SKILL.md.`);
+          if (!files.some((file) => file.path === 'SKILL.md')) {
+            skip(`${group.name}: the latest snapshot has no SKILL.md.`);
+            continue;
+          }
           const changes: FileChange[] = [];
           const projectPath = install.projectId
             ? store.get<Project>('project', install.projectId)?.path
             : undefined;
-          yield* Effect.tryPromise({
+          const written = yield* Effect.tryPromise({
             try: async () => {
               // Aliased installs resolve to their real folder; it must stay in home or the project.
               const directory = await realpath(install.path);
@@ -202,7 +218,19 @@ export class Updates extends Context.Service<
               fail(
                 `${group.name}: could not write ${install.path}. ${error instanceof Error ? error.message : ''}`,
               ),
-          });
+          }).pipe(Effect.result);
+          if (written._tag === 'Failure') {
+            skip(written.failure.message);
+            // Files written before the failure stay undoable; the install keeps its old revision.
+            if (changes.length)
+              receipt.items.push({
+                path: install.path,
+                entryBefore: install.entryId,
+                entryAfter: install.entryId,
+                changes,
+              });
+            continue;
+          }
           const installation = store.installations().find((item) => item.path === install.path);
           if (installation)
             store.installation({ ...installation, entryId: group.latestId, lastSeen: now() });
@@ -213,6 +241,8 @@ export class Updates extends Context.Service<
             changes,
           });
         }
+        if (failed.length) receipt.failed = failed;
+
         if (receipt.items.length) {
           store.put('update-receipt', receipt);
           const old = store
