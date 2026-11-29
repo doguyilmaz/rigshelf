@@ -1,0 +1,140 @@
+import { useMutation } from '@tanstack/react-query';
+import { type ReactNode, useState } from 'react';
+import type { Project } from '../../src/core/model';
+import type { AssetSummary } from '../../src/services/asset-model';
+import type { InstallResult } from '../../src/services/Installer';
+import { invalidateCatalog, v2 } from '../app/client';
+import { Button, Modal } from '../components';
+import { t } from '../i18n';
+import { Select } from '../Select';
+
+const agentChoices = [
+  { id: 'claude', label: 'Claude Code' },
+  { id: 'codex', label: 'Codex, OpenCode, Antigravity (.agents)' },
+  { id: 'kiro', label: 'Kiro' },
+  { id: 'grok', label: 'Grok' },
+];
+
+export function InstallDialog({
+  asset,
+  projects,
+  onClose,
+  notify,
+}: {
+  asset: AssetSummary;
+  projects: Project[];
+  onClose: () => void;
+  notify: (text: string, error?: boolean) => void;
+}): ReactNode {
+  const [scope, setScope] = useState<'project' | 'global'>('project');
+  const [projectId, setProjectId] = useState(asset.projectIds[0] ?? projects[0]?.id ?? '');
+  const [agents, setAgents] = useState<string[]>(['claude', 'codex']);
+  const [result, setResult] = useState<InstallResult>();
+  const install = useMutation({
+    mutationFn: (overwrite: boolean) =>
+      v2<InstallResult>(
+        'install/skill',
+        {},
+        {
+          method: 'POST',
+          body: {
+            entryId: asset.entryId,
+            target: { scope, projectId: scope === 'project' ? projectId : undefined, agents },
+            overwrite,
+          },
+        },
+      ),
+    onSuccess: async (value) => {
+      setResult(value);
+      await invalidateCatalog();
+      if (!value.conflicts.length) {
+        notify(
+          value.written.length
+            ? t('Installed {{name}} in {{count}} folders.', {
+                name: asset.name,
+                count: value.written.length,
+              })
+            : t('{{name}} is already installed there.', { name: asset.name }),
+        );
+        onClose();
+      }
+    },
+    onError: (error) => notify(error.message, true),
+  });
+  return (
+    <Modal
+      title={t('Install {{name}}', { name: asset.name })}
+      subtitle={asset.description}
+      onClose={onClose}
+    >
+      <fieldset className="rs-scope">
+        <legend>{t('Where')}</legend>
+        <label>
+          <input type="radio" checked={scope === 'project'} onChange={() => setScope('project')} />
+          {t('One project')}
+        </label>
+        <label>
+          <input type="radio" checked={scope === 'global'} onChange={() => setScope('global')} />
+          {t('Every project (global)')}
+        </label>
+      </fieldset>
+      {scope === 'project' && (
+        <Select
+          label={t('Project')}
+          value={projectId}
+          searchable
+          onValueChange={setProjectId}
+          options={projects
+            .map((project) => ({ value: project.id, label: project.name }))
+            .sort((left, right) => left.label.localeCompare(right.label))}
+        />
+      )}
+      <fieldset className="rs-scope">
+        <legend>{t('Agents')}</legend>
+        {agentChoices.map((agent) => (
+          <label key={agent.id}>
+            <input
+              type="checkbox"
+              checked={agents.includes(agent.id)}
+              onChange={(event) =>
+                setAgents((current) =>
+                  event.target.checked
+                    ? [...current, agent.id]
+                    : current.filter((value) => value !== agent.id),
+                )
+              }
+            />
+            {agent.label}
+          </label>
+        ))}
+      </fieldset>
+      {result?.conflicts.length ? (
+        <div className="rs-attention" role="alert">
+          <span>
+            {t('A different copy already exists in {{count}} folders. Replace it?', {
+              count: result.conflicts.length,
+            })}
+          </span>
+          <Button
+            variant="secondary"
+            disabled={install.isPending}
+            onClick={() => install.mutate(true)}
+          >
+            {t('Replace')}
+          </Button>
+        </div>
+      ) : null}
+      <div className="modal-actions">
+        <Button variant="secondary" onClick={onClose}>
+          {t('Cancel')}
+        </Button>
+        <Button
+          disabled={install.isPending || !agents.length || (scope === 'project' && !projectId)}
+          onClick={() => install.mutate(false)}
+        >
+          {install.isPending ? t('Installing…') : t('Install')}
+        </Button>
+      </div>
+    </Modal>
+  );
+}

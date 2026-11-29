@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Conversation } from '../../src/services/ai/Assistant';
 import type { AssetPage, AssetSummary } from '../../src/services/asset-model';
 import { v2 } from '../app/client';
+import { ATTACH_KEY } from '../assistant/attach';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
 import { CreateProposal, EditProposal } from '../assistant/Proposals';
 import { parseReply, streamChat } from '../assistant/stream';
@@ -11,8 +12,6 @@ import { Button, SearchBox, Spinner } from '../components';
 import { t } from '../i18n';
 import type { PageProps } from '../main';
 import { Select } from '../Select';
-
-export const ATTACH_KEY = 'rigshelf-assistant-attach';
 
 const starters = [
   'Which of my Skills fit this project, and which are missing?',

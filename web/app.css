@@ -1434,3 +1434,45 @@ body {
     grid-template-columns: 1fr;
   }
 }
+.rs-asset-item {
+  position: relative;
+}
+.rs-row-actions {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 120ms ease;
+}
+.rs-asset-item:hover .rs-row-actions,
+.rs-row-actions:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .rs-row-actions {
+    position: static;
+    opacity: 1;
+    transform: none;
+    box-shadow: none;
+  }
+}
+.rs-improve {
+  display: flex;
+  gap: 8px;
+}
+.rs-improve input {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: inherit;
+}

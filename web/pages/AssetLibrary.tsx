@@ -5,12 +5,14 @@ import type { AssetKind, AssetPage, AssetSummary } from '../../src/services/asse
 import type { Shelf } from '../../src/services/shelves';
 import { api } from '../api';
 import { v2 } from '../app/client';
+import { attachForAssistant } from '../assistant/attach';
 import { Button, Modal, SearchBox, Spinner } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import type { PageProps } from '../main';
 import { Select } from '../Select';
 import { AssetRow, kindLabels } from './AssetRow';
+import { InstallDialog } from './InstallDialog';
 
 const EntryDetail = lazy(() =>
   import('./EntryDetail').then((module) => ({ default: module.EntryDetail })),
@@ -72,6 +74,11 @@ export function AssetLibrary(props: PageProps): ReactNode {
   const [query, setQuery] = useState(filters.q);
   const [open, setOpen] = useState<AssetSummary>();
   const [adding, setAdding] = useState(false);
+  const [installing, setInstalling] = useState<AssetSummary>();
+  const ask = (asset: AssetSummary) => {
+    attachForAssistant(asset.id);
+    props.navigate('assistant');
+  };
   useEffect(() => {
     const timer = setTimeout(() => setFilters((value) => ({ ...value, q: query })), 160);
     return () => clearTimeout(timer);
@@ -259,6 +266,8 @@ export function AssetLibrary(props: PageProps): ReactNode {
                     asset={asset}
                     projects={state.projects}
                     onOpen={() => setOpen(asset)}
+                    onInstall={() => setInstalling(asset)}
+                    onAsk={() => ask(asset)}
                   />
                 ))}
               </ul>
@@ -286,7 +295,12 @@ export function AssetLibrary(props: PageProps): ReactNode {
       <ModalPresence>
         {open?.documentId && (
           <Suspense fallback={null}>
-            <DocumentPanel asset={open} onClose={() => setOpen(undefined)} notify={notify} />
+            <DocumentPanel
+              asset={open}
+              onClose={() => setOpen(undefined)}
+              notify={notify}
+              onAsk={() => ask(open)}
+            />
           </Suspense>
         )}
       </ModalPresence>
@@ -302,6 +316,16 @@ export function AssetLibrary(props: PageProps): ReactNode {
               </Modal>
             ) : null;
           })()}
+      </ModalPresence>
+      <ModalPresence>
+        {installing && (
+          <InstallDialog
+            asset={installing}
+            projects={state.projects}
+            notify={notify}
+            onClose={() => setInstalling(undefined)}
+          />
+        )}
       </ModalPresence>
       <ModalPresence>
         {adding && (

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { History, Save } from 'lucide-react';
+import { History, MessageSquare, Save, WandSparkles } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
 import type { DocumentContent } from '../../src/services/Documents';
@@ -19,10 +19,12 @@ export function DocumentPanel({
   asset,
   onClose,
   notify,
+  onAsk,
 }: {
   asset: AssetSummary;
   onClose: () => void;
   notify: (text: string, error?: boolean) => void;
+  onAsk?: () => void;
 }): ReactNode {
   const document = useQuery({
     queryKey: ['document', asset.id],
@@ -30,6 +32,29 @@ export function DocumentPanel({
   });
   const [draft, setDraft] = useState<string>();
   const [showBackups, setShowBackups] = useState(false);
+  const [instruction, setInstruction] = useState('');
+  const [improving, setImproving] = useState(false);
+  const improve = useMutation({
+    mutationFn: () =>
+      v2<{ text: string }>(
+        'ai/fix',
+        {},
+        {
+          method: 'POST',
+          body: {
+            text: draft ?? '',
+            instruction: instruction || undefined,
+            kind: kindNames[asset.kind],
+          },
+        },
+      ),
+    onSuccess: (result) => {
+      setDraft(result.text);
+      setImproving(false);
+      notify('Review the rewrite, then save or discard it.');
+    },
+    onError: (error) => notify(error.message, true),
+  });
   useEffect(() => {
     if (document.data) setDraft(document.data.content);
   }, [document.data]);
@@ -104,6 +129,16 @@ export function DocumentPanel({
             <Button variant="ghost" onClick={() => setShowBackups((value) => !value)}>
               <History size={15} /> {t('Earlier versions')}
             </Button>
+            {document.data.editable && (
+              <Button variant="ghost" onClick={() => setImproving((value) => !value)}>
+                <WandSparkles size={15} /> {t('Improve with AI')}
+              </Button>
+            )}
+            {onAsk && (
+              <Button variant="ghost" onClick={onAsk}>
+                <MessageSquare size={15} /> {t('Ask the assistant')}
+              </Button>
+            )}
             <span className="rs-spacer" />
             {dirty && (
               <Button variant="secondary" onClick={() => setDraft(document.data.content)}>
@@ -117,6 +152,25 @@ export function DocumentPanel({
               <Save size={15} /> {save.isPending ? t('Saving…') : t('Save')}
             </Button>
           </div>
+          {improving && (
+            <form
+              className="rs-improve"
+              onSubmit={(event) => {
+                event.preventDefault();
+                improve.mutate();
+              }}
+            >
+              <input
+                value={instruction}
+                placeholder={t('What should change? Leave empty for a general cleanup.')}
+                aria-label={t('Instruction for the rewrite')}
+                onChange={(event) => setInstruction(event.target.value)}
+              />
+              <Button type="submit" disabled={improve.isPending}>
+                {improve.isPending ? t('Rewriting…') : t('Rewrite')}
+              </Button>
+            </form>
+          )}
           {showBackups && (
             <div className="rs-backups">
               {backups.isPending ? (

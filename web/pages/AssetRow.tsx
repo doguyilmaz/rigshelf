@@ -2,9 +2,11 @@ import {
   BookOpenText,
   Bot,
   Brain,
+  Download,
   FileText,
   Link2,
   type LucideIcon,
+  MessageSquare,
   Plug,
   Puzzle,
   ScrollText,
@@ -75,14 +77,18 @@ export function AssetRow({
   asset,
   projects,
   onOpen,
+  onInstall,
+  onAsk,
 }: {
   asset: AssetSummary;
   projects: Project[];
   onOpen: () => void;
+  onInstall?: () => void;
+  onAsk?: () => void;
 }): ReactNode {
   const Icon = kindIcons[asset.kind];
   return (
-    <li>
+    <li className="rs-asset-item">
       <button type="button" className="rs-asset" onClick={onOpen} data-kind={asset.kind}>
         <span className="rs-asset-icon" title={t(kindNames[asset.kind])}>
           <Icon size={16} aria-hidden />
@@ -107,6 +113,32 @@ export function AssetRow({
           </small>
         </span>
       </button>
+      {(onInstall || onAsk) && (
+        <span className="rs-row-actions">
+          {onInstall && asset.kind === 'skill' && asset.entryId && (
+            <button
+              type="button"
+              className="rs-icon-button"
+              aria-label={t('Install {{name}}', { name: asset.name })}
+              title={t('Install in a project or globally')}
+              onClick={onInstall}
+            >
+              <Download size={15} />
+            </button>
+          )}
+          {onAsk && (
+            <button
+              type="button"
+              className="rs-icon-button"
+              aria-label={t('Ask the assistant about {{name}}', { name: asset.name })}
+              title={t('Ask the assistant')}
+              onClick={onAsk}
+            >
+              <MessageSquare size={15} />
+            </button>
+          )}
+        </span>
+      )}
     </li>
   );
 }
