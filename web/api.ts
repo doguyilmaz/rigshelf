@@ -67,6 +67,33 @@ export async function api<T>(
     );
   return data as T;
 }
+type CatalogState = Pick<
+  AppState,
+  'entries' | 'installations' | 'globalAiFiles' | 'globalAiWarnings'
+>;
+let catalogCache: { tag: string; value: CatalogState } | undefined;
+
+/** The large catalog part of the state; re-downloaded only when the server reports a change. */
+export async function catalogState(): Promise<CatalogState> {
+  const response = await fetch('/api/state/catalog', {
+    headers: {
+      'x-rigshelf-token': accessToken(),
+      ...(catalogCache ? { 'if-none-match': catalogCache.tag } : {}),
+    },
+  });
+  if (response.status === 304 && catalogCache) return catalogCache.value;
+  const data: unknown = await response.json();
+  if (!response.ok)
+    throw new Error(
+      data && typeof data === 'object' && 'error' in data
+        ? String(data.error)
+        : `Request failed (${response.status})`,
+    );
+  const tag = response.headers.get('etag');
+  catalogCache = tag ? { tag, value: data as CatalogState } : undefined;
+  return data as CatalogState;
+}
+
 export function apiId(value: string): string {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)) throw new Error('Invalid record identifier.');
   return encodeURIComponent(value);

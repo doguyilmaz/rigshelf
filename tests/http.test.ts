@@ -201,7 +201,16 @@ test('local HTTP rejects foreign origins and missing tokens, while the app sessi
   expect(response.status).toBe(200);
   expect(response.headers.get('access-control-allow-origin')).toBeNull();
   expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
-  expect(((await response.json()) as { entries: unknown[] }).entries).toEqual([]);
+  expect((await response.json()) as object).not.toHaveProperty('entries');
+  const catalog = await fetch(`${base}/api/state/catalog`, {
+    headers: { 'x-rigshelf-token': token },
+  });
+  const tag = catalog.headers.get('etag')!;
+  expect(((await catalog.json()) as { entries: unknown[] }).entries).toEqual([]);
+  const unchanged = await fetch(`${base}/api/state/catalog`, {
+    headers: { 'x-rigshelf-token': token, 'if-none-match': tag },
+  });
+  expect(unchanged.status).toBe(304);
 });
 
 test('mutations require JSON and malformed input leaves the private store unchanged', async () => {

@@ -11,7 +11,7 @@ import { createPlan, executePlan, managedBlock } from '../src/core/planner';
 import { effectiveRules, recommend } from '../src/core/recommend';
 import { checkedProject, hash, safeRelative } from '../src/core/safety';
 import { sanitizeMcp, scan } from '../src/core/scanner';
-import { route, state } from '../src/core/service';
+import { catalogState, route, state } from '../src/core/service';
 import { checkProject } from '../src/core/watch';
 import { fixture, sampleSkill } from './helpers';
 
@@ -656,7 +656,7 @@ describe('portability, credentials and automation', () => {
       expect(visible.entry.mcp).toBeUndefined();
       expect(visible.entry.body).not.toContain('private-fixture');
       if (mcp.url) expect(visible.entry.body).toContain('mode=public');
-      expect(JSON.stringify(state(store))).not.toContain('private-fixture');
+      expect(JSON.stringify([state(store), catalogState(store)])).not.toContain('private-fixture');
       await expect(createPlan(store, request(project, [legacy.id]))).rejects.toThrow(
         'environment placeholders',
       );

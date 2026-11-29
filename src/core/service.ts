@@ -72,15 +72,27 @@ const CustomSchema = z.object({
     .max(512 * 1024),
   tags: z.array(z.string().max(64)).max(30).default([]),
 });
+/** The large, slowly changing part of the workbench state; served separately with an ETag. */
+export function catalogState(store: Store) {
+  const inventory = store.get<AiFileInventory>('global-ai-inventory', 'main');
+  return {
+    entries: store.entries(true),
+    installations: store.installations(),
+    globalAiFiles: inventory?.files || [],
+    globalAiWarnings: inventory?.warnings || [],
+  };
+}
+
+/** Changes whenever `catalogState` would return something different. */
+export function catalogStateTag(store: Store): string {
+  return `"${hash(store.fingerprint(['global-ai-inventory']))}"`;
+}
+
 export function state(store: Store): unknown {
   const rules = store.list<Rule>('rule');
   return {
-    entries: store.entries(true),
     sources: store.sources(),
     projects: store.projects(),
-    globalAiFiles: store.get<AiFileInventory>('global-ai-inventory', 'main')?.files || [],
-    globalAiWarnings: store.get<AiFileInventory>('global-ai-inventory', 'main')?.warnings || [],
-    installations: store.installations(),
     presets: store.list('preset'),
     rules,
     ruleFindings: rules
@@ -179,7 +191,9 @@ export async function route(
     throw new Error('Invalid API route.');
   if (method === 'POST' && resource === 'discover') return discoverSkills(store, input);
   if (method === 'POST' && resource === 'connection') return connection(input);
-  if (method === 'GET' && resource === 'state') return state(store);
+  if (method === 'GET' && resource === 'state' && id === 'catalog' && segments.length === 2)
+    return catalogState(store);
+  if (method === 'GET' && resource === 'state' && !id) return state(store);
   if (method === 'GET' && resource === 'scan') return scanProgress;
   if (method === 'GET' && resource === 'scan-history')
     return id ? readInventoryBaseline(store, id) : inventoryHistory(store);

@@ -11,7 +11,7 @@ import { DefinitionConflict } from './core/definitions';
 import type { RemoteRunner } from './core/machine-ssh';
 import { inside } from './core/safety';
 import { inventoryScan } from './core/scan-lifecycle';
-import { route } from './core/service';
+import { catalogState, catalogStateTag, route } from './core/service';
 import type { Store } from './core/store';
 import type { AiDriver } from './platform/ai-runner';
 import { devBuild } from './platform/dev-build';
@@ -203,6 +203,12 @@ export function startServer(
             { status: 500, headers },
           );
         }
+      }
+      if (url.pathname === '/api/state/catalog' && request.method === 'GET') {
+        const tag = catalogStateTag(store);
+        if (request.headers.get('if-none-match') === tag)
+          return new Response(null, { status: 304, headers: { ...headers, ETag: tag } });
+        return Response.json(catalogState(store), { headers: { ...headers, ETag: tag } });
       }
       try {
         const input: unknown = hasBody ? await readJson(request) : undefined;

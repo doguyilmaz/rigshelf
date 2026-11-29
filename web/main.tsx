@@ -3,7 +3,7 @@ import { ArrowUpRight, Check, FolderOpen, Settings2, X } from 'lucide-react';
 import React, { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { brand } from '../src/core/brand';
-import { type AppState, api } from './api';
+import { type AppState, api, catalogState } from './api';
 import { invalidateCatalog, queryClient } from './app/client';
 import { navigation, Sidebar } from './app/Sidebar';
 import { applyAppearance } from './app/theme';
@@ -150,7 +150,11 @@ function App(): ReactNode {
     return () => window.removeEventListener('rigshelf-discard', handle);
   }, []);
   const refresh = useCallback(async () => {
-    const data = await api<AppState>('state');
+    const [core, catalog] = await Promise.all([
+      api<Omit<AppState, keyof Awaited<ReturnType<typeof catalogState>>>>('state'),
+      catalogState(),
+    ]);
+    const data: AppState = { ...core, ...catalog };
     setState(data);
     setError('');
     // While a scan runs, state is polled every 1.5s; refresh the catalog views once it ends.
