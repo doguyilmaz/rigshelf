@@ -7,17 +7,21 @@ export interface ChatMessage {
 
 export interface CliInvocation {
   args: string[];
-  /** Extra environment for this run, such as a deny-all tool policy. */
+  /** Extra environment for this run. */
   env?: Record<string, string>;
+  /** Files written into the private run folder first, such as a deny-all tool policy. */
+  files?: Record<string, string>;
   stdin?: string;
   /** Returns the text a stdout line contributes, or undefined to skip it. */
   parse?: (line: string) => string | undefined;
 }
 
 const MAX_PROMPT = 400_000;
+/** Linux caps one argv string at 128 KiB; prompts passed as arguments stay well below it. */
+const MAX_ARGV_PROMPT = 60_000;
 
 /** CLI runners are stateless, so the whole conversation travels in one prompt. */
-export function transcript(messages: ChatMessage[], system?: string): string {
+export function transcript(messages: ChatMessage[], system?: string, limit = MAX_PROMPT): string {
   const turns = messages
     .map((message) => `${message.role === 'user' ? 'User' : 'Assistant'}:\n${message.content}`)
     .join('\n\n');
@@ -26,7 +30,7 @@ export function transcript(messages: ChatMessage[], system?: string): string {
     : messages.length === 1
       ? messages[0].content
       : `${turns}\n\nAssistant:`;
-  return prompt.length > MAX_PROMPT ? prompt.slice(prompt.length - MAX_PROMPT) : prompt;
+  return prompt.length > limit ? prompt.slice(prompt.length - limit) : prompt;
 }
 
 function json(line: string): Record<string, unknown> | undefined {
@@ -85,7 +89,12 @@ export function cliInvocation(
   messages: ChatMessage[],
   system: string,
 ): CliInvocation {
-  const prompt = transcript(messages, providerId === 'claude-cli' ? undefined : system);
+  const viaStdin = providerId === 'claude-cli' || providerId === 'codex-cli';
+  const prompt = transcript(
+    messages,
+    providerId === 'claude-cli' ? undefined : system,
+    viaStdin ? MAX_PROMPT : MAX_ARGV_PROMPT,
+  );
   const withModel = (flag: string) => (model ? [flag, model] : []);
   switch (providerId) {
     case 'claude-cli':
@@ -131,6 +140,18 @@ export function cliInvocation(
       return {
         args: ['run', ...withModel('-m'), '--format', 'json', prompt],
         parse: opencodeParser,
+        files: {
+          'opencode.json': JSON.stringify({
+            $schema: 'https://opencode.ai/config.json',
+            permission: {
+              edit: 'deny',
+              bash: 'deny',
+              webfetch: 'deny',
+              external_directory: 'deny',
+            },
+            tools: { write: false, edit: false, bash: false, patch: false, webfetch: false },
+          }),
+        },
       };
     case 'agy-cli':
       return {
@@ -140,9 +161,13 @@ export function cliInvocation(
           ...withModel('--model'),
           '--output-format',
           'text',
-          '--mode',
-          'plan',
+          '--sandbox',
           '--disable-slash-commands',
+          '--settings',
+          JSON.stringify({
+            toolPermission: 'strict',
+            permissions: { allow: [], deny: ['command(*)'] },
+          }),
         ],
       };
     case 'grok-cli':
@@ -190,6 +215,8 @@ export async function* runCli(
   cwd: string,
   signal?: AbortSignal,
 ): AsyncGenerator<string> {
+  for (const [name, content] of Object.entries(invocation.files ?? {}))
+    await Bun.write(`${cwd}/${name}`, content);
   const child = Bun.spawn([command, ...invocation.args], {
     cwd,
     env: { ...cliEnvironment(), ...invocation.env },

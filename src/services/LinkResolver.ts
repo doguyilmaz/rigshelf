@@ -42,6 +42,8 @@ export interface AddResult {
 }
 
 const MAX_LINES = 60;
+/** Pinned so a search never runs an unreviewed release; it receives no keys or tokens. */
+const SKILLS_CLI = 'skills@1.9.1';
 const MAX_CANDIDATES_PER_LINE = 40;
 const AWESOME_LIMIT = 80;
 const fail = (message: string) => new LinkError({ message });
@@ -156,11 +158,17 @@ export class LinkResolver extends Context.Service<
 
       const skillsFind = (query: string) =>
         Effect.promise(async () => {
-          const child = Bun.spawn(['bunx', 'skills', 'find', query], {
+          const child = Bun.spawn(['bunx', SKILLS_CLI, 'find', query], {
             stdout: 'pipe',
             stderr: 'ignore',
             stdin: 'ignore',
-            env: { ...process.env, NO_COLOR: '1', CI: '1' },
+            env: {
+              PATH: process.env.PATH ?? '',
+              HOME: process.env.HOME ?? '',
+              TMPDIR: process.env.TMPDIR ?? '/tmp',
+              NO_COLOR: '1',
+              CI: '1',
+            },
           });
           const timer = setTimeout(() => child.kill(), 25_000);
           const output = await new Response(child.stdout).text().catch(() => '');
