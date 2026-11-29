@@ -35,6 +35,10 @@ Rigshelf already covers a long request ledger (R01–R50 below), but daily use i
 7. **Settings and coverage** — settings with defaults, discovery gaps from the coverage audit (T3, AIMS, Kiro, Grok, agy, OpenCode, Ollama, others).
 8. **Polish** — UI test suites rewritten per screen, docs, README, site sync.
 
+## Design review
+
+The interface was checked against these skills: `frontend-design` (direction and tokens), `emil-design-eng` (press feedback, easing, soft surfaces), `web-design-guidelines` (labels, focus, long-list rendering, placeholders, confirmation before deleting, `theme-color`), `ui-ux-pro-max` (pre-delivery checklist, 44px touch targets; its landing-page style suggestion was not adopted for a daily tool), `theme-factory` (accent palettes: Arctic Frost, Ocean Depths, Golden Hour, Desert Rose; neutral stays default), `break-ui` (worst-case names, scripts, counts and empty states; no overflow at 390px), `review-animations` (removed the per-navigation page fade, anchored the attach popover), `apple-design` (translucent narrow-screen bar, `prefers-contrast` and `prefers-reduced-transparency`), and `interface-design` + `better-ui` (one-surface sidebar, inset inputs, hover only on hover-capable pointers, icon stroke matched to text). New skills were looked up with `find-skills` (`bunx skills find`).
+
 ## Later (not built now)
 
 Export/import improvements, optional database, offline-first sync with an open-source sync engine, a global overnight-run skill.
