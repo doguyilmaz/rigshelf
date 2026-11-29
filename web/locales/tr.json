@@ -1565,5 +1565,12 @@
   "Runs agy with strict tool permissions; file and shell tools are refused.": "agy’yi katı araç izinleriyle çalıştırır; dosya ve kabuk araçları reddedilir.",
   "Runs one headless Grok prompt with tools set to never ask. Not yet verified with a live reply.": "Tek bir başsız Grok istemi çalıştırır, araçlar hiç sormayacak şekilde ayarlıdır. Henüz canlı bir yanıtla doğrulanmadı.",
   "Runs Kiro without trusting any tools. Not yet verified with a live reply.": "Kiro’yu hiçbir araca güvenmeden çalıştırır. Henüz canlı bir yanıtla doğrulanmadı.",
-  "Uses your Gemini CLI login. Not yet verified with a live reply.": "Gemini CLI oturumunu kullanır. Henüz canlı bir yanıtla doğrulanmadı."
+  "Uses your Gemini CLI login. Not yet verified with a live reply.": "Gemini CLI oturumunu kullanır. Henüz canlı bir yanıtla doğrulanmadı.",
+  "Copied to {{path}}.": "{{path}} konumuna kopyalandı.",
+  "Copy {{name}} to a project": "{{name}} öğesini bir projeye kopyala",
+  "Replace the file if the project already has a different one": "Projede farklı bir dosya varsa onu değiştir",
+  "Copying…": "Kopyalanıyor…",
+  "Copy to a project": "Bir projeye kopyala",
+  "Category": "Kategori",
+  "Detect from its text": "Metninden anla"
 }

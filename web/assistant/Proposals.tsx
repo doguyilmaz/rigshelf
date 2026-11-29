@@ -156,6 +156,12 @@ export function CreateProposal({
   );
   const [projectId, setProjectId] = useState(defaultProject ?? projects[0]?.id ?? '');
   const [agents, setAgents] = useState<string[]>(['claude', 'codex']);
+  const [shelf, setShelf] = useState('auto');
+  const shelves = useQuery({
+    queryKey: ['shelves'],
+    queryFn: () => v2<{ id: string; label: string }[]>('shelves'),
+    staleTime: Infinity,
+  });
   const create = useMutation({
     mutationFn: () =>
       v2<{ entryId: string; installed: string[] }>(
@@ -165,6 +171,7 @@ export function CreateProposal({
           method: 'POST',
           body: {
             ...proposal,
+            tags: shelf === 'auto' ? proposal.tags : [...proposal.tags, `shelf:${shelf}`],
             install:
               scope === 'library'
                 ? undefined
@@ -211,6 +218,15 @@ export function CreateProposal({
             onClose={() => setOpen(false)}
           >
             <pre className="rs-proposal-body">{proposal.body}</pre>
+            <Select
+              label={t('Category')}
+              value={shelf}
+              onValueChange={setShelf}
+              options={[
+                { value: 'auto', label: t('Detect from its text') },
+                ...(shelves.data ?? []).map((item) => ({ value: item.id, label: t(item.label) })),
+              ]}
+            />
             <fieldset className="rs-scope">
               <legend>{t('Where should it go?')}</legend>
               {(['library', 'global', 'project'] as const).map((value) => (

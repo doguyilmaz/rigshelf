@@ -13,7 +13,7 @@ import type { PageProps } from '../main';
 import { Select } from '../Select';
 import { AddToKitDialog } from './AddToKitDialog';
 import { AssetRow, kindLabels } from './AssetRow';
-import { InstallDialog } from './InstallDialog';
+import { CopyToProjectDialog, InstallDialog } from './InstallDialog';
 import { UpdatesPanel } from './UpdatesPanel';
 
 const EntryDetail = lazy(() =>
@@ -334,7 +334,15 @@ export function AssetLibrary(props: PageProps): ReactNode {
         )}
       </ModalPresence>
       <ModalPresence>
-        {installing && (
+        {installing?.documentId && (
+          <CopyToProjectDialog
+            asset={installing}
+            projects={state.projects}
+            notify={notify}
+            onClose={() => setInstalling(undefined)}
+          />
+        )}
+        {installing?.entryId && (
           <InstallDialog
             asset={installing}
             projects={state.projects}

@@ -115,7 +115,7 @@ Status: `keep` (engine unchanged, UI moved), `new` (added by the redesign), `tod
 | G03 | Edit any asset in-app | Asset detail | done |
 | G04 | Category grouping and category kits | Library, Kits | done |
 | G05 | Add from link / name + source | Add from link | done |
-| G06 | Install any asset (including edited) into another project | Asset detail → Install | done |
+| G06 | Install any asset (including edited) into another project | Skills: install to a project or globally per agent; agents, commands, rules, instructions and memories: copy into a project; MCP servers through kits and setup | done |
 | G07 | Agents report new/changed assets to Rigshelf | Self-reporting, Inbox | done |
 | G08 | Version/hash per installed copy, update checks, update everywhere | Updates | done |
 | G09 | Silent update policy, diff for local edits | Settings → Updates | done |

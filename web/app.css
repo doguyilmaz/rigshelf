@@ -1816,3 +1816,7 @@ body {
   color: var(--ink);
   font-size: 12px;
 }
+
+.rs-copy-overwrite {
+  margin-top: 12px;
+}

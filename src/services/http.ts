@@ -155,6 +155,11 @@ const AddLinks = Schema.Struct({
   candidates: Schema.Array(CandidateInput).check(Schema.isMaxLength(120)),
   importAll: Schema.optional(Schema.Boolean),
 });
+const CopyDocument = Schema.Struct({
+  id: Text(4096),
+  projectId: Text(200),
+  overwrite: Schema.optional(Schema.Boolean),
+});
 const RestoreDocument = Schema.Struct({ backupId: Schema.String.check(Schema.isMaxLength(100)) });
 const decodeBody = <S extends Schema.Top>(schema: S, body: unknown) =>
   Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError((error) => invalid(error.message)));
@@ -387,6 +392,12 @@ export function createServices(
     }
     if (method === 'GET' && path === 'document/backups')
       return yield* documents.backups(yield* requireId(params));
+    if (method === 'POST' && path === 'document/copy') {
+      const input = yield* decodeBody(CopyDocument, body);
+      return yield* documents
+        .copyToProject(input.id, input.projectId, input.overwrite ?? false)
+        .pipe(documentFailure);
+    }
     if (method === 'POST' && path === 'document/restore') {
       const input = yield* decodeBody(RestoreDocument, body);
       return yield* documents.restore(input.backupId).pipe(documentFailure);

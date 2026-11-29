@@ -118,17 +118,24 @@ export function AssetRow({
       </button>
       {(onInstall || onAsk) && (
         <span className="rs-row-actions">
-          {onInstall && asset.kind === 'skill' && asset.entryId && (
-            <button
-              type="button"
-              className="rs-icon-button"
-              aria-label={t('Install {{name}}', { name: asset.name })}
-              title={t('Install in a project or globally')}
-              onClick={onInstall}
-            >
-              <Download size={15} />
-            </button>
-          )}
+          {onInstall &&
+            ((asset.kind === 'skill' && asset.entryId) ||
+              (asset.documentId &&
+                ['agent', 'command', 'rule', 'instruction', 'memory'].includes(asset.kind))) && (
+              <button
+                type="button"
+                className="rs-icon-button"
+                aria-label={t('Install {{name}}', { name: asset.name })}
+                title={
+                  asset.kind === 'skill'
+                    ? t('Install in a project or globally')
+                    : t('Copy to a project')
+                }
+                onClick={onInstall}
+              >
+                <Download size={15} />
+              </button>
+            )}
           {onAddToKit && asset.entryId && (asset.kind === 'skill' || asset.kind === 'mcp') && (
             <button
               type="button"

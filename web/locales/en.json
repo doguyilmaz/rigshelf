@@ -1565,5 +1565,12 @@
   "Runs agy with strict tool permissions; file and shell tools are refused.": "Runs agy with strict tool permissions; file and shell tools are refused.",
   "Runs one headless Grok prompt with tools set to never ask. Not yet verified with a live reply.": "Runs one headless Grok prompt with tools set to never ask. Not yet verified with a live reply.",
   "Runs Kiro without trusting any tools. Not yet verified with a live reply.": "Runs Kiro without trusting any tools. Not yet verified with a live reply.",
-  "Uses your Gemini CLI login. Not yet verified with a live reply.": "Uses your Gemini CLI login. Not yet verified with a live reply."
+  "Uses your Gemini CLI login. Not yet verified with a live reply.": "Uses your Gemini CLI login. Not yet verified with a live reply.",
+  "Copied to {{path}}.": "Copied to {{path}}.",
+  "Copy {{name}} to a project": "Copy {{name}} to a project",
+  "Replace the file if the project already has a different one": "Replace the file if the project already has a different one",
+  "Copying…": "Copying…",
+  "Copy to a project": "Copy to a project",
+  "Category": "Category",
+  "Detect from its text": "Detect from its text"
 }

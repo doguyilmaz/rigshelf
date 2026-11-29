@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { realpath, rename, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { mkdir, realpath, rename, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { Context, Effect, Layer, Schema } from 'effect';
 import { readLocalBytes } from '../core/local-files';
-import type { DocumentLocation } from '../core/model';
+import type { DocumentLocation, Project } from '../core/model';
 import { MAX_TEXT_BYTES } from '../core/model';
-import { hash, now, redact, scanText } from '../core/safety';
+import { assertWritePath, hash, now, redact, scanText } from '../core/safety';
 import { Assets } from './Assets';
 import { Catalog } from './Catalog';
 
@@ -35,6 +35,19 @@ export interface DocumentBackup {
 }
 
 const MAX_BACKUPS_PER_FILE = 20;
+const copyableKinds = new Set(['agent', 'command', 'rule', 'instruction', 'memory']);
+/** Where each agent keeps project-level files, for copying from a global location. */
+const projectFolders: Record<string, string> = {
+  claude: '.claude',
+  codex: '.codex',
+  kiro: '.kiro',
+  opencode: '.opencode',
+  cursor: '.cursor',
+  gemini: '.gemini',
+  grok: '.grok',
+  agents: '.agents',
+  antigravity: '.agents',
+};
 
 const fail = (message: string) => new DocumentError({ message });
 
@@ -68,6 +81,12 @@ export class Documents extends Context.Service<
     ) => Effect.Effect<DocumentContent, DocumentError>;
     readonly backups: (assetId: string) => Effect.Effect<Omit<DocumentBackup, 'content'>[]>;
     readonly restore: (backupId: string) => Effect.Effect<DocumentContent, DocumentError>;
+    /** Copies an agent, command, rule, instruction or memory file into another project. */
+    readonly copyToProject: (
+      assetId: string,
+      projectId: string,
+      overwrite: boolean,
+    ) => Effect.Effect<{ path: string; replaced: boolean }, DocumentError>;
   }
 >()('rigshelf/services/Documents') {
   static readonly layer = Layer.effect(
@@ -150,7 +169,52 @@ export class Documents extends Context.Service<
         return view(assetId, location, next);
       });
 
+      const copyToProject = Effect.fn('Documents.copyToProject')(function* (
+        assetId: string,
+        projectId: string,
+        overwrite: boolean,
+      ) {
+        const { location, raw } = yield* load(assetId);
+        if (!copyableKinds.has(location.kind))
+          return yield* fail(
+            'Only agents, commands, rules, instructions and memories can be copied.',
+          );
+        if (redact(raw) !== raw)
+          return yield* fail('This file contains masked secrets and cannot be copied.');
+        const project = store.get<Project>('project', projectId);
+        if (!project) return yield* fail('Choose a project.');
+        const relative =
+          location.scope === 'global'
+            ? join(
+                projectFolders[location.provider] ?? basename(location.root),
+                location.relativePath,
+              )
+            : location.relativePath;
+        return yield* Effect.tryPromise({
+          try: async () => {
+            const target = await assertWritePath(project.path, relative);
+            const existing = await readLocalBytes(target, MAX_TEXT_BYTES)
+              .then((bytes) => bytes.toString('utf8'))
+              .catch(() => null);
+            if (existing === raw) return { path: target, replaced: false };
+            if (existing !== null && !overwrite) throw new Error('exists');
+            await mkdir(dirname(target), { recursive: true });
+            const temporary = join(dirname(target), `.rigshelf-${randomUUID()}.tmp`);
+            await writeFile(temporary, raw, { mode: 0o644, flag: 'wx' });
+            await rename(temporary, target);
+            store.event('document.copied', `${location.relativePath} → ${project.name}`);
+            return { path: target, replaced: existing !== null };
+          },
+          catch: (error) =>
+            fail(
+              error instanceof Error && error.message === 'exists'
+                ? `${relative} already exists in ${project.name}. Choose replace to overwrite it.`
+                : 'Could not write the file into that project.',
+            ),
+        });
+      });
       return Documents.of({
+        copyToProject,
         read: Effect.fn('Documents.read')(function* (assetId: string) {
           const { location, raw } = yield* load(assetId);
           return view(assetId, location, raw);

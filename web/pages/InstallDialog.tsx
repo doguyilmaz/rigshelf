@@ -149,3 +149,70 @@ export function InstallDialog({
     </Modal>
   );
 }
+
+export function CopyToProjectDialog({
+  asset,
+  projects,
+  onClose,
+  notify,
+}: {
+  asset: AssetSummary;
+  projects: Project[];
+  onClose: () => void;
+  notify: (text: string, error?: boolean) => void;
+}): ReactNode {
+  const [projectId, setProjectId] = useState(
+    projects.find((project) => !asset.projectIds.includes(project.id))?.id ?? projects[0]?.id ?? '',
+  );
+  const [overwrite, setOverwrite] = useState(false);
+  const copy = useMutation({
+    mutationFn: () =>
+      v2<{ path: string; replaced: boolean }>(
+        'document/copy',
+        {},
+        {
+          method: 'POST',
+          body: { id: asset.id, projectId, overwrite },
+        },
+      ),
+    onSuccess: async (result) => {
+      notify(t('Copied to {{path}}.', { path: result.path }));
+      await invalidateCatalog();
+      onClose();
+    },
+    onError: (error) => notify(error.message, true),
+  });
+  return (
+    <Modal
+      title={t('Copy {{name}} to a project', { name: asset.name })}
+      subtitle={asset.path}
+      onClose={onClose}
+    >
+      <Select
+        label={t('Project')}
+        value={projectId}
+        searchable
+        onValueChange={setProjectId}
+        options={projects
+          .map((project) => ({ value: project.id, label: project.name }))
+          .sort((left, right) => left.label.localeCompare(right.label))}
+      />
+      <label className="rs-check rs-copy-overwrite">
+        <input
+          type="checkbox"
+          checked={overwrite}
+          onChange={(event) => setOverwrite(event.target.checked)}
+        />
+        {t('Replace the file if the project already has a different one')}
+      </label>
+      <div className="modal-actions">
+        <Button variant="secondary" onClick={onClose}>
+          {t('Cancel')}
+        </Button>
+        <Button disabled={copy.isPending || !projectId} onClick={() => copy.mutate()}>
+          {copy.isPending ? t('Copying…') : t('Copy')}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
