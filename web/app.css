@@ -1739,6 +1739,41 @@ body {
   text-overflow: ellipsis;
 }
 
+.rs-mcp-test {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.rs-mcp-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface-soft);
+}
+.rs-mcp-confirm p {
+  margin: 0;
+}
+.rs-mcp-confirm code {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.rs-mcp-result ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rs-mcp-result li {
+  display: grid;
+  gap: 2px;
+}
+.rs-mcp-result small {
+  color: var(--muted);
+}
+
 /* Kits */
 .rs-kits-main {
   display: grid;

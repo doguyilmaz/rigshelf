@@ -1608,5 +1608,15 @@
   "{{count}} more not shown.": "{{count}} more not shown.",
   "Already in this project ({{count}})": "Already in this project ({{count}})",
   "Runs through AIMS with its active account.": "Runs through AIMS with its active account.",
-  "Only line endings or whitespace differ.": "Only line endings or whitespace differ."
+  "Only line endings or whitespace differ.": "Only line endings or whitespace differ.",
+  "Test server": "Test server",
+  "This runs the command below on this machine, asks for its tools and stops it.": "This runs the command below on this machine, asks for its tools and stops it.",
+  "This connects to the address below, asks for its tools and disconnects.": "This connects to the address below, asks for its tools and disconnects.",
+  "Run it": "Run it",
+  "Connect": "Connect",
+  "Starting the server…": "Starting the server…",
+  "{{name}} answered with {{count}} tools in {{seconds}} s.": "{{name}} answered with {{count}} tools in {{seconds}} s.",
+  "The server": "The server",
+  "Set {{names}} in your environment, then test again.": "Set {{names}} in your environment, then test again.",
+  "The server did not answer.": "The server did not answer."
 }

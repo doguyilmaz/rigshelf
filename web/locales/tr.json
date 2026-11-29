@@ -1608,5 +1608,15 @@
   "{{count}} more not shown.": "{{count}} tane daha gösterilmiyor.",
   "Already in this project ({{count}})": "Bu projede zaten var ({{count}})",
   "Runs through AIMS with its active account.": "AIMS üzerinden, etkin hesabıyla çalışır.",
-  "Only line endings or whitespace differ.": "Yalnızca satır sonları veya boşluklar farklı."
+  "Only line endings or whitespace differ.": "Yalnızca satır sonları veya boşluklar farklı.",
+  "Test server": "Sunucuyu test et",
+  "This runs the command below on this machine, asks for its tools and stops it.": "Bu, aşağıdaki komutu bu makinede çalıştırır, araçlarını sorar ve durdurur.",
+  "This connects to the address below, asks for its tools and disconnects.": "Bu, aşağıdaki adrese bağlanır, araçlarını sorar ve bağlantıyı kapatır.",
+  "Run it": "Çalıştır",
+  "Connect": "Bağlan",
+  "Starting the server…": "Sunucu başlatılıyor…",
+  "{{name}} answered with {{count}} tools in {{seconds}} s.": "{{name}}, {{seconds}} sn içinde {{count}} araçla yanıt verdi.",
+  "The server": "Sunucu",
+  "Set {{names}} in your environment, then test again.": "{{names}} değişkenini ortamınızda tanımlayıp yeniden test edin.",
+  "The server did not answer.": "Sunucu yanıt vermedi."
 }

@@ -49,5 +49,5 @@ Keys use `Bun.secrets` (macOS Keychain, libsecret, Windows Credential Manager) w
 | Drizzle / SQLite | Not used: the library is plain files by design (see DATA.md); an optional database stays on the roadmap. |
 | Auth (Better Auth, basic auth) | Not needed locally: the workbench binds to 127.0.0.1 and requires the per-install access token; remote machines are reached through SSH tunnels. |
 | Cron and background jobs | Effect fibers in the workbench: upstream checks hourly, agent reports and legacy catalog sync every 20 seconds. |
-| `Bun.spawn` for MCP servers | Already used for agent CLIs. A "test this MCP server" action (start it, list tools, stop) is a candidate; it must only run on an explicit click because definitions come from third parties. |
+| `Bun.spawn` for MCP servers | Built: Library → MCP → Content → Test server shows the exact command or URL, runs only after confirmation, lists the tools and stops the server (20 s limit, empty working folder, `${NAME}` references read from the environment and never stored). Verified against Rigshelf's own MCP (21 tools) and Context7's remote endpoint (2 tools). |
 | Self-updating review criteria from feedback | Matches the update policy: changes are proposed and applied only after approval unless the owner opts into silent updates per asset. |

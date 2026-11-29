@@ -21,6 +21,7 @@ import { useDraftGuard } from '../drafts';
 import { type FilePane, FileScrollArea, FileWorkspace } from '../FileWorkspace';
 import { PAGE_SIZE } from '../format';
 import { t } from '../i18n';
+import { McpTest } from '../McpTest';
 import type { PageProps } from '../main';
 import { Select } from '../Select';
 
@@ -622,6 +623,9 @@ function EntryInspector({
                   </>
                 )}
               </div>
+            )}
+            {entry.kind === 'mcp' && !editing && (
+              <McpTest id={detail.entry.id} body={detail.entry.body} />
             )}
           </>
         ) : (

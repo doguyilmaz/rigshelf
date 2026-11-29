@@ -13,6 +13,7 @@ import { setupHealth } from './health';
 import { Installer } from './Installer';
 import { Kits } from './Kits';
 import { type Candidate, LinkResolver } from './LinkResolver';
+import { probeMcp } from './mcp-probe';
 import { processPendingReports, ReportSchema, recentReports, recordReport } from './reports';
 import { isSecretName, Secrets, secretNames } from './Secrets';
 import { shelves } from './shelves';
@@ -338,6 +339,12 @@ export function createServices(
           stacks: [...(input.stacks ?? [])],
         })
         .pipe(asRequest);
+    }
+    if (method === 'POST' && path === 'mcp/test') {
+      const input = yield* decodeBody(Schema.Struct({ id: Text(200) }), body);
+      const definition = store.entry(input.id)?.mcp;
+      if (!definition) return yield* invalid('Choose an MCP server from the library.');
+      return yield* Effect.promise(() => probeMcp(definition));
     }
     if (method === 'GET' && path === 'health')
       return yield* Effect.promise(() =>
