@@ -1,23 +1,10 @@
 import { afterEach, expect, test } from 'bun:test';
 import { copyFile, mkdir, rename, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Project, Provider } from '../src/core/model';
 import { matchesManifest, ownedProject } from '../src/core/ownership';
 import { createPlan, executePlan } from '../src/core/planner';
-import { route } from '../src/core/service';
+import { detectSetup } from '../src/core/project-setup';
 import { reviseSkill } from '../src/core/skill-revisions';
-
-interface SetupDetection {
-  project: Project;
-  presetId: string;
-  previousSetup?: {
-    providers: Provider[];
-    entryIds: string[];
-    requirements: string;
-    presetId?: string;
-    manifestMatches: boolean;
-  };
-}
 
 import { fixture, sampleSkill } from './helpers';
 
@@ -47,10 +34,10 @@ test('returning-project inspection restores privately reviewed Harnesses, brief 
     body: 'A newer version must not replace the installed pin.',
   });
   const before = await Bun.file(join(data.project, '.rigshelf/kit.json')).text();
-  const result = (await route(data.store, 'POST', 'detect', {
+  const result = await detectSetup(data.store, {
     projectPath: data.project,
     restorePrevious: true,
-  })) as SetupDetection;
+  });
   expect(result.previousSetup?.providers).toEqual(['claude', 'opencode']);
   expect(result.previousSetup?.entryIds).toEqual([original.id]);
   expect(result.previousSetup?.requirements).toBe('A focused command-line utility.');
@@ -60,11 +47,11 @@ test('returning-project inspection restores privately reviewed Harnesses, brief 
   expect(await Bun.file(join(data.project, '.rigshelf/kit.json')).text()).toBe(before);
   expect(data.store.list('approval')).toEqual([]);
   expect(data.store.planSummaries()).toHaveLength(1);
-  const changed = (await route(data.store, 'POST', 'detect', {
+  const changed = await detectSetup(data.store, {
     projectPath: data.project,
     requirements: 'Changed explicit requirements.',
     restorePrevious: false,
-  })) as SetupDetection;
+  });
   expect(changed.project.requirements).toBe('Changed explicit requirements.');
 });
 
@@ -81,10 +68,10 @@ test('a copied repository manifest is not presented as a privately reviewed setu
   await mkdir(join(other, '.rigshelf'), { recursive: true });
   await Bun.write(join(other, 'package.json'), '{}');
   await copyFile(join(data.project, '.rigshelf/kit.json'), join(other, '.rigshelf/kit.json'));
-  const result = (await route(data.store, 'POST', 'detect', {
+  const result = await detectSetup(data.store, {
     projectPath: other,
     restorePrevious: true,
-  })) as SetupDetection;
+  });
   expect(result.previousSetup).toBeUndefined();
   expect(result.project.requirements).toBe('');
   expect(data.store.list('approval')).toEqual([]);
@@ -103,10 +90,10 @@ test('manifest status refuses linked leaves and replaced parent directories inst
   await rename(path, join(data.root, 'manifest-original.json'));
   await symlink(join(data.root, 'manifest-original.json'), path);
   expect(await matchesManifest(owned)).toBe(false);
-  const result = (await route(data.store, 'POST', 'detect', {
+  const result = await detectSetup(data.store, {
     projectPath: data.project,
     restorePrevious: true,
-  })) as SetupDetection;
+  });
   expect(result.previousSetup?.manifestMatches).toBe(false);
   await rename(join(data.project, '.rigshelf'), join(data.project, '.rigshelf-saved'));
   await symlink(join(data.project, '.rigshelf-saved'), join(data.project, '.rigshelf'));

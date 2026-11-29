@@ -4,7 +4,7 @@ import type { Entry } from '../../src/core/model';
 import { pluginEvidenceLabels } from '../../src/core/plugin-evidence';
 import { isClassificationTag } from '../../src/core/taxonomy';
 import { AiAssist } from '../AiAssist';
-import { api, apiId, formatDate, shortPath } from '../api';
+import { formatDate, shortPath } from '../api';
 import { call } from '../app/client';
 import { ClassificationEditor } from '../ClassificationEditor';
 import {
@@ -452,7 +452,10 @@ function EntryInspector({
                 }
                 onClick={() =>
                   void act(
-                    () => api(`trust/${apiId(id)}`, trusted ? 'DELETE' : 'POST', {}),
+                    () =>
+                      trusted
+                        ? call('DELETE /api/v2/trust/:id', undefined, { params: { id } })
+                        : call('POST /api/v2/trust/:id', undefined, { params: { id } }),
                     trusted
                       ? 'Snapshot approval revoked.'
                       : 'This exact snapshot is approved for trusted automation.',

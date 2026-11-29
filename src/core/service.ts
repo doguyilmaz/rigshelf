@@ -18,27 +18,18 @@ import { reviewBackup } from './backup-review';
 import { backupRoute } from './backup-routes';
 import type { BackupTransportFactory } from './backup-transport';
 import { connection } from './connection';
-import { detectProject } from './detect';
 import { discoverSkills } from './discovery';
 import { documentPlan, projectDocument } from './documents';
 import { guidanceFindings } from './guidance';
 import { readInventoryBaseline } from './inventory-baselines';
 import { machineRoute } from './machine-routes';
 import type { RemoteRunner } from './machine-ssh';
-import { checkedMcpDefinition } from './mcp-definition';
-import { type Project, RecordIdSchema, type Rule } from './model';
-import { approveProject, matchesManifest, ownedProject } from './ownership';
-import { filePreview, planView } from './plan-view';
-import { createPlan, executePlan } from './planner';
-import { preserveProjectInventory } from './project-inventory';
+import { RecordIdSchema, type Rule } from './model';
 import { adapters } from './providers';
-import { effectiveRules, presetChain, recommend } from './recommend';
-import { recoverPlan } from './recovery';
 import { readReviewResponse } from './review-response';
-import { checkedProject, hash, redact } from './safety';
+import { hash, redact } from './safety';
 import { scanProgress } from './scanner';
 import type { Store } from './store';
-import { checkProject } from './watch';
 
 /** The large, slowly changing part of the workbench state; served separately with an ETag. */
 export function catalogState(store: Store) {
@@ -146,8 +137,7 @@ export async function route(
     }
     throw new Error('Unknown AI operation.');
   }
-  if (segments[3] && !(method === 'GET' && resource === 'plans' && action === 'changes'))
-    throw new Error('Invalid API route.');
+  if (segments[3]) throw new Error('Invalid API route.');
   if (method === 'POST' && resource === 'discover') return discoverSkills(store, input);
   if (method === 'POST' && resource === 'connection') return connection(input);
   if (method === 'GET' && resource === 'state' && id === 'catalog' && segments.length === 2)
@@ -155,114 +145,9 @@ export async function route(
   if (method === 'GET' && resource === 'state' && !id) return state(store);
   if (method === 'GET' && resource === 'scan-history' && id)
     return readInventoryBaseline(store, id);
-  if (method === 'POST' && resource === 'detect') {
-    const value = z
-      .object({
-        projectPath: z.string().min(1).max(4096),
-        requirements: z.string().max(10000).default(''),
-        presetId: z.string().max(100).optional(),
-        restorePrevious: z.boolean().default(false),
-      })
-      .parse(input);
-    const projectPath = await checkedProject(value.projectPath);
-    const owned = await ownedProject(store, projectPath);
-    const previousSetup = owned
-      ? {
-          providers: owned.kit.providers,
-          entryIds: owned.kit.entries.map((entry) => entry.id),
-          requirements: owned.kit.requirements || '',
-          presetId: owned.kit.presetId,
-          manifestMatches: await matchesManifest(owned),
-        }
-      : undefined;
-    const savedPreset =
-      previousSetup?.presetId && store.get('preset', previousSetup.presetId)
-        ? previousSetup.presetId
-        : undefined;
-    const requirements =
-      value.restorePrevious && previousSetup ? previousSetup.requirements : value.requirements;
-    const presetId = value.presetId || (value.restorePrevious ? savedPreset : undefined);
-    const detected = await detectProject(projectPath, requirements);
-    const project = {
-      ...preserveProjectInventory(store, detected),
-      ...store.get<object>('project-override', detected.id),
-    };
-    const result = recommend(store, project, presetId);
-    const stacks = presetChain(store, result.presetId).flatMap((preset) => preset.stacks);
-    const applicableRules = effectiveRules(store, project, stacks);
-    const guidanceIssues = applicableRules
-      .map((rule) => ({ id: rule.id, name: rule.name, findings: guidanceFindings(rule) }))
-      .filter((rule) => rule.findings.length);
-    return {
-      project,
-      ...result,
-      guidanceIssues,
-      previousSetup,
-      applicableRuleIds: applicableRules.map((rule) => rule.id),
-    };
-  }
-  if (method === 'POST' && resource === 'plans' && !id)
-    return planView(await createPlan(store, input as Parameters<typeof createPlan>[1]));
-  if (method === 'GET' && resource === 'plans' && id) {
-    const plan = store.get<import('./model').Plan>('plan', id);
-    if (!plan) throw new Error('Plan not found');
-    return action === 'changes'
-      ? filePreview(plan, z.coerce.number().int().min(0).parse(segments[3]))
-      : planView(plan);
-  }
-  if (
-    method === 'POST' &&
-    resource === 'plans' &&
-    id &&
-    (action === 'apply' || action === 'rollback')
-  )
-    return planView(await executePlan(store, id, action));
-  if (method === 'POST' && resource === 'plans' && id && action === 'recover')
-    return planView(await recoverPlan(store, id));
   if (method === 'POST' && resource === 'backup-review' && !id) {
     z.object({}).strict().parse(input);
     return reviewBackup(store);
-  }
-  if (method === 'POST' && resource === 'trust' && id && !action) {
-    const entry = store.entry(id);
-    if (!entry) throw new Error('Entry not found');
-    if (!['skill', 'mcp'].includes(entry.kind) || entry.archived)
-      throw new Error('Only active skill and MCP snapshots can be approved.');
-    if (entry.findings.some((finding) => finding.level !== 'info'))
-      throw new Error('Resolve content findings before approving automation.');
-    if (entry.kind === 'mcp') checkedMcpDefinition(entry.body);
-    store.put('trust', { id, digest: entry.digest });
-    store.event('entry.trusted', entry.name);
-    return { approved: true, digest: entry.digest };
-  }
-  if (method === 'DELETE' && resource === 'trust' && id && !action) {
-    store.remove('trust', id);
-    store.event('entry.untrusted', store.entry(id)?.name || id);
-    return { approved: false };
-  }
-  if (method === 'PUT' && resource === 'automation' && id && !action) {
-    const project = store.get<Project>('project', id);
-    if (!project) throw new Error('Project not found');
-    const value = z.object({ enabled: z.boolean() }).parse(input);
-    await approveProject(store, project.path, value.enabled);
-    store.event('automation.changed', `${project.name}: ${value.enabled ? 'enabled' : 'disabled'}`);
-    return value;
-  }
-  if (method === 'PATCH' && resource === 'projects' && id && !action) {
-    const project = store.get<Project>('project', id);
-    if (!project) throw new Error('Project not found');
-    const value = z
-      .object({ name: z.string().min(1).max(200), stacks: z.array(z.string().max(64)).max(50) })
-      .parse(input);
-    store.put('project-override', { id, ...value });
-    store.put('project', { ...project, ...value });
-    return { ...project, ...value };
-  }
-  if (method === 'POST' && resource === 'projects' && id && action === 'check') {
-    z.object({}).strict().parse(input);
-    const project = store.get<Project>('project', id);
-    if (!project) throw new Error('Project not found');
-    return checkProject(store, project.path, false);
   }
   if (method === 'GET' && resource === 'export') return exportLibrary(store);
   if (method === 'POST' && resource === 'import') {

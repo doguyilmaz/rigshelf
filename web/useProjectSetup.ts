@@ -3,7 +3,7 @@ import type { Entry, Finding, Project, Provider } from '../src/core/model';
 import { slug } from '../src/core/names';
 import type { PlanView } from '../src/core/plan-view';
 import type { Recommendation } from '../src/core/recommend';
-import { api } from './api';
+import { call } from './app/client';
 import { takeKit } from './app/kit-handoff';
 import { useDraftGuard } from './drafts';
 import { t } from './i18n';
@@ -165,16 +165,15 @@ export function useProjectSetup({
     setInspectionError('');
     setReviewed(false);
     try {
-      const result = await api<SetupDetection>(
-        'detect',
-        'POST',
+      const result = await call(
+        'POST /api/v2/detect',
         {
           projectPath,
           requirements: nextRequirements,
           ...(nextPreset !== 'auto' ? { presetId: nextPreset } : {}),
           restorePrevious,
         },
-        controller.signal,
+        { signal: controller.signal },
       );
       if (generation !== request.current.generation || controller.signal.aborted) return;
       setDetected(result);
@@ -442,7 +441,7 @@ export function useProjectSetup({
     const requestedDraft = signature;
     setBusy(true);
     try {
-      const prepared = await api<PlanView>('plans', 'POST', {
+      const prepared = await call('POST /api/v2/plans', {
         projectPath: path,
         requirements,
         presetId: detected?.presetId || undefined,

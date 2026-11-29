@@ -585,3 +585,21 @@ test('entry routes read a snapshot and its files, archive it and refuse malforme
   expect(await archived.json()).toEqual({ archived: true });
   expect(store.entry(created.id)?.archived).toBe(true);
 });
+
+test('setup routes refuse unknown plans, projects and snapshots and keep a manual check option-free', async () => {
+  const { base, token, store } = await serverFixture();
+  const headers = { 'x-rigshelf-token': token, 'content-type': 'application/json' };
+  const send = (method: string, path: string, body?: unknown) =>
+    fetch(`${base}/api/v2${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  expect((await send('GET', '/plans/missing-plan')).status).toBe(400);
+  expect((await send('POST', '/plans/missing-plan/apply', {})).status).toBe(400);
+  expect((await send('PUT', '/automation/missing-project', { enabled: true })).status).toBe(400);
+  expect((await send('POST', '/trust/missing-entry', {})).status).toBe(400);
+  expect((await send('POST', '/projects/missing-project/check', { auto: true })).status).toBe(400);
+  expect(store.list('approval')).toEqual([]);
+  expect(store.list('trust')).toEqual([]);
+});

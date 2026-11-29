@@ -261,7 +261,7 @@ try {
   const applyGate = new Promise<void>((resolve) => {
     releaseApply = resolve;
   });
-  await page.route('**/api/plans/*/apply', async (request) => {
+  await page.route('**/api/v2/plans/*/apply', async (request) => {
     await applyGate;
     await request.continue();
   });

@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { link, mkdir, rename, rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { exportLibrary, importLibrary } from '../src/core/backup';
+import { trustEntry } from '../src/core/entries';
 import { importSkillDirectory } from '../src/core/ingest';
 import { readLocalBytes, readRecord } from '../src/core/local-files';
 import { referencedEnvironment, resolveDefinition } from '../src/core/mcp-compat';
@@ -11,7 +12,6 @@ import { writeChange } from '../src/core/plan-io';
 import { createPlan, executePlan } from '../src/core/planner';
 import { readReviewResponse } from '../src/core/review-response';
 import { hash } from '../src/core/safety';
-import { route } from '../src/core/service';
 import { removeSource } from '../src/core/source-library';
 import { checkProject, watchProject } from '../src/core/watch';
 import { definitions, fixture, sampleSkill } from './helpers';
@@ -102,7 +102,7 @@ test('automation rejects edited manifests, replaced roots and revoked project ap
   const { store, project, root } = await setup();
   const base = sampleSkill(store);
   const auth = sampleSkill(store, 'better-auth');
-  await route(store, 'POST', `trust/${auth.id}`, {});
+  trustEntry(store, auth.id);
   const plan = await createPlan(store, {
     projectPath: project,
     providers: ['codex'],
@@ -147,7 +147,7 @@ test('closing a workspace watcher cancels pending additions and automatic additi
   const { store, project } = await setup();
   const base = sampleSkill(store);
   const auth = sampleSkill(store, 'better-auth');
-  await route(store, 'POST', `trust/${auth.id}`, {});
+  trustEntry(store, auth.id);
   await mkdir(join(project, 'apps/api'), { recursive: true });
   await Bun.write(
     join(project, 'apps/api/package.json'),

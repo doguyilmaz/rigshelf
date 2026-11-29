@@ -4,8 +4,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { chromium, expect } from '@playwright/test';
 import { saveSkill } from '../src/core/ingest';
 import type { Preset, Source } from '../src/core/model';
+import { preparePlan } from '../src/core/project-setup';
 import { scan } from '../src/core/scanner';
-import { route } from '../src/core/service';
 import { startServer } from '../src/server';
 import { fixture, sampleRule, sampleSkill } from '../tests/helpers';
 import tr from '../web/locales/tr.json';
@@ -53,7 +53,7 @@ data.store.put('preset', preset);
 const rule = sampleRule(data.store);
 rule.name = atLimit(100);
 data.store.put('rule', rule);
-await route(data.store, 'POST', 'plans', {
+await preparePlan(data.store, {
   projectPath: data.project,
   providers: ['codex'],
   entryIds: [simple.id],

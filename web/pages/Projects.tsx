@@ -1,7 +1,8 @@
 import { ArrowRight, ArrowUpRight, FolderOpen, Plus, Zap } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { Project } from '../../src/core/model';
-import { api, apiId, formatDate, shortPath } from '../api';
+import { formatDate, shortPath } from '../api';
+import { call } from '../app/client';
 import { Badge, Button, Empty, Modal, Notice, PageHeader, SearchBox } from '../components';
 import { requestDiscard, useDraftGuard } from '../drafts';
 import { countText, PAGE_SIZE } from '../format';
@@ -192,13 +193,17 @@ function ProjectDetail({
   const approved = state.approvals?.find((value) => value.id === project.id)?.enabled || false;
   async function save(): Promise<void> {
     try {
-      await api(`projects/${apiId(project.id)}`, 'PATCH', {
-        name,
-        stacks: stacks
-          .split(',')
-          .map((value) => value.trim())
-          .filter(Boolean),
-      });
+      await call(
+        'PATCH /api/v2/projects/:id',
+        {
+          name,
+          stacks: stacks
+            .split(',')
+            .map((value) => value.trim())
+            .filter(Boolean),
+        },
+        { params: { id: project.id } },
+      );
       await refresh();
       setSavedClassification({ name, stacks });
       notify(t('Project classification saved'));
@@ -297,9 +302,11 @@ function ProjectDetail({
               checked={approved}
               onChange={(event) => {
                 setAutomationBusy(true);
-                void api(`automation/${apiId(project.id)}`, 'PUT', {
-                  enabled: event.target.checked,
-                })
+                void call(
+                  'PUT /api/v2/automation/:id',
+                  { enabled: event.target.checked },
+                  { params: { id: project.id } },
+                )
                   .then(refresh)
                   .then(() => notify(t('Project automation preference saved')))
                   .catch((error) => notify(error.message, true))

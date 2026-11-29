@@ -14,12 +14,16 @@ import type {
   Entry,
   Preset,
   PresetInput,
+  Project,
   Rule,
   RuleInput,
   Settings,
   SettingsInput,
+  SetupRequest,
   Source,
 } from '../core/model';
+import type { FilePreview, PlanView } from '../core/plan-view';
+import type { DetectInput, DetectResult, ProjectCheck, ProjectEdit } from '../core/project-setup';
 import type { SourceEdit, SourceIndex, SourceInput } from '../core/source-library';
 import {
   AddLinks,
@@ -497,6 +501,79 @@ export class EntriesGroup extends HttpApiGroup.make('entries').add(
   }),
 ) {}
 
+const ProjectParams = { id: RecordId };
+const PlanParams = { id: RecordId };
+
+/**
+ * Project setup: detection, reviewed plans and their writes, and the per-project and per-snapshot
+ * approvals automatic additions need.
+ */
+export class SetupGroup extends HttpApiGroup.make('setup').add(
+  HttpApiEndpoint.post('detect', '/detect', {
+    payload: Validated<DetectInput>(),
+    success: Validated<DetectResult>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('preparePlan', '/plans', {
+    payload: Validated<SetupRequest>(),
+    success: Validated<PlanView>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('plan', '/plans/:id', {
+    params: PlanParams,
+    success: Validated<PlanView>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('planChange', '/plans/:id/changes/:index', {
+    params: { id: RecordId, index: Schema.String.check(Schema.isPattern(/^\d{1,9}$/)) },
+    success: Validated<FilePreview>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('apply', '/plans/:id/apply', {
+    params: PlanParams,
+    success: Validated<PlanView>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('rollback', '/plans/:id/rollback', {
+    params: PlanParams,
+    success: Validated<PlanView>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('recover', '/plans/:id/recover', {
+    params: PlanParams,
+    success: Validated<PlanView>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.patch('editProject', '/projects/:id', {
+    params: ProjectParams,
+    payload: Validated<ProjectEdit>(),
+    success: Validated<Project>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('checkProject', '/projects/:id/check', {
+    params: ProjectParams,
+    payload: Validated<Record<string, never>>(),
+    success: Validated<ProjectCheck>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.put('automation', '/automation/:id', {
+    params: ProjectParams,
+    payload: Schema.Struct({ enabled: Schema.Boolean }),
+    success: Schema.Struct({ enabled: Schema.Boolean }),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('trust', '/trust/:id', {
+    params: { id: RecordId },
+    success: Schema.Struct({ approved: Schema.Literal(true), digest: Schema.String }),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.delete('untrust', '/trust/:id', {
+    params: { id: RecordId },
+    success: Schema.Struct({ approved: Schema.Literal(false) }),
+    error: BadRequest,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -514,4 +591,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(DefinitionsGroup)
   .add(SourcesGroup)
   .add(EntriesGroup)
+  .add(SetupGroup)
   .prefix('/api/v2') {}

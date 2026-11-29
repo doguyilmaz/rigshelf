@@ -22,10 +22,23 @@ import {
   importLocalSkill,
   purgeEntry,
   removeEntryFile,
+  trustEntry,
+  untrustEntry,
   writeEntryFile,
 } from '../core/entries';
 import { inventoryHistory } from '../core/inventory-baselines';
 import { type DocumentLocation, SettingsSchema } from '../core/model';
+import {
+  checkProjectNow,
+  detectSetup,
+  editProject,
+  planChange,
+  planDetail,
+  preparePlan,
+  recoverPlanView,
+  runPlan,
+  setAutomation,
+} from '../core/project-setup';
 import { inventoryScan } from '../core/scan-lifecycle';
 import { scanProgress } from '../core/scanner';
 import {
@@ -458,6 +471,30 @@ const EntriesHandlers = HttpApiBuilder.group(
   }),
 );
 
+const SetupHandlers = HttpApiBuilder.group(
+  Api,
+  'setup',
+  Effect.fn(function* (handlers) {
+    const { store } = yield* Catalog;
+    return handlers.handleAll({
+      detect: ({ payload }) => attempt(() => detectSetup(store, payload)),
+      preparePlan: ({ payload }) => attempt(() => preparePlan(store, payload)),
+      plan: ({ params }) => attempt(() => planDetail(store, params.id)),
+      planChange: ({ params }) => attempt(() => planChange(store, params.id, Number(params.index))),
+      apply: ({ params }) => attempt(() => runPlan(store, params.id, 'apply')),
+      rollback: ({ params }) => attempt(() => runPlan(store, params.id, 'rollback')),
+      recover: ({ params }) => attempt(() => recoverPlanView(store, params.id)),
+      editProject: ({ params, payload }) => attempt(() => editProject(store, params.id, payload)),
+      checkProject: ({ params, payload }) =>
+        attempt(() => checkProjectNow(store, params.id, payload)),
+      automation: ({ params, payload }) =>
+        attempt(() => setAutomation(store, params.id, payload.enabled)),
+      trust: ({ params }) => attempt(() => trustEntry(store, params.id)),
+      untrust: ({ params }) => attempt(() => untrustEntry(store, params.id)),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -476,4 +513,5 @@ export const ApiHandlers = Layer.mergeAll(
   DefinitionsHandlers,
   SourcesHandlers,
   EntriesHandlers,
+  SetupHandlers,
 );

@@ -169,7 +169,7 @@ try {
     release = resolve;
   });
   let first = true;
-  await page.route('**/api/detect', async (route) => {
+  await page.route('**/api/v2/detect', async (route) => {
     if (!first) {
       await route.continue();
       return;

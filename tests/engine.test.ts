@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { exportLibrary, importLibrary } from '../src/core/backup';
 import { detectProject } from '../src/core/detect';
-import { createCustom, createMcpEntry, entryDetail } from '../src/core/entries';
+import { createCustom, createMcpEntry, entryDetail, trustEntry } from '../src/core/entries';
 import { importSkillDirectory } from '../src/core/ingest';
 import { resolveDefinition } from '../src/core/mcp-compat';
 import type { Entry, Mcp, SetupRequest } from '../src/core/model';
@@ -13,7 +13,7 @@ import { createPlan, executePlan, managedBlock } from '../src/core/planner';
 import { effectiveRules, recommend } from '../src/core/recommend';
 import { checkedProject, hash, safeRelative } from '../src/core/safety';
 import { sanitizeMcp, scan } from '../src/core/scanner';
-import { catalogState, route, state } from '../src/core/service';
+import { catalogState, type route, state } from '../src/core/service';
 import { checkProject } from '../src/core/watch';
 import { definitions, fixture, sampleSkill } from './helpers';
 
@@ -683,9 +683,7 @@ describe('portability, credentials and automation', () => {
       await expect(createPlan(store, request(project, [legacy.id]))).rejects.toThrow(
         'environment placeholders',
       );
-      await expect(route(store, 'POST', `trust/${legacy.id}`, {})).rejects.toThrow(
-        'environment placeholders',
-      );
+      expect(() => trustEntry(store, legacy.id)).toThrow('environment placeholders');
       expect(exportLibrary(store).excluded.some((entry) => entry.id === legacy.id)).toBe(true);
       expect(store.entry(legacy.id)!.body).toBe(body);
       expect(store.entry(legacy.id)!.digest).toBe(hash(body));
@@ -772,7 +770,7 @@ describe('portability, credentials and automation', () => {
     expect(await Bun.file(join(project, '.agents/skills/better-auth/SKILL.md')).exists()).toBe(
       false,
     );
-    await route(store, 'POST', `trust/${auth.id}`, {});
+    trustEntry(store, auth.id);
     // A new explicit approval must be considered even when the dependency graph has not changed.
     await checkProject(store, project, true);
     expect(await Bun.file(join(project, '.agents/skills/better-auth/SKILL.md')).exists()).toBe(

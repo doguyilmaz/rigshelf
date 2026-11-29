@@ -4,13 +4,20 @@ import { parseArgs } from 'node:util';
 import { backupHelp, runBackupCommand } from './backup-cli';
 import { readImport, setupProject, writeExport } from './cli-operations';
 import { writeDefinition } from './core/definitions';
-import { archiveEntry, editEntry, importLocalSkill } from './core/entries';
+import {
+  archiveEntry,
+  editEntry,
+  importLocalSkill,
+  trustEntry,
+  untrustEntry,
+} from './core/entries';
 import { readRecord } from './core/local-files';
 import { printable } from './core/machine-ssh';
 import { PresetSchema, ProviderSchema, RecordIdSchema, RuleSchema } from './core/model';
 import { approveProject } from './core/ownership';
 import { filePreview, planView } from './core/plan-view';
 import { executePlan } from './core/planner';
+import { detectSetup } from './core/project-setup';
 import { recoverPlan } from './core/recovery';
 import { checkedProject } from './core/safety';
 import { scan } from './core/scanner';
@@ -268,7 +275,7 @@ async function main(): Promise<void> {
           .slice(0, Math.min(200, Math.max(1, Number(values.limit || 30))));
         break;
       case 'detect':
-        result = await route(store, 'POST', 'detect', {
+        result = await detectSetup(store, {
           projectPath: required(),
           requirements: values.requirements || '',
           presetId: values.preset,
@@ -324,11 +331,11 @@ async function main(): Promise<void> {
         result = await importLocalSkill(store, { path: required() });
         break;
       case 'trust': {
-        result = await route(store, 'POST', `trust/${required()}`, {});
+        result = trustEntry(store, required());
         break;
       }
       case 'untrust':
-        result = await route(store, 'DELETE', `trust/${required()}`, {});
+        result = untrustEntry(store, required());
         break;
       case 'automation':
         if (!['on', 'off'].includes(extra || ''))

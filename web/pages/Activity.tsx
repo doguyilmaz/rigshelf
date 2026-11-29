@@ -1,7 +1,8 @@
 import { AlertTriangle, ArrowRight, Check, FileCode2, RotateCcw } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { PlanView } from '../../src/core/plan-view';
-import { api, apiId, formatDate, shortPath } from '../api';
+import { formatDate, shortPath } from '../api';
+import { call } from '../app/client';
 import { Badge, Button, Empty, Modal, Notice, PageHeader, SearchBox } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
@@ -27,7 +28,7 @@ export function Activity({ state, refresh, notify, navigate }: PageProps): React
   );
   async function inspect(id: string): Promise<void> {
     try {
-      setPlan(await api(`plans/${apiId(id)}`));
+      setPlan(await call('GET /api/v2/plans/:id', undefined, { params: { id } }));
     } catch (error) {
       notify((error as Error).message, true);
     }
@@ -36,7 +37,7 @@ export function Activity({ state, refresh, notify, navigate }: PageProps): React
     if (!rollback) return;
     setBusy(true);
     try {
-      await api(`plans/${apiId(rollback)}/rollback`, 'POST', {});
+      await call('POST /api/v2/plans/:id/rollback', undefined, { params: { id: rollback } });
       await refresh();
       setRollback(undefined);
       notify(t('Setup rolled back. Later edits were protected by conflict checks.'));
@@ -79,7 +80,9 @@ export function Activity({ state, refresh, notify, navigate }: PageProps): React
                 disabled={busy}
                 onClick={() => {
                   setBusy(true);
-                  void api(`plans/${apiId(recovery.id)}/recover`, 'POST', {})
+                  void call('POST /api/v2/plans/:id/recover', undefined, {
+                    params: { id: recovery.id },
+                  })
                     .then(refresh)
                     .then(() => notify('Interrupted operation recovered.'))
                     .catch((error) => notify(error.message, true))

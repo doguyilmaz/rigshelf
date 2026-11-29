@@ -2,7 +2,8 @@ import { ArrowRight, FileCode2 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { slug } from '../../src/core/names';
 import type { FilePreview, PlanView } from '../../src/core/plan-view';
-import { api, apiId, shortPath } from '../api';
+import { shortPath } from '../api';
+import { call } from '../app/client';
 import { Badge, Button, Modal, Notice, Spinner } from '../components';
 import { DiffHunks } from '../DiffHunks';
 import { useDraftGuard } from '../drafts';
@@ -83,7 +84,9 @@ export function PlanReview({
     let live = true;
     setPreview(undefined);
     if (change)
-      void api<FilePreview>(`plans/${apiId(plan.id)}/changes/${change.index}`)
+      void call('GET /api/v2/plans/:id/changes/:index', undefined, {
+        params: { id: plan.id, index: String(change.index) },
+      })
         .then((value) => {
           if (live) setPreview(value);
         })
@@ -106,7 +109,7 @@ export function PlanReview({
   async function apply(): Promise<void> {
     setBusy(true);
     try {
-      setPlan(await api<PlanView>(`plans/${apiId(plan.id)}/apply`, 'POST', {}));
+      setPlan(await call('POST /api/v2/plans/:id/apply', undefined, { params: { id: plan.id } }));
       onApplied();
       notify(t('Project kit applied. Start or reload your agent session.'));
     } catch (error) {

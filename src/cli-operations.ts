@@ -6,7 +6,7 @@ import { readLocalBytes } from './core/local-files';
 import type { Preset, Provider } from './core/model';
 import { planView } from './core/plan-view';
 import { createPlan, executePlan } from './core/planner';
-import { route } from './core/service';
+import { detectSetup } from './core/project-setup';
 import type { Store } from './core/store';
 
 export async function setupProject(
@@ -22,15 +22,11 @@ export async function setupProject(
     apply?: boolean;
   },
 ) {
-  const detected = (await route(store, 'POST', 'detect', {
+  const detected = await detectSetup(store, {
     projectPath: path,
     requirements: options.requirements || '',
     presetId: options.presetId,
-  })) as {
-    presetId: string;
-    recommendations: { entry: { id: string }; selected: boolean }[];
-    missing: string[];
-  };
+  });
   const plan = await createPlan(store, {
     projectPath: path,
     providers:

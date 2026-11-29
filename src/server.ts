@@ -192,6 +192,7 @@ export function startServer(
         if (/^\/api\/v2\/(?:ai|updates|link|install|mcp)\//.test(url.pathname))
           server.timeout(request, 0);
         const response = await services.api.fetch(request);
+        if (response.ok && url.pathname.startsWith('/api/v2/automation/')) await automation.sync();
         const merged = new Headers(response.headers);
         for (const [name, value] of Object.entries(headers)) merged.set(name, value);
         return new Response(response.body, { status: response.status, headers: merged });
@@ -217,7 +218,6 @@ export function startServer(
                   machineRunner: options.machineRunner,
                   machineHome: options.machineHome,
                 });
-        if (url.pathname.startsWith('/api/automation/')) await automation.sync();
         if (options.remoteName && url.pathname === '/api/state' && request.method === 'GET')
           result = { ...(result as object), machine: { remote: options.remoteName } };
         return Response.json(result ?? { error: 'Not found' }, {

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { checkProjectNow } from '../src/core/project-setup';
 import { scan } from '../src/core/scanner';
-import { route } from '../src/core/service';
 import type { ProjectSuggestion } from '../src/core/watch';
 import { fixture, sampleSkill } from './helpers';
 
@@ -18,15 +18,8 @@ test('manual project checks use current dependencies while preserving guidance/i
       join(data.project, 'package.json'),
       '{"dependencies":{"hono":"4","better-auth":"1"}}',
     );
-    await expect(
-      route(data.store, 'POST', `projects/${project.id}/check`, { auto: true }),
-    ).rejects.toThrow();
-    const result = (await route(
-      data.store,
-      'POST',
-      `projects/${project.id}/check`,
-      {},
-    )) as ProjectSuggestion;
+    await expect(checkProjectNow(data.store, project.id, { auto: true })).rejects.toThrow();
+    const result = (await checkProjectNow(data.store, project.id)) as ProjectSuggestion;
     expect(result.additions.some((item) => item.entry.id === skill.id)).toBe(true);
     expect(result.autoApplied).toBe(false);
     expect(data.store.planSummaries()).toHaveLength(0);
@@ -38,7 +31,7 @@ test('manual project checks use current dependencies while preserving guidance/i
     );
     expect(data.store.projects()[0]?.documentLocations).toEqual(project.documentLocations);
     expect(data.store.projects()[0]?.dependencies).toContain('better-auth');
-    expect(await route(data.store, 'POST', `projects/${project.id}/check`, {})).toMatchObject({
+    expect(await checkProjectNow(data.store, project.id)).toMatchObject({
       unchanged: true,
     });
   } finally {

@@ -1,7 +1,8 @@
 import { ArrowRight, Check, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import type { Project } from '../../src/core/model';
-import { api, apiId, formatDate } from '../api';
+import { formatDate } from '../api';
+import { call } from '../app/client';
 import { Badge, Button, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
@@ -27,7 +28,7 @@ export function ProjectMaintenance({
   async function check() {
     setBusy(true);
     try {
-      await api(`projects/${apiId(project.id)}/check`, 'POST', {});
+      await call('POST /api/v2/projects/:id/check', {}, { params: { id: project.id } });
       await refresh();
       notify(t('Project checked. Suggestions do not install or change files.'));
     } catch (error) {

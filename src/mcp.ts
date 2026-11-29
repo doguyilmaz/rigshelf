@@ -7,7 +7,7 @@ import type { AiFileInventory } from './core/ai-files';
 import { brand } from './core/brand';
 import { writeDefinition } from './core/definitions';
 import { documentChoices } from './core/document-index';
-import { createCustom, entryFile } from './core/entries';
+import { createCustom, entryFile, trustEntry, untrustEntry } from './core/entries';
 import { entryView } from './core/entry-view';
 import {
   type Plan,
@@ -19,6 +19,7 @@ import {
 } from './core/model';
 import { approveProject } from './core/ownership';
 import { planChanges } from './core/plan-view';
+import { detectSetup, planChange, recoverPlanView, runPlan } from './core/project-setup';
 import { checkedProject, inside, redact } from './core/safety';
 import { route } from './core/service';
 import { addSource } from './core/source-library';
@@ -367,7 +368,7 @@ export async function serveMcp(
           'Restore the privately reviewed brief and Preset for a returning project. Leave false for new explicit requirements. Returned previousSetup includes exact pins and Harness choices, never new permission.',
         ),
     },
-    async (input) => output(await route(store, 'POST', 'detect', input)),
+    async (input) => output(await detectSetup(store, input)),
   );
   server.tool(
     'rigshelf_presets',
@@ -473,8 +474,7 @@ export async function serveMcp(
     'rigshelf_plan_file',
     'Read one bounded, redacted file preview from a prepared plan. Never returns private preimages in bulk.',
     { planId: z.string().uuid(), index: z.number().int().min(0) },
-    async ({ planId, index }) =>
-      output(await route(store, 'GET', `plans/${planId}/changes/${index}`, undefined)),
+    async ({ planId, index }) => output(planChange(store, planId, index)),
   );
   if (writable) {
     server.tool(
@@ -488,7 +488,7 @@ export async function serveMcp(
         approved: z.boolean(),
       },
       async ({ id, approved }) =>
-        output(await route(store, approved ? 'POST' : 'DELETE', `trust/${id}`, {})),
+        output(approved ? trustEntry(store, id) : untrustEntry(store, id)),
     );
     server.tool(
       'rigshelf_project_automation',
@@ -507,7 +507,7 @@ export async function serveMcp(
       { planId: z.string().uuid() },
       async ({ planId }) => {
         assertPlanScope(planId);
-        return output(await route(store, 'POST', `plans/${planId}/recover`, {}));
+        return output(await recoverPlanView(store, planId));
       },
     );
     server.tool(
@@ -516,7 +516,7 @@ export async function serveMcp(
       { planId: z.string().uuid() },
       async ({ planId }) => {
         assertPlanScope(planId);
-        return output(await route(store, 'POST', `plans/${planId}/apply`, {}));
+        return output(await runPlan(store, planId, 'apply'));
       },
     );
     server.tool(
@@ -525,7 +525,7 @@ export async function serveMcp(
       { planId: z.string().uuid() },
       async ({ planId }) => {
         assertPlanScope(planId);
-        return output(await route(store, 'POST', `plans/${planId}/rollback`, {}));
+        return output(await runPlan(store, planId, 'rollback'));
       },
     );
     server.tool(

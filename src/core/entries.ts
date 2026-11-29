@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { contentPreview } from './content-preview';
 import { entryView } from './entry-view';
 import { createCustomSkill, importSkillDirectory } from './ingest';
+import { checkedMcpDefinition } from './mcp-definition';
 import { type Entry, McpSchema, RecordIdSchema, type Source } from './model';
 import { hash, now, scanText, slug } from './safety';
 import { sanitizeMcp } from './scanner';
@@ -186,4 +187,24 @@ export function createMcpEntry(store: Store, raw: unknown): Entry {
   store.saveEntry(entry);
   store.event('mcp.created', entry.name);
   return entry;
+}
+
+/** Approves one exact clean snapshot for automatic installation; a new digest needs a new approval. */
+export function trustEntry(store: Store, id: string): { approved: true; digest: string } {
+  const entry = existing(store, id);
+  if (!['skill', 'mcp'].includes(entry.kind) || entry.archived)
+    throw new Error('Only active skill and MCP snapshots can be approved.');
+  if (entry.findings.some((finding) => finding.level !== 'info'))
+    throw new Error('Resolve content findings before approving automation.');
+  if (entry.kind === 'mcp') checkedMcpDefinition(entry.body);
+  store.put('trust', { id: entry.id, digest: entry.digest });
+  store.event('entry.trusted', entry.name);
+  return { approved: true, digest: entry.digest };
+}
+
+export function untrustEntry(store: Store, id: string): { approved: false } {
+  RecordIdSchema.parse(id);
+  store.remove('trust', id);
+  store.event('entry.untrusted', store.entry(id)?.name || id);
+  return { approved: false };
 }

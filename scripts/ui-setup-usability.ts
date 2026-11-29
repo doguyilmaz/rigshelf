@@ -49,7 +49,7 @@ const checks: string[] = [];
 const planRequests: Record<string, unknown>[] = [];
 page.on('pageerror', (error) => errors.push(error.message));
 page.on('request', (request) => {
-  if (new URL(request.url()).pathname === '/api/plans' && request.method() === 'POST')
+  if (new URL(request.url()).pathname === '/api/v2/plans' && request.method() === 'POST')
     planRequests.push(request.postDataJSON());
 });
 async function audit(name: string) {
@@ -218,7 +218,7 @@ try {
   });
   let planFetched = false;
   let planReleased = false;
-  await page.route('**/api/plans', async (request) => {
+  await page.route('**/api/v2/plans', async (request) => {
     const response = await request.fetch();
     planFetched = true;
     await planGate;
@@ -234,7 +234,7 @@ try {
   await expect.poll(() => planReleased).toBe(true);
   await expect(page.getByRole('dialog', { name: 'Review your setup', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeDisabled();
-  await page.unroute('**/api/plans');
+  await page.unroute('**/api/v2/plans');
   await page.getByRole('button', { name: 'Update kit', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeEnabled();
   const rule = sampleRule(data.store);
