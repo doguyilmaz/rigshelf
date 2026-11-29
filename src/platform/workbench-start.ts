@@ -20,7 +20,12 @@ export function openWorkbenchServer(
   for (let offset = 0; offset < attempts; offset++) {
     try {
       return {
-        server: startServer(store, first + offset, { resetAccess, publicPort, remoteName }),
+        server: startServer(store, first + offset, {
+          resetAccess,
+          publicPort,
+          remoteName,
+          backgroundChecks: !process.env.RIGSHELF_NO_BACKGROUND_CHECKS,
+        }),
         moved: offset > 0,
       };
     } catch (error) {

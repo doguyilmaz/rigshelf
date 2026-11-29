@@ -1,0 +1,345 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { Context, Effect, Layer, Schema, TextDiff } from 'effect';
+import { readLocalBytes } from '../core/local-files';
+import { MAX_TEXT_BYTES, type Source } from '../core/model';
+import { now, safeRelative } from '../core/safety';
+import { refreshSourceSkills, type SkillRefresh } from '../core/upstream';
+import { Catalog } from './Catalog';
+import { groupState, type InstallStatus, type UpdateGroup, updateGroups } from './update-status';
+
+export class UpdateError extends Schema.TaggedError<UpdateError>()('UpdateError', {
+  message: Schema.String,
+}) {}
+
+export interface UpdatePolicy {
+  id: 'main';
+  /** 'ask' shows updates; 'auto' applies them after each check, never over local edits. */
+  mode: 'ask' | 'auto';
+  /** Hours between background upstream checks; 0 turns background checks off. */
+  checkEveryHours: number;
+  /** Group keys (kind:name) that update silently even when mode is 'ask'. */
+  autoKeys: string[];
+  lastCheckAt?: string;
+}
+
+export interface CheckSummary {
+  at: string;
+  sources: number;
+  imported: number;
+  unchanged: number;
+  failed: { source: string; error: string }[];
+  applied: number;
+}
+
+export interface UpdateList {
+  groups: (UpdateGroup & { state: InstallStatus['state'] })[];
+  counts: { update: number; edited: number; current: number };
+  policy: UpdatePolicy;
+  lastCheck?: CheckSummary;
+}
+
+interface FileChange {
+  file: string;
+  before: string | null;
+  after: string;
+}
+export interface UpdateReceipt {
+  id: string;
+  createdAt: string;
+  items: { path: string; entryBefore: string; entryAfter: string; changes: FileChange[] }[];
+  undone?: boolean;
+}
+
+export interface UpdateDiff {
+  path: string;
+  name: string;
+  state: InstallStatus['state'];
+  files: { file: string; status: 'added' | 'changed' | 'same' }[];
+  hunks: TextDiff.Hunk[];
+}
+
+const defaultPolicy: UpdatePolicy = { id: 'main', mode: 'ask', checkEveryHours: 24, autoKeys: [] };
+const MAX_RECEIPTS = 30;
+const fail = (message: string) => new UpdateError({ message });
+
+async function writeAtomic(target: string, bytes: Buffer, executable: boolean): Promise<void> {
+  await mkdir(dirname(target), { recursive: true });
+  const temporary = join(dirname(target), `.rigshelf-${randomUUID()}.tmp`);
+  await writeFile(temporary, bytes, { mode: executable ? 0o755 : 0o644, flag: 'wx' });
+  await rename(temporary, target);
+}
+
+export class Updates extends Context.Service<
+  Updates,
+  {
+    readonly list: () => Effect.Effect<UpdateList>;
+    readonly check: (sourceIds?: string[]) => Effect.Effect<CheckSummary>;
+    readonly diff: (path: string) => Effect.Effect<UpdateDiff, UpdateError>;
+    readonly apply: (
+      paths: string[],
+      options?: { force?: boolean },
+    ) => Effect.Effect<UpdateReceipt, UpdateError>;
+    readonly undo: (receiptId: string) => Effect.Effect<UpdateReceipt, UpdateError>;
+    readonly policy: () => Effect.Effect<UpdatePolicy>;
+    readonly setPolicy: (patch: Partial<Omit<UpdatePolicy, 'id'>>) => Effect.Effect<UpdatePolicy>;
+    /** Runs a check when the policy interval has elapsed; used by the background schedule. */
+    readonly checkIfDue: () => Effect.Effect<CheckSummary | undefined>;
+  }
+>()('rigshelf/services/Updates') {
+  static readonly layer = Layer.effect(
+    Updates,
+    Effect.gen(function* () {
+      const { store } = yield* Catalog;
+      const policy = () =>
+        ({ ...defaultPolicy, ...store.get<UpdatePolicy>('update-policy', 'main') }) as UpdatePolicy;
+      const groups = () =>
+        updateGroups(store.entries(true), store.sources(), store.installations());
+      const findInstall = (path: string) => {
+        for (const group of groups()) {
+          const install = group.installs.find((item) => item.path === path);
+          if (install) return { group, install };
+        }
+        return undefined;
+      };
+
+      const apply = Effect.fn('Updates.apply')(function* (
+        paths: string[],
+        options: { force?: boolean } = {},
+      ) {
+        const receipt: UpdateReceipt = { id: randomUUID(), createdAt: now(), items: [] };
+        for (const path of new Set(paths)) {
+          const found = findInstall(path);
+          if (!found) return yield* fail(`Not an installed Skill Rigshelf knows: ${path}`);
+          const { group, install } = found;
+          if (group.kind !== 'skill')
+            return yield* fail(`${group.name}: MCP updates go through project setup.`);
+          if (install.state === 'current') continue;
+          if (install.state === 'edited' && !options.force)
+            return yield* fail(`${group.name} was edited locally. Review the diff, then confirm.`);
+          if (!group.latestId) return yield* fail(`${group.name} has no upstream revision.`);
+          const files = store.files(group.latestId);
+          if (!files.some((file) => file.path === 'SKILL.md'))
+            return yield* fail(`${group.name}: the latest snapshot has no SKILL.md.`);
+          const changes: FileChange[] = [];
+          yield* Effect.tryPromise({
+            try: async () => {
+              for (const file of files) {
+                const target = join(install.path, safeRelative(file.path));
+                const before = await readFile(target)
+                  .then((bytes) => bytes.toString('base64'))
+                  .catch(() => null);
+                if (before === file.content) continue;
+                await writeAtomic(target, Buffer.from(file.content, 'base64'), file.executable);
+                changes.push({ file: file.path, before, after: file.content });
+              }
+            },
+            catch: (error) =>
+              fail(
+                `${group.name}: could not write ${install.path}. ${error instanceof Error ? error.message : ''}`,
+              ),
+          });
+          const installation = store.installations().find((item) => item.path === install.path);
+          if (installation)
+            store.installation({ ...installation, entryId: group.latestId, lastSeen: now() });
+          receipt.items.push({
+            path: install.path,
+            entryBefore: install.entryId,
+            entryAfter: group.latestId,
+            changes,
+          });
+        }
+        if (receipt.items.length) {
+          store.put('update-receipt', receipt);
+          const old = store
+            .list<UpdateReceipt>('update-receipt')
+            .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+            .slice(MAX_RECEIPTS);
+          for (const item of old) store.remove('update-receipt', item.id);
+          store.event('updates.applied', `${receipt.items.length} installed copies updated`);
+        }
+        return receipt;
+      });
+
+      const check = Effect.fn('Updates.check')(function* (sourceIds?: string[]) {
+        const sources = new Map(store.sources().map((source) => [source.id, source]));
+        const paths = new Map<string, Set<string>>();
+        for (const entry of store.entries(true)) {
+          if (entry.kind !== 'skill' || !entry.upstreamPath || entry.archived) continue;
+          if (sources.get(entry.sourceId)?.type !== 'github') continue;
+          if (sourceIds?.length && !sourceIds.includes(entry.sourceId)) continue;
+          const set = paths.get(entry.sourceId) ?? new Set<string>();
+          set.add(`${entry.upstreamPath}/SKILL.md`);
+          paths.set(entry.sourceId, set);
+        }
+        const summary: CheckSummary = {
+          at: now(),
+          sources: paths.size,
+          imported: 0,
+          unchanged: 0,
+          failed: [],
+          applied: 0,
+        };
+        yield* Effect.forEach(
+          [...paths],
+          ([sourceId, set]) =>
+            Effect.tryPromise({
+              try: () => refreshSourceSkills(store, sourceId, [...set]),
+              catch: (error) => error,
+            }).pipe(
+              Effect.tap(({ results }) =>
+                Effect.sync(() => {
+                  for (const result of results as SkillRefresh[]) {
+                    if (result.status === 'imported') summary.imported++;
+                    else if (result.status === 'unchanged') summary.unchanged++;
+                  }
+                }),
+              ),
+              Effect.catch((error) =>
+                Effect.sync(() => {
+                  summary.failed.push({
+                    source: (sources.get(sourceId) as Source | undefined)?.name ?? sourceId,
+                    error: error instanceof Error ? error.message : String(error),
+                  });
+                }),
+              ),
+            ),
+          { concurrency: 3, discard: true },
+        );
+        const current = policy();
+        const auto = groups()
+          .filter((group) => group.kind === 'skill')
+          .filter((group) => current.mode === 'auto' || current.autoKeys.includes(group.key))
+          .flatMap((group) => group.installs.filter((install) => install.state === 'update'))
+          .map((install) => install.path);
+        if (auto.length) {
+          const receipt = yield* apply(auto).pipe(Effect.catch(() => Effect.succeed(undefined)));
+          summary.applied = receipt?.items.length ?? 0;
+        }
+        store.put('update-policy', { ...current, lastCheckAt: summary.at });
+        store.put('update-check', { id: 'last', ...summary });
+        store.event(
+          'updates.checked',
+          `${summary.sources} sources, ${summary.imported} new revisions, ${summary.failed.length} failed`,
+        );
+        return summary;
+      });
+
+      return Updates.of({
+        list: () =>
+          Effect.sync(() => {
+            const all = groups().map((group) => ({ ...group, state: groupState(group) }));
+            const counts = { update: 0, edited: 0, current: 0 };
+            for (const group of all)
+              for (const install of group.installs)
+                if (install.state in counts) counts[install.state as keyof typeof counts]++;
+            const lastCheck = store.get<CheckSummary & { id: string }>('update-check', 'last');
+            return {
+              groups: all.filter((group) => group.state === 'update' || group.state === 'edited'),
+              counts,
+              policy: policy(),
+              lastCheck,
+            };
+          }),
+        check,
+        diff: Effect.fn('Updates.diff')(function* (path: string) {
+          const found = findInstall(path);
+          if (!found) return yield* fail('Not an installed copy Rigshelf knows.');
+          const { group, install } = found;
+          const latest = group.latestId ? store.files(group.latestId) : [];
+          const installedText = yield* Effect.tryPromise({
+            try: () =>
+              readLocalBytes(join(install.path, 'SKILL.md'), MAX_TEXT_BYTES).then((bytes) =>
+                bytes.toString('utf8'),
+              ),
+            catch: () => fail('The installed SKILL.md is missing or unreadable.'),
+          });
+          const latestSkill = latest.find((file) => file.path === 'SKILL.md');
+          const latestText = latestSkill
+            ? Buffer.from(latestSkill.content, 'base64').toString('utf8')
+            : '';
+          const files = yield* Effect.promise(() =>
+            Promise.all(
+              latest.map(async (file) => {
+                const current = await readFile(join(install.path, safeRelative(file.path)))
+                  .then((bytes) => bytes.toString('base64'))
+                  .catch(() => null);
+                return {
+                  file: file.path,
+                  status:
+                    current === null
+                      ? ('added' as const)
+                      : current === file.content
+                        ? ('same' as const)
+                        : ('changed' as const),
+                };
+              }),
+            ),
+          );
+          return {
+            path: install.path,
+            name: group.name,
+            state: install.state,
+            files,
+            hunks: TextDiff.hunks(TextDiff.lines(installedText, latestText, { maxEdits: 4000 }), {
+              context: 3,
+            }) as TextDiff.Hunk[],
+          };
+        }),
+        apply,
+        undo: Effect.fn('Updates.undo')(function* (receiptId: string) {
+          const receipt = store.get<UpdateReceipt>('update-receipt', receiptId);
+          if (!receipt || receipt.undone) return yield* fail('Nothing to undo for this update.');
+          yield* Effect.tryPromise({
+            try: async () => {
+              for (const item of receipt.items)
+                for (const change of item.changes) {
+                  const target = join(item.path, safeRelative(change.file));
+                  if (change.before === null) await rm(target, { force: true });
+                  else {
+                    const executable = Boolean((await stat(target)).mode & 0o111);
+                    await writeAtomic(target, Buffer.from(change.before, 'base64'), executable);
+                  }
+                }
+            },
+            catch: () => fail('Could not restore every file. Check the folder permissions.'),
+          });
+          for (const item of receipt.items) {
+            const installation = store.installations().find((value) => value.path === item.path);
+            if (installation) store.installation({ ...installation, entryId: item.entryBefore });
+          }
+          const undone = { ...receipt, undone: true };
+          store.put('update-receipt', undone);
+          store.event('updates.undone', `${receipt.items.length} installed copies restored`);
+          return undone;
+        }),
+        policy: () => Effect.sync(policy),
+        setPolicy: (patch) =>
+          Effect.sync(() => {
+            const next: UpdatePolicy = {
+              ...policy(),
+              ...patch,
+              id: 'main',
+              checkEveryHours: Math.max(
+                0,
+                Math.min(24 * 30, patch.checkEveryHours ?? policy().checkEveryHours),
+              ),
+              autoKeys: [...new Set(patch.autoKeys ?? policy().autoKeys)].slice(0, 500),
+            };
+            store.put('update-policy', next);
+            return next;
+          }),
+        checkIfDue: () =>
+          Effect.suspend(() => {
+            const current = policy();
+            if (!current.checkEveryHours) return Effect.succeed(undefined);
+            const last = Date.parse(current.lastCheckAt ?? '') || 0;
+            if (Date.now() - last < current.checkEveryHours * 3_600_000)
+              return Effect.succeed(undefined);
+            return check();
+          }),
+      });
+    }),
+  );
+}

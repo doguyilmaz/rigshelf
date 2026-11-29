@@ -42,6 +42,7 @@ export function startServer(
     remoteName?: string;
     machineRunner?: RemoteRunner;
     machineHome?: string;
+    backgroundChecks?: boolean;
   } = {},
 ): WorkbenchServer {
   let token = '';
@@ -57,7 +58,7 @@ export function startServer(
   const origins = hosts.map((host) => `http://${host}`);
   const base = origins[0];
   const directoryPicker = createDirectoryPicker(options.chooseDirectory);
-  const services = createServices(store);
+  const services = createServices(store, { backgroundChecks: options.backgroundChecks });
   const headers = {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',

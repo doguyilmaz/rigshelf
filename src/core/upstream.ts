@@ -3,7 +3,7 @@ import { publicArchive, publicHead, type RepositoryFile as TreeFile } from './gi
 import { saveSkill, sensitiveResource } from './ingest';
 import type { Entry, Finding, PackedFile, Source } from './model';
 import { MAX_BUNDLE_BYTES, MAX_FILES } from './model';
-import { now, safeRelative, scanText } from './safety';
+import { hash, now, safeRelative, scanText } from './safety';
 import type { Store } from './store';
 
 const allowedResourceHosts = new Set([
@@ -366,4 +366,58 @@ async function importSkillFromTree(
     .immediate();
   store.event('source.imported', `Snapshot imported: ${entry.name} @ ${tree.ref.slice(0, 8)}`);
   return entry;
+}
+
+export interface SkillRefresh {
+  path: string;
+  status: 'unchanged' | 'imported' | 'failed';
+  entryId?: string;
+  error?: string;
+}
+
+/**
+ * Checks several Skills of one GitHub source against a single upstream tree. A Skill folder whose
+ * file list and blob hashes match the last check is skipped without downloading anything.
+ */
+export async function refreshSourceSkills(
+  store: Store,
+  sourceId: string,
+  paths: string[],
+): Promise<{ ref: string; results: SkillRefresh[] }> {
+  const tree = await sourceTree(store, sourceId);
+  const results: SkillRefresh[] = [];
+  for (const path of paths) {
+    const root = path.slice(0, -'SKILL.md'.length);
+    const files = tree.files
+      .filter((file) => file.type === 'blob' && file.path.startsWith(root))
+      .map((file) => {
+        const blob = (file as TreeFile & { sha?: string }).sha;
+        return `${file.path}:${blob ?? (file.data ? hash(file.data) : file.size)}`;
+      })
+      .sort();
+    if (!files.length) {
+      results.push({ path, status: 'failed', error: 'No longer present upstream.' });
+      continue;
+    }
+    const signature = hash(files.join('\n'));
+    const id = `${sourceId}:${path}`;
+    if (
+      store.get<{ id: string; signature: string }>('upstream-tree', id)?.signature === signature
+    ) {
+      results.push({ path, status: 'unchanged' });
+      continue;
+    }
+    try {
+      const entry = await importSkillFromTree(store, tree, path);
+      store.put('upstream-tree', { id, signature, ref: tree.ref, checkedAt: now() });
+      results.push({ path, status: 'imported', entryId: entry.id });
+    } catch (error) {
+      results.push({
+        path,
+        status: 'failed',
+        error: error instanceof Error ? error.message : 'Import failed',
+      });
+    }
+  }
+  return { ref: tree.ref, results };
 }
