@@ -13,7 +13,7 @@
 
 <p align="center"><b>Claude Code · Codex · Kiro · OpenCode · Antigravity · Grok CLI</b></p>
 
-![Setting up a project: detected stack, chosen agents and a small kit](https://raw.githubusercontent.com/doguyilmaz/rigshelf/main/assets/workspace.png)
+![The Library: every asset grouped by what it is for, with an update waiting](assets/library.png)
 
 One local library for everything your coding agents use: Skills, MCP servers, Plugins, Agents, Commands, Hooks, rules, `AGENTS.md`/`CLAUDE.md` guidance and memories, from every project and every agent folder on your machine (gitignored ones included). Group them by what they are for, keep them current, edit them in place, and install the right few into each project.
 
@@ -40,6 +40,12 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 2. **Scan this machine** from the Inbox. Your projects, global agent folders and their Skills, MCP servers, rules and memories land in the Library. Nothing is moved or activated.
 3. **Check for updates** in the Inbox, then **Add from a link** for anything new.
 4. **Set up a project** with a kit, review the plan and apply it. Reopen your agent so it picks up new files.
+
+![Inbox: quick actions and an outdated Skill ready to update everywhere](assets/inbox.png)
+
+## Where your data lives
+
+Everything stays on your machine. There is no account, no server and no database to run: the Library is one local file (embedded SQLite through Bun) in your data folder, plus your own project files. API keys go to the system keychain.
 
 ## What it manages
 

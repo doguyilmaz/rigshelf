@@ -4,6 +4,8 @@ Rigshelf already covers a long request ledger (R01–R50 below), but daily use i
 
 ## Principles
 
+- **No database to run.** User data stays local: the catalog is one embedded SQLite file in the data folder (no server, account or hosted store). An optional synced database is a Later item.
+
 - **Library first.** The Library is the product; projects are where a kit lands.
 - **One asset model in the UI.** Skills, MCP, Plugins, Agents, Commands, Hooks, Rules/Directives, Instructions, Memories and Settings files are all "assets" with a kind, category, source, versions and installations.
 - **Group by purpose.** Category (Web, Mobile, Backend, Design, Testing, DevOps, AI, Docs, General…) leads; source, project and tool are filters.
