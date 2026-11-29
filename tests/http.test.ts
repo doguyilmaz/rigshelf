@@ -5,7 +5,7 @@ import type { Store } from '../src/core/store';
 import type { AiDriver } from '../src/platform/ai-runner';
 import type { DirectoryPickerDriver } from '../src/platform/folder-picker';
 import { startServer } from '../src/server';
-import { fixture } from './helpers';
+import { fixture, freePort } from './helpers';
 
 const cleanup: (() => Promise<void>)[] = [];
 const MAX_PORT_ATTEMPTS = 5;
@@ -306,8 +306,8 @@ test('the workbench opens at rigshelf.localhost and still refuses other hosts an
 test('a tunnelled workbench accepts its public port and prints the URL for it', async () => {
   const value = await fixture();
   cleanup.push(() => value.cleanup());
-  const remotePort = randomInt(48000, 52000);
-  const publicPort = randomInt(52001, 56000);
+  const remotePort = freePort();
+  const publicPort = freePort();
   const server = startServer(value.store, remotePort, { publicPort });
   cleanup.unshift(async () => {
     await server.stop(true);
@@ -361,7 +361,7 @@ test('a tunnelled workbench accepts its public port and prints the URL for it', 
 test('an attached remote workbench names its machine in the state it serves', async () => {
   const value = await fixture();
   cleanup.push(() => value.cleanup());
-  const port = randomInt(48000, 59000);
+  const port = freePort();
   const server = startServer(value.store, port, { remoteName: 'build-box' });
   cleanup.unshift(async () => {
     await server.stop(true);

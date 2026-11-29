@@ -63,3 +63,11 @@ export function setUpdatedAt(store: Store, id: string, at: string): void {
   if (!entry) throw new Error(`Missing entry ${id}`);
   store.saveEntry({ ...entry, updatedAt: at });
 }
+
+/** A port the OS just reported free, for servers whose port must be known up front. */
+export function freePort(): number {
+  const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } });
+  const { port } = probe;
+  probe.stop(true);
+  return port;
+}

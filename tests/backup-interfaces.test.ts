@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { randomInt } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { exportLibrary } from '../src/core/backup';
 import { S3BackupSchema } from '../src/core/backup-destinations';
@@ -8,7 +7,7 @@ import { prepareRemoteBackup, saveBackupDestination } from '../src/core/backup-m
 import { s3BackupTransport } from '../src/core/backup-s3';
 import { startServer } from '../src/server';
 import { MemoryS3 } from './fixtures/backup-s3';
-import { fixture, sampleSkill } from './helpers';
+import { fixture, freePort, sampleSkill } from './helpers';
 
 test('private HTTP backup routes reject unauthorized requests and drain a cancelled Sync before shutdown', async () => {
   const data = await fixture();
@@ -44,7 +43,7 @@ test('private HTTP backup routes reject unauthorized requests and drain a cancel
       throw new Error('Fixture read was cancelled');
     },
   });
-  const port = randomInt(48000, 59000);
+  const port = freePort();
   const server = startServer(data.store, port, { backupTransport: factory });
   const base = `http://127.0.0.1:${port}`;
   const token = new URLSearchParams(new URL(server.accessUrl).hash.slice(1)).get('access')!;
