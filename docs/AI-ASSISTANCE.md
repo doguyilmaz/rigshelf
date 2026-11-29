@@ -1,5 +1,19 @@
 # AI-assisted authoring
 
+## Assistant, providers and keys
+
+**Assistant** in the sidebar is a chat that knows your library. Each message carries the Library items that match your question, any items you attach (paperclip, or **Ask the assistant** on a Library row or file), and the selected project's stack and installed assets. It cannot run tools. To change something it writes a proposal block, shown as a card you review and confirm:
+
+- **Edit**: replaces the full text of a file, rule or custom Skill. Files keep their previous version as a backup.
+- **New Skill**: saves to the Library and, if you choose, installs into one project or globally for the agents you pick.
+- **New MCP server**: saves a canonical definition with secrets as environment references.
+
+**Improve with AI** in the file editor rewrites the open text with an optional instruction; review it before saving.
+
+Providers are listed in **Settings → AI providers**. CLI providers (Claude Code, Codex, OpenCode, Antigravity, Grok, Kiro, Gemini CLI) use your existing logins and run in an empty private folder with tools denied. API providers (Anthropic, OpenAI, Gemini via AI Studio, OpenRouter, Ollama) need a key, stored in the system keychain through `Bun.secrets` (environment variables such as `ANTHROPIC_API_KEY` also work). Model lists come from each provider (`opencode models`, `agy models`, `grok models`, `kiro-cli chat --list-models`, the API `/models` endpoints, Ollama's tags); you can always type an exact ID. Choose a default provider and model per task: Assistant chat, Fix with AI, creating assets and analysis. Conversations are stored in the private catalog (latest 50).
+
+The sections below describe the form-based drafting panels that remain available inside the Sources, Directives and Kits editors.
+
 Start with what you have: a link, an installation command, rough notes or a description. **Library → Add to library → Start with AI** prepares a source, custom Skill or canonical MCP definition. The preview shows readable fields. **Use draft** fills the editor; **Add to library** remains a separate save. Source research and snapshot import keep their existing explicit actions. Generation does not fetch a supplied URL or execute a supplied command, and never claims that it researched or verified a source.
 
 A supplied link, repository shorthand or installation command also offers **Preview source without AI**. This parses the exact reference and fills Source fields without a model, network request, catalog save or installer. **Source → Preview source** works for manually entered references too; editing the fields invalidates the preview. Saving a supported GitHub source checks it online and opens the source browser for selecting Skills. Other websites remain references/recipes; this is not an arbitrary website scraper or automatic conversion of a website into a Skill.

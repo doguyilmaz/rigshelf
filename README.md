@@ -5,7 +5,7 @@
 <h1 align="center">Rigshelf</h1>
 
 <p align="center">
-  Set up coding agents for each project from your own library.<br>
+  Your library of agent Skills, MCP servers, rules and memories, kept current and set up per project.<br>
   <a href="https://rigshelf.doguyilmaz.com">Website</a> ·
   <a href="https://rigshelf.doguyilmaz.com/docs/">Docs</a> ·
   <a href="#install">Install</a>
@@ -15,7 +15,7 @@
 
 ![Setting up a project: detected stack, chosen agents and a small kit](https://raw.githubusercontent.com/doguyilmaz/rigshelf/main/assets/workspace.png)
 
-Keep your Skills, MCP servers, Plugins and directives in one local Library. For each project, pick the few that belong there and the agents you use. Rigshelf writes them in each agent's own format, and shows you every file before anything changes.
+One local library for everything your coding agents use: Skills, MCP servers, Plugins, Agents, Commands, Hooks, rules, `AGENTS.md`/`CLAUDE.md` guidance and memories, from every project and every agent folder on your machine (gitignored ones included). Group them by what they are for, keep them current, edit them in place, and install the right few into each project.
 
 ## Install
 
@@ -25,31 +25,35 @@ brew install doguyilmaz/tap/rigshelf
 
 Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executables for macOS, Linux and Windows are on the [releases page](https://github.com/doguyilmaz/rigshelf/releases).
 
+## What you can do
+
+- **Inbox.** See what appeared or changed since your last visit, what your agents reported, and which installed Skills have a newer upstream revision. Update one copy, every copy of a Skill, or everything in a project in one click; each update can be undone.
+- **Library.** Browse every asset grouped by purpose (Mobile, Web, Backend, Design, Testing, Release, AI, Workflow…), filter by type, project or where it is installed, and open any file to edit it. Rigshelf keeps the previous version of every file it saves.
+- **Add from a link.** Paste GitHub or skills.sh links, an X post, an awesome list, `bunx skills add …`, or just a name like `figma mcp`. Rigshelf finds the repositories, Skills and MCP servers behind them and imports what you pick.
+- **Kits.** Ready-made selections per kind of project. Add the Skills and MCP servers you want to a kit, then use it when you set a project up.
+- **Assistant.** Chat with Claude Code, Codex, OpenCode, Antigravity, Grok, Kiro or Gemini through their CLIs (your existing logins), or with Anthropic, OpenAI, Gemini, OpenRouter or Ollama through an API key kept in the system keychain. It knows your library, proposes edits and new Skills or MCP servers, and applies them only when you confirm. **Improve with AI** rewrites any file you are editing.
+- **Set up a project.** Pick a folder and a kit, choose the agents you use, review the exact file changes, apply, and roll back if needed.
+
 ## Quick start
 
 1. **Open the workbench:** `rigshelf ui` prints a private link such as `http://rigshelf.localhost:47471/#access=…`. It runs on your machine only.
-2. **Choose a project folder.** Rigshelf detects the stack and suggests a starting kit.
-3. **Pick your agents and the Skills or MCP servers to include.** The Library can be large; the kit stays small.
-4. **Review and apply.** You see each file that will be written. Every change can be rolled back.
-
-![Reviewing the exact file changes before applying](https://raw.githubusercontent.com/doguyilmaz/rigshelf/main/assets/review.png)
-
-Reopen your agent afterwards so it picks up the new files. The [walkthrough](docs/QUICKSTART.md) covers returning projects and recovery.
+2. **Scan this machine** from the Inbox. Your projects, global agent folders and their Skills, MCP servers, rules and memories land in the Library. Nothing is moved or activated.
+3. **Check for updates** in the Inbox, then **Add from a link** for anything new.
+4. **Set up a project** with a kit, review the plan and apply it. Reopen your agent so it picks up new files.
 
 ## What it manages
 
 | Content | How Rigshelf handles it |
 | --- | --- |
-| **Skills** | Stored as immutable Snapshots with their supporting files, and written to each agent's Skill folder. |
+| **Skills** | Immutable Snapshots with their supporting files; installed copies are compared with the newest upstream revision and marked current, outdated or edited. |
 | **MCP servers** | One definition with environment placeholders, rendered to each agent's config format. Credentials are never stored. |
-| **Plugins** | Tracked as references; installing them stays with the agent. |
-| **Presets and directives** | Starting kits per stack and shared guidance, written into `AGENTS.md` / `CLAUDE.md`. |
-
-Add sources from GitHub, [skills.sh](https://skills.sh) or local folders. Updating a source adds a new Snapshot; it never changes an existing project by itself.
+| **Plugins** | Tracked as references, including files bundled inside them; installing stays with the agent. |
+| **Rules, instructions, memory** | Indexed from projects and global agent folders, editable in place with backups. |
+| **Kits and directives** | Starting kits per stack and shared guidance, written into `AGENTS.md` / `CLAUDE.md`. |
 
 ## Use it from your agent
 
-The plugin lets Claude Code or Codex search your Library and prepare kits from a session:
+The plugin lets Claude Code or Codex search your Library and prepare kits from a session. Its hook reports every Skill, MCP, rule or memory file an agent writes, so the change shows up in your Inbox:
 
 ```sh
 claude plugin marketplace add doguyilmaz/rigshelf && claude plugin install rigshelf@rigshelf
@@ -63,6 +67,7 @@ rigshelf setup ~/code/app --preset expo --agents claude,codex   # prepare a plan
 rigshelf diff <plan-id>                                          # inspect it
 rigshelf apply <plan-id>                                         # write it
 rigshelf rollback <plan-id>                                      # undo it
+rigshelf report ./.claude/skills/new-skill --action added        # tell the workbench about a change
 rigshelf --help
 ```
 
@@ -78,7 +83,8 @@ Uses your `~/.ssh/config`; nothing is exposed to the network. See [remote machin
 
 ## More
 
-- [AI assistance](docs/AI-ASSISTANCE.md): turn notes or links into drafts with Claude Code, Codex, Ollama or any Chat Completions endpoint.
+- [AI assistance](docs/AI-ASSISTANCE.md): the Assistant, providers, keys and per-task models.
+- [Redesign plan](docs/REDESIGN.md) · [update and registry research](docs/RESEARCH-INFRA.md)
 - [Backup](docs/BACKUP-SYNC.md): sync the Library to a private GitHub repository or S3-compatible bucket.
 - [Agent formats](docs/COMPATIBILITY.md) · [MCP](docs/MCP.md) · [data](docs/DATA.md) · [security model](docs/SECURITY-MODEL.md)
 - [Product concepts](docs/PRODUCT.md) · [engineering decisions](docs/DECISIONS.md) · [contributing](CONTRIBUTING.md) · [testing](docs/TESTING.md)

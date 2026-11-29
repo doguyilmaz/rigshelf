@@ -7,7 +7,7 @@ import { v2 } from '../app/client';
 import { accents, setAppearance, type ThemeMode, useAppearance } from '../app/theme';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
 import { Button, Spinner } from '../components';
-import { languages, setLocale, t, useLocale } from '../i18n';
+import { languages, setLocale, t, useLocale, useLocaleState } from '../i18n';
 import type { PageProps } from '../main';
 import { Select } from '../Select';
 
@@ -38,6 +38,7 @@ const keyLabels: Record<string, string> = {
 function Appearance(): ReactNode {
   const appearance = useAppearance();
   const locale = useLocale();
+  const localeState = useLocaleState();
   return (
     <div className="rs-settings-group">
       <div className="rs-field">
@@ -100,6 +101,11 @@ function Appearance(): ReactNode {
           options={languages.map((language) => ({ value: language.value, label: language.label }))}
         />
       </div>
+      {localeState.error && (
+        <p className="rs-chat-error" role="alert">
+          {t(localeState.error)}
+        </p>
+      )}
     </div>
   );
 }

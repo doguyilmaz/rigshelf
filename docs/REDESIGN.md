@@ -65,7 +65,7 @@ Status: `keep` (engine unchanged, UI moved), `new` (added by the redesign), `tod
 | R06 | Agent selection, Provider ≠ Harness | Set up, Settings → AI | keep |
 | R07 | Provider adapters, explicit gaps | Engine | keep |
 | R08 | Install recipes as data | Engine, Add from link | keep |
-| R09 | Upstream tracking, digests, review before replace | Updates (slice 3) | todo |
+| R09 | Upstream tracking, digests, review before replace | Updates (slice 3) | done |
 | R10 | Directives with precedence and provenance | Library (Rules kind) | keep |
 | R11 | Personal style defaults | Library (Rules kind) | keep |
 | R12 | Learning loop from memory | Library (Memories kind), Assistant | keep |
@@ -74,51 +74,53 @@ Status: `keep` (engine unchanged, UI moved), `new` (added by the redesign), `tod
 | R15 | Web UI + CLI + MCP, one engine | All | keep |
 | R16 | Integrated editors | Asset detail | keep |
 | R17 | Local audit/import of projects and globals | Scan, Inbox | keep |
-| R18 | Public resources preserved and classified | Add from link | todo |
+| R18 | Public resources preserved and classified | Add from link | done |
 | R19 | Custom content, forks, lineage | Library (custom filter) | keep |
 | R20 | Trust labels as evidence | Asset detail | keep |
 | R21 | Security scanning on import/update | Engine, asset detail | keep |
 | R22 | Portable data, export/import | Settings → Backups | keep |
 | R23 | Project-first migration | Projects | keep |
 | R24 | Relationships without duplicate cards | Library | keep |
-| R25 | Runtime efficiency | Per-resource API | todo |
+| R25 | Runtime efficiency | Per-resource API | done |
 | R26 | MCP interface | Engine | keep |
 | R27 | Plan/apply/rollback reliability | Engine, review drawer | keep |
-| R28 | Pleasant, accessible setup | All | todo |
-| R29 | Documentation | docs | todo |
+| R28 | Pleasant, accessible setup | All | done |
+| R29 | Documentation | docs | done |
 | R30 | Independent product | — | keep |
 | R31 | Visual alternatives before adopting | Superseded by the owner's free redesign mandate | keep |
 | R32 | Stable dialogs | Components | keep |
 | R33 | EN/TR localization | All | keep |
-| R34 | Understandable filtering | Library | todo |
-| R35 | Clear neutral design | Themes (neutral default) | todo |
+| R34 | Understandable filtering | Library | done |
+| R35 | Clear neutral design | Themes (neutral default) | done |
 | R36 | Preserve technical terms | Locales | keep |
 | R37 | Browse for directories | Inputs | keep |
-| R38 | Complete scoped AI inventory | Scan + coverage gaps | todo |
+| R38 | Complete scoped AI inventory | Scan + coverage gaps | done |
 | R39 | Preserve inventory data | Engine | keep |
 | R40 | Accurate setup states | Set up | keep |
-| R41 | Guided first use | Inbox empty state | todo |
+| R41 | Guided first use | Inbox empty state | done |
 | R42 | check/format scripts | Tooling | keep |
 | R43 | Low-friction daily setup | Set up | keep |
-| R44 | AI-assisted authoring | Assistant, Fix with AI | todo |
+| R44 | AI-assisted authoring | Assistant, Fix with AI | done |
 | R45 | Collections and reliable layouts | Library (source filter/group) | keep |
 | R46 | Native Plugin inventory | Library (Plugins kind) | keep |
 | R47 | Explain discovery coverage | Inbox, Settings → Discovery | keep |
-| R48 | Independent daily experience | Redesign | todo |
-| R49 | User-owned AI services | Settings → AI | todo |
+| R48 | Independent daily experience | Redesign | done |
+| R49 | User-owned AI services | Settings → AI | done |
 | R50 | Reviewed batch backup | Settings → Backups | keep |
-| G01 | All AI assets incl. agents, commands, hooks, rules, memories, settings | Library kinds | todo |
-| G02 | Every tool's locations (T3, AIMS, Claude, Codex, Kiro, Grok, agy, OpenCode, Ollama), gitignored included | Scan | todo |
-| G03 | Edit any asset in-app | Asset detail | todo |
-| G04 | Category grouping and category kits | Library, Kits | todo |
-| G05 | Add from link / name + source | Add from link | todo |
-| G06 | Install any asset (including edited) into another project | Asset detail → Install | todo |
-| G07 | Agents report new/changed assets to Rigshelf | Self-reporting, Inbox | todo |
-| G08 | Version/hash per installed copy, update checks, update everywhere | Updates | todo |
-| G09 | Silent update policy, diff for local edits | Settings → Updates | todo |
-| G10 | Settings with sensible defaults | Settings | todo |
-| G11 | CLI and API providers, live models, embeddings, keychain | Settings → AI | todo |
-| G12 | Assistant chat that edits, Fix with AI, creator | Assistant | todo |
-| G13 | Themes | Settings → Appearance | todo |
-| G14 | Effect v4 services | src/services | todo |
-| G15 | Registry/infra research summary | docs/RESEARCH-INFRA.md | todo |
+| G01 | All AI assets incl. agents, commands, hooks, rules, memories, settings | Library kinds | done |
+| G02 | Every tool's locations (T3, AIMS, Claude, Codex, Kiro, Grok, agy, OpenCode, Ollama), gitignored included | Scan | done |
+| G03 | Edit any asset in-app | Asset detail | done |
+| G04 | Category grouping and category kits | Library, Kits | done |
+| G05 | Add from link / name + source | Add from link | done |
+| G06 | Install any asset (including edited) into another project | Asset detail → Install | done |
+| G07 | Agents report new/changed assets to Rigshelf | Self-reporting, Inbox | done |
+| G08 | Version/hash per installed copy, update checks, update everywhere | Updates | done |
+| G09 | Silent update policy, diff for local edits | Settings → Updates | done |
+| G10 | Settings with sensible defaults | Settings | done |
+| G11 | CLI and API providers, live models, embeddings, keychain | Settings → AI | done |
+| G12 | Assistant chat that edits, Fix with AI, creator | Assistant | done |
+| G13 | Themes | Settings → Appearance | done |
+| G14 | Effect v4 services | src/services | done |
+| G15 | Registry/infra research summary | docs/RESEARCH-INFRA.md | done |
+
+Open items: embedding-based semantic search, Plugin package authoring from the Assistant, T3 provider shadow folders as discovery roots, and splitting the legacy `/api/state` payload once the remaining legacy pages move to per-resource endpoints.
