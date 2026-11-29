@@ -1,8 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { PlugZap } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { McpProbe, McpTarget } from '../src/services/mcp-probe';
-import { v2 } from './app/client';
+import { call } from './app/client';
 import { Button, Notice, Spinner } from './components';
 import { t } from './i18n';
 
@@ -12,11 +11,10 @@ import { t } from './i18n';
  */
 export function McpTest({ id }: { id: string }): ReactNode {
   const review = useMutation({
-    mutationFn: () => v2<McpTarget>('mcp/target', {}, { method: 'POST', body: { id } }),
+    mutationFn: () => call('POST /api/v2/mcp/target', { id }),
   });
   const test = useMutation({
-    mutationFn: (digest: string) =>
-      v2<McpProbe>('mcp/test', {}, { method: 'POST', body: { id, digest } }),
+    mutationFn: (digest: string) => call('POST /api/v2/mcp/test', { id, digest }),
     onSuccess: () => review.reset(),
   });
   const target = review.data;

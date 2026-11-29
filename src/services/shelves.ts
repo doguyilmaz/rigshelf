@@ -1,11 +1,7 @@
+import type { Shelf } from '../api/schemas';
 import type { Classification } from '../core/taxonomy';
 
-export interface Shelf {
-  id: string;
-  label: string;
-  platforms: string[];
-  topics: string[];
-}
+export type { Shelf } from '../api/schemas';
 
 export const shelves: Shelf[] = [
   { id: 'mobile', label: 'Mobile', platforms: ['mobile', 'ios', 'android'], topics: [] },

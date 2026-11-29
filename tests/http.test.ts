@@ -377,3 +377,28 @@ test('an attached remote workbench names its machine in the state it serves', as
   ).json();
   expect(plain.machine).toBeUndefined();
 });
+
+test('routes from the shared API validate input, keep the error shape and stay behind the access token', async () => {
+  const data = await serverFixture();
+  const headers = { 'x-rigshelf-token': data.token, 'content-type': 'application/json' };
+  expect((await fetch(`${data.base}/api/v2/health`)).status).toBe(403);
+  const health = await fetch(`${data.base}/api/v2/health`, { headers });
+  expect(health.status).toBe(200);
+  expect(health.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+  expect(Array.isArray(await health.json())).toBe(true);
+  const post = (path: string, body: unknown) =>
+    fetch(`${data.base}${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+  const missing = await post('/api/v2/mcp/target', { id: 'missing' });
+  expect(missing.status).toBe(400);
+  expect(((await missing.json()) as { error: string }).error).toContain('MCP server');
+  expect((await post('/api/v2/mcp/target', { wrong: 1 })).status).toBe(400);
+  const created = (await (
+    await post('/api/mcp', {
+      name: 'local-tools',
+      mcp: { transport: 'stdio', command: 'node', args: ['server.js'], env: {}, headers: {} },
+    })
+  ).json()) as { id: string };
+  const stale = await post('/api/v2/mcp/test', { id: created.id, digest: 'outdated' });
+  expect(stale.status).toBe(409);
+  expect(((await stale.json()) as { error: string }).error).toContain('changed');
+});

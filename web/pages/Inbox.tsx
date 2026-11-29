@@ -3,9 +3,8 @@ import { CheckCheck, FolderPlus, Link2, MessageSquare, RefreshCw } from 'lucide-
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
 import type { ChangeSet } from '../../src/services/ChangeFeed';
-import type { Report } from '../../src/services/reports';
 import { api, shortPath } from '../api';
-import { invalidateCatalog, v2 } from '../app/client';
+import { call, invalidateCatalog, v2 } from '../app/client';
 import { Button, Spinner } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
@@ -61,7 +60,7 @@ export function Inbox(props: PageProps): ReactNode {
   const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => v2<ChangeSet>('inbox') });
   const reports = useQuery({
     queryKey: ['reports'],
-    queryFn: () => v2<Report[]>('reports'),
+    queryFn: () => call('GET /api/v2/reports'),
     refetchInterval: 30_000,
   });
   const projectName = (id?: string) => state.projects.find((project) => project.id === id)?.name;

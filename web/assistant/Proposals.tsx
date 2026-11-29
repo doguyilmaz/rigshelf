@@ -4,7 +4,7 @@ import { Check, FilePen, FilePlus2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { Project } from '../../src/core/model';
 import type { AssetSummary } from '../../src/services/asset-model';
-import { invalidateCatalog, v2 } from '../app/client';
+import { call, invalidateCatalog, v2 } from '../app/client';
 import { Button, Modal } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
@@ -159,7 +159,7 @@ export function CreateProposal({
   const [shelf, setShelf] = useState('auto');
   const shelves = useQuery({
     queryKey: ['shelves'],
-    queryFn: () => v2<{ id: string; label: string }[]>('shelves'),
+    queryFn: () => call('GET /api/v2/shelves'),
     staleTime: Infinity,
   });
   const create = useMutation({

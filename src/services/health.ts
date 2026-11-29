@@ -1,31 +1,9 @@
 import { lstat, readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import type { HealthIssue, SkillProblem } from '../api/schemas';
 import type { DocumentLocation, Entry, Installation, Project } from '../core/model';
 
-/**
- * Read-only checks over what is installed: redundant or drifting copies, broken links in agent
- * folders, Skills agents may refuse to load, and instruction files that cost tokens every session.
- */
-export type HealthKind =
-  | 'redundant'
-  | 'drift'
-  | 'broken-link'
-  | 'invalid-skill'
-  | 'large-instructions';
-
-export interface HealthIssue {
-  id: string;
-  kind: HealthKind;
-  level: 'warn' | 'info';
-  name: string;
-  detail: string;
-  paths: string[];
-  projectId?: string;
-  /** Values the interface uses to word `detail` in the reader's language. */
-  facts?: { copies?: number; bytes?: number; problems?: SkillProblem[] };
-}
-
-export type SkillProblem = 'folder-name' | 'no-description' | 'long-description';
+export type { HealthIssue, HealthKind, SkillProblem } from '../api/schemas';
 
 export interface HealthInput {
   entries: Omit<Entry, 'body'>[];

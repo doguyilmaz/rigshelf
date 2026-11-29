@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { Project } from '../../src/core/model';
 import type { HealthIssue, HealthKind, SkillProblem } from '../../src/services/health';
 import { shortPath } from '../api';
-import { v2 } from '../app/client';
+import { call } from '../app/client';
 import { t } from '../i18n';
 
 const titles: Record<HealthKind, string> = {
@@ -71,7 +71,7 @@ export function HealthPanel({
 }): ReactNode {
   const health = useQuery({
     queryKey: ['health'],
-    queryFn: () => v2<HealthIssue[]>('health'),
+    queryFn: () => call('GET /api/v2/health'),
     staleTime: 60_000,
   });
   const issues = (health.data ?? []).filter((issue) => !projectId || issue.projectId === projectId);

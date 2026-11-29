@@ -1,23 +1,13 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { McpProbe, McpTarget } from '../api/schemas';
 import type { Mcp } from '../core/model';
+
+export type { McpProbe, McpTarget } from '../api/schemas';
+
 import { hash, redact } from '../core/safety';
 import { cliEnvironment } from './ai/cli';
-
-/**
- * Starts an MCP server once, asks for its tools and stops it. Only ever run on an explicit request:
- * the definition is third-party code. `${NAME}` references resolve from the environment and are
- * never stored or returned.
- */
-export interface McpProbe {
-  ok: boolean;
-  server?: { name?: string; version?: string };
-  tools: { name: string; description?: string }[];
-  missing: string[];
-  error?: string;
-  elapsedMs: number;
-}
 
 const PROTOCOL = '2025-06-18';
 const TIMEOUT_MS = 20_000;
@@ -183,19 +173,6 @@ async function probeHttp(
         : redact((error as Error).message),
     };
   }
-}
-
-/** What a test would start or contact, shown to the reader before anything runs. */
-export interface McpTarget {
-  transport: Mcp['transport'];
-  /** The command line or URL, with secret-looking text masked. */
-  display: string;
-  /** True when masking hid part of what will run. */
-  masked: boolean;
-  /** Environment variables the server receives, by name only. */
-  references: string[];
-  /** Binds a confirmation to this exact definition. */
-  digest: string;
 }
 
 function referenced(values: string[]): string[] {

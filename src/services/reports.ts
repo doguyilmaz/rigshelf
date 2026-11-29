@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { isAbsolute, resolve } from 'node:path';
 import { z } from 'zod';
+import type { Report } from '../api/schemas';
 import type { Project } from '../core/model';
+
+export type { Report } from '../api/schemas';
+
 import { inside, now, redact } from '../core/safety';
 import { scan } from '../core/scanner';
 import type { Store } from '../core/store';
@@ -23,18 +27,6 @@ export const ReportSchema = z.object({
 });
 export type ReportInput = z.input<typeof ReportSchema>;
 
-export interface Report {
-  id: string;
-  path: string;
-  action: string;
-  kind?: string;
-  name?: string;
-  agent?: string;
-  note?: string;
-  projectId?: string;
-  createdAt: string;
-}
-
 const MAX_REPORTS = 200;
 
 export function isAiPath(path: string): boolean {
@@ -49,6 +41,12 @@ function projectFor(store: Store, path: string): Project | undefined {
 }
 
 /** Records what an agent changed; the open workbench rescans reported projects shortly after. */
+/** Strictly increasing timestamps keep the rescan cursor from skipping same-millisecond reports. */
+function createdAfter(latest?: string): string {
+  const current = now();
+  return latest && current <= latest ? new Date(Date.parse(latest) + 1).toISOString() : current;
+}
+
 export function recordReport(store: Store, raw: ReportInput): Report {
   const input = ReportSchema.parse(raw);
   const path = isAbsolute(input.path) ? resolve(input.path) : resolve(process.cwd(), input.path);
@@ -62,12 +60,8 @@ export function recordReport(store: Store, raw: ReportInput): Report {
     agent: input.agent,
     note: input.note && redact(input.note),
     projectId: project?.id,
-    createdAt: now(),
+    createdAt: createdAfter(recentReports(store, 1)[0]?.createdAt),
   };
-  // Strictly increasing timestamps keep the rescan cursor from skipping same-millisecond reports.
-  const latest = recentReports(store, 1)[0];
-  if (latest && report.createdAt <= latest.createdAt)
-    report.createdAt = new Date(Date.parse(latest.createdAt) + 1).toISOString();
   store.put('report', report);
   const old = store
     .list<Report>('report')

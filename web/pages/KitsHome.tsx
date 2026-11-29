@@ -3,8 +3,7 @@ import { FolderPlus, Plus, X } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import type { AssetPage } from '../../src/services/asset-model';
 import type { KitItem, KitSummary } from '../../src/services/Kits';
-import type { Shelf } from '../../src/services/shelves';
-import { v2 } from '../app/client';
+import { call, v2 } from '../app/client';
 import { handOffKit } from '../app/kit-handoff';
 import { Segmented } from '../app/Segmented';
 import { Button, Modal, SearchBox, Spinner } from '../components';
@@ -213,7 +212,7 @@ export function KitsHome(props: PageProps): ReactNode {
   const kits = useQuery({ queryKey: ['kits'], queryFn: () => v2<KitSummary[]>('kits') });
   const shelves = useQuery({
     queryKey: ['shelves'],
-    queryFn: () => v2<Shelf[]>('shelves'),
+    queryFn: () => call('GET /api/v2/shelves'),
     staleTime: Infinity,
   });
   const list = (kits.data ?? []).filter((kit) => shelf === 'all' || kit.shelf === shelf);

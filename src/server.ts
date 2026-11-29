@@ -186,6 +186,12 @@ export function startServer(
           },
         );
       }
+      if (services.api.handles(request.method, url.pathname)) {
+        const response = await services.api.fetch(request);
+        const merged = new Headers(response.headers);
+        for (const [name, value] of Object.entries(headers)) merged.set(name, value);
+        return new Response(response.body, { status: response.status, headers: merged });
+      }
       if (url.pathname.startsWith('/api/v2/')) {
         if (/^\/api\/v2\/(?:ai|updates|link|install)\//.test(url.pathname))
           server.timeout(request, 0);

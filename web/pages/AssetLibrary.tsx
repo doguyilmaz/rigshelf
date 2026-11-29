@@ -2,9 +2,8 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import { Plus, RefreshCw } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import type { AssetKind, AssetPage, AssetSummary } from '../../src/services/asset-model';
-import type { Shelf } from '../../src/services/shelves';
 import { api } from '../api';
-import { v2 } from '../app/client';
+import { call, v2 } from '../app/client';
 import { attachForAssistant } from '../assistant/attach';
 import { Button, Modal, SearchBox, Spinner } from '../components';
 import { countText } from '../format';
@@ -99,7 +98,7 @@ export function AssetLibrary(props: PageProps): ReactNode {
   const update = (patch: Partial<Filters>) => setFilters((value) => ({ ...value, ...patch }));
   const shelvesQuery = useQuery({
     queryKey: ['shelves'],
-    queryFn: () => v2<Shelf[]>('shelves'),
+    queryFn: () => call('GET /api/v2/shelves'),
     staleTime: Infinity,
   });
   const assets = useInfiniteQuery({

@@ -1,22 +1,22 @@
 import { Duration, Effect, Fiber, Layer, ManagedRuntime, Schedule, Schema, Stream } from 'effect';
-import type { DocumentLocation } from '../core/model';
+import { HttpRouter, HttpServer } from 'effect/http';
+import { HttpApi, HttpApiBuilder } from 'effect/http-api';
+import { Api } from '../api/Api';
 import type { Store } from '../core/store';
 import { Assets } from './Assets';
 import { AiProviders } from './ai/AiProviders';
 import { Assistant, type ChatRequest } from './ai/Assistant';
 import { Embeddings } from './ai/Embeddings';
+import { ApiHandlers } from './api-handlers';
 import { assetKinds } from './asset-model';
 import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
 import { Documents } from './Documents';
-import { setupHealth } from './health';
 import { Installer } from './Installer';
 import { Kits } from './Kits';
 import { type Candidate, LinkResolver } from './LinkResolver';
-import { mcpTarget, probeMcp } from './mcp-probe';
-import { processPendingReports, ReportSchema, recentReports, recordReport } from './reports';
+import { processPendingReports } from './reports';
 import { isSecretName, Secrets, secretNames } from './Secrets';
-import { shelves } from './shelves';
 import { Updates } from './Updates';
 
 export class RequestError extends Schema.TaggedError<RequestError>()('RequestError', {
@@ -173,6 +173,12 @@ const requireId = (params: URLSearchParams) => {
     : Effect.fail(invalid('An item id is required.'));
 };
 
+const apiRoutes = new Set<string>();
+HttpApi.reflect(Api, {
+  onGroup: () => {},
+  onEndpoint: ({ endpoint }) => apiRoutes.add(`${endpoint.method} ${endpoint.path}`),
+});
+
 export function createServices(
   store: Store,
   options: { backgroundChecks?: boolean; secrets?: Layer.Layer<Secrets> } = {},
@@ -194,6 +200,14 @@ export function createServices(
     Layer.provideMerge(Layer.merge(Catalog.layer(store), options.secrets ?? Secrets.layer)),
   );
   const runtime = ManagedRuntime.make(layer);
+  const api = HttpRouter.toWebHandler(
+    HttpApiBuilder.layer(Api).pipe(
+      Layer.provide(ApiHandlers),
+      Layer.provide(Layer.effectContext(runtime.contextEffect)),
+      Layer.provide(HttpServer.layerServices),
+    ),
+    { disableLogger: true },
+  );
 
   const route = Effect.fn('http.route')(function* (
     method: string,
@@ -232,7 +246,6 @@ export function createServices(
       if (!asset) return yield* new RequestError({ message: 'Asset not found.', status: 404 });
       return asset;
     }
-    if (method === 'GET' && path === 'shelves') return shelves;
     if (method === 'GET' && path === 'inbox') return yield* feed.changes();
     if (method === 'GET' && path === 'ai/providers') {
       const keys: Record<string, string> = {};
@@ -339,41 +352,6 @@ export function createServices(
           stacks: [...(input.stacks ?? [])],
         })
         .pipe(asRequest);
-    }
-    if (method === 'POST' && path === 'mcp/target') {
-      const input = yield* decodeBody(Schema.Struct({ id: Text(200) }), body);
-      const definition = store.entry(input.id)?.mcp;
-      if (!definition) return yield* invalid('Choose an MCP server from the library.');
-      return mcpTarget(definition);
-    }
-    if (method === 'POST' && path === 'mcp/test') {
-      const input = yield* decodeBody(Schema.Struct({ id: Text(200), digest: Text(64) }), body);
-      const definition = store.entry(input.id)?.mcp;
-      if (!definition) return yield* invalid('Choose an MCP server from the library.');
-      if (mcpTarget(definition).digest !== input.digest)
-        return yield* new RequestError({
-          message: 'The definition changed since you reviewed it. Review it again.',
-          status: 409,
-        });
-      return yield* Effect.promise(() => probeMcp(definition));
-    }
-    if (method === 'GET' && path === 'health')
-      return yield* Effect.promise(() =>
-        setupHealth({
-          entries: store.entries(true),
-          installations: store.installations(),
-          projects: store.projects(),
-          globalFiles:
-            store.get<{ files: DocumentLocation[] }>('global-ai-inventory', 'main')?.files ?? [],
-        }),
-      );
-    if (method === 'GET' && path === 'reports') return recentReports(store);
-    if (method === 'POST' && path === 'reports') {
-      const input = yield* Effect.try({
-        try: () => ReportSchema.parse(body),
-        catch: () => invalid('A report needs at least a path.'),
-      });
-      return recordReport(store, input);
     }
     if (method === 'POST' && path === 'link/resolve') {
       const input = yield* decodeBody(ResolveInput, body);
@@ -497,6 +475,11 @@ export function createServices(
 
   return {
     chat,
+    /** Routes defined in `src/api/Api.ts`; everything else still goes through `handle`. */
+    api: {
+      handles: (method: string, pathname: string) => apiRoutes.has(`${method} ${pathname}`),
+      fetch: (request: Request) => api.handler(request),
+    },
     handle: (method: string, path: string, params: URLSearchParams, body?: unknown) =>
       runtime.runPromise(
         route(method, path, params, body).pipe(
@@ -510,6 +493,7 @@ export function createServices(
     dispose: async () => {
       if (background) await runtime.runPromise(Fiber.interrupt(background));
       if (reportPass) await runtime.runPromise(Fiber.interrupt(reportPass));
+      await api.dispose();
       await runtime.dispose();
     },
   };
