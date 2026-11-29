@@ -15,6 +15,7 @@ test('finds T3 Code provider homes as Codex, Gemini and Antigravity roots', asyn
   const base = join(data.home, '.t3/userdata/providers');
   await mkdir(join(base, 'codex/codex_one/shadow/skills'), { recursive: true });
   await mkdir(join(base, 'antigravity/profile/antigravity-cli'), { recursive: true });
+  await mkdir(join(base, 'antigravity/profile/config'), { recursive: true });
   const roots = await userAiRoots(data.home, [], {});
   const t3 = roots
     .filter((root) => root.origin === 't3')
@@ -23,5 +24,6 @@ test('finds T3 Code provider homes as Codex, Gemini and Antigravity roots', asyn
     ['codex', '/codex/codex_one/shadow'],
     ['gemini', '/antigravity/profile'],
     ['antigravity', '/antigravity/profile/antigravity-cli'],
+    ['antigravity', '/antigravity/profile/config'],
   ]);
 });

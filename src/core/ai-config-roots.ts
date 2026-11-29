@@ -88,6 +88,10 @@ export async function userAiRoots(
         path: join(t3Base, 'antigravity', profile.name, 'antigravity-cli'),
         provider: 'antigravity',
       });
+      t3Roots.push({
+        path: join(t3Base, 'antigravity', profile.name, 'config'),
+        provider: 'antigravity',
+      });
     }
   for (const root of t3Roots) {
     const canonical = await realpath(root.path).catch(() => undefined);
