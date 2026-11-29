@@ -30,6 +30,11 @@ let current = read();
 
 export function applyAppearance(value: Appearance = current): void {
   const root = document.documentElement;
+  // Colors swap at once; without this, every transition would fade from the old theme.
+  root.classList.add('rs-theme-switching');
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => root.classList.remove('rs-theme-switching')),
+  );
   if (value.mode === 'system') delete root.dataset.theme;
   else root.dataset.theme = value.mode;
   if (value.accent === 'graphite') delete root.dataset.accent;

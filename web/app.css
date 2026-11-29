@@ -1844,3 +1844,96 @@ body {
   background: var(--danger-soft);
   color: var(--danger);
 }
+
+/* Apple design pass: a translucent top bar on narrow screens, and the system's contrast and transparency preferences. */
+@media (max-width: 960px) {
+  .rs-sidebar {
+    background: color-mix(in srgb, var(--surface-soft) 82%, transparent);
+    backdrop-filter: saturate(160%) blur(14px);
+    -webkit-backdrop-filter: saturate(160%) blur(14px);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .rs-sidebar {
+    background: var(--surface-soft);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --line: var(--line-strong);
+    --muted: var(--ink);
+  }
+  .rs-nav-link[aria-current="page"],
+  .rs-asset-list,
+  .rs-settings-group {
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+}
+
+/* ui-ux-pro-max checklist: pointer cursor everywhere clickable, 44px targets on touch screens. */
+.rs-shell [role="radio"],
+.rs-shell label:has(> input[type="checkbox"]),
+.rs-shell label:has(> input[type="radio"]) {
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .rs-icon-button,
+  .rs-nav-link,
+  .rs-kinds button,
+  .rs-shelves button,
+  .rs-segmented label {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .rs-row-actions .rs-icon-button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+/* Interface-design and better-ui pass. */
+.rs-sidebar {
+  background: var(--paper);
+}
+.rs-editor,
+.rs-composer textarea,
+.rs-link-form textarea,
+.rs-improve input,
+.rs-key input,
+.rs-inline-input,
+.rs-form input,
+.rs-code,
+.rs-proposal-body,
+.rs-diff-body {
+  background: var(--inset);
+}
+.rs-shell svg.lucide {
+  stroke-width: 1.75;
+}
+@media (hover: none) {
+  .rs-asset:hover,
+  .rs-nav-link:hover,
+  .rs-kinds button:hover,
+  .rs-shelves button:hover,
+  .rs-icon-button:hover,
+  .rs-attach-picker li button:hover {
+    background: transparent;
+  }
+  .rs-nav-link[aria-current="page"]:hover,
+  .rs-shelves button[aria-pressed="true"]:hover {
+    background: var(--surface);
+  }
+}
+@media (max-width: 960px) {
+  .rs-sidebar {
+    background: color-mix(in srgb, var(--paper) 82%, transparent);
+  }
+}
+
+:root.rs-theme-switching *,
+:root.rs-theme-switching *::before,
+:root.rs-theme-switching *::after {
+  transition: none;
+}

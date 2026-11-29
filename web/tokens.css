@@ -5,6 +5,7 @@
   --surface-subtle: #efefec;
   --surface-soft: #f2f2ef;
   --surface-hover: #ebebe7;
+  --inset: #f1f1ee;
   --ink: #1d1e20;
   --muted: #5d5f65;
   --faint: #6e7076;
@@ -56,6 +57,7 @@
     --surface-subtle: #212226;
     --surface-soft: #1d1e22;
     --surface-hover: #26282c;
+    --inset: #141517;
     --ink: #e9e9ea;
     --muted: #a0a2a8;
     --faint: #8a8c92;
@@ -88,6 +90,7 @@
   --surface-subtle: #212226;
   --surface-soft: #1d1e22;
   --surface-hover: #26282c;
+  --inset: #141517;
   --ink: #e9e9ea;
   --muted: #a0a2a8;
   --faint: #8a8c92;

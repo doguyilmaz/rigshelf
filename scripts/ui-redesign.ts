@@ -88,6 +88,8 @@ try {
   const theme = page.getByRole('radiogroup', { name: 'Theme', exact: true });
   await theme.getByRole('radio', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).not.toHaveClass(/rs-theme-switching/);
+  await expect(theme.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
   await assertNeutralTheme(page, 'dark Settings');
   await page.screenshot({ path: join(directory, 'settings-dark.png') });
   await theme.getByRole('radio', { name: 'Light', exact: true }).click();
