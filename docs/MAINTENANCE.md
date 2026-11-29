@@ -35,9 +35,9 @@ A source path can move or disappear. Keep the historical Snapshot and report the
 
 ## Preserve your catalog
 
-Before broad maintenance, make a consistent SQLite backup including committed WAL state, or stop all workbenches before copying the catalog. Keep the backup private and outside public source. Portable library exports intentionally omit project state and rollback preimages; see [data ownership](DATA.md).
+Before broad maintenance, stop all workbenches and copy the `library` folder. Keep the backup private and outside public source. Portable library exports intentionally omit project state and rollback preimages; see [data ownership](DATA.md).
 
-Work on a separate catalog when researching large source sets. Adopt only verified evidence and immutable Snapshots through domain operations. Do not replace the live database with a working copy: other windows may have saved newer definitions, ownership or approvals in the meantime. Existing project installations are read-only inputs to this process.
+Work on a separate catalog when researching large source sets. Adopt only verified evidence and immutable Snapshots through domain operations. Do not replace the live library with a working copy: other windows may have saved newer definitions, ownership or approvals in the meantime. Existing project installations are read-only inputs to this process.
 
 ## Keep Rigshelf's own integrations current
 

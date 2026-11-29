@@ -45,7 +45,7 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 
 ## Where your data lives
 
-Everything stays on your machine. There is no account, no server and no database to run: the Library is one local file (embedded SQLite through Bun) in your data folder, plus your own project files. API keys go to the system keychain.
+Everything stays on your machine. There is no account, no server and no database: the Library is a folder of plain JSON and Markdown files in your data folder, plus your own project files. API keys go to the system keychain.
 
 ## What it manages
 

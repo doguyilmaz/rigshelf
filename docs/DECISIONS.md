@@ -2,7 +2,7 @@
 
 ## One local engine
 
-Bun + TypeScript serves CLI, web API, and MCP. SQLite provides transactional catalog updates, indexes, and a versioned on-disk schema. React is compiled into static assets; there is no SSR server, hosted database, account service, or mandatory model call. A native Go/Rust binary could reduce runtime dependencies, but a second implementation would increase adapter drift and maintenance. Standalone packaging can reuse the same engine.
+Bun + TypeScript serves CLI, web API, and MCP. The private library is plain JSON and Markdown files with atomic writes, a cross-process lock and rollback, so it can be read, diffed, backed up or synced without a database. React is compiled into static assets; there is no SSR server, hosted database, account service, or mandatory model call. A native Go/Rust binary could reduce runtime dependencies, but a second implementation would increase adapter drift and maintenance. Standalone packaging can reuse the same engine.
 
 ## Library versus activation
 
@@ -18,7 +18,7 @@ Different harnesses use different MCP schemas, environment syntax, and invocatio
 
 ## Project writes are reviewable
 
-Plans retain exact preimages in the private database. Per-file writes use exclusive temporary files and atomic rename. A project lock serializes writes, and an operation journal supports recovery. Preconditions are checked both before the operation and before each write. Multi-file filesystem operations cannot be one database transaction; crash recovery must be explicit and documented.
+Plans retain exact preimages in the private library. Per-file writes use exclusive temporary files and atomic rename. A project lock serializes writes, and an operation journal supports recovery. Preconditions are checked both before the operation and before each write. Multi-file project operations cannot be one library transaction; crash recovery must be explicit and documented.
 
 ## Automation has a narrow job
 
@@ -40,7 +40,7 @@ Instruction and memory documents are bounded files, viewed only on request. Reus
 
 ## Open-source boundary
 
-Public source contains generic presets and the supplied public reference URLs. Local project names, paths, private GitHub metadata, imported skill content, scan output, database files, and QA artifacts stay ignored and private. No repository, domain, package, or registry has been published or registered during development.
+Public source contains generic presets and the supplied public reference URLs. Local project names, paths, private GitHub metadata, imported skill content, scan output, library files, and QA artifacts stay ignored and private. No repository, domain, package, or registry has been published or registered during development.
 
 ## Redesign (2026-11)
 

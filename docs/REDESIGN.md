@@ -4,7 +4,7 @@ Rigshelf already covers a long request ledger (R01–R50 below), but daily use i
 
 ## Principles
 
-- **No database to run.** User data stays local: the catalog is one embedded SQLite file in the data folder (no server, account or hosted store). An optional synced database is a Later item.
+- **No database.** User data stays local as plain JSON and Markdown files in the data folder (no server, account or hosted store); an older `catalog.sqlite` is migrated once and kept as a fallback. An optional synced database is a Later item.
 
 - **Library first.** The Library is the product; projects are where a kit lands.
 - **One asset model in the UI.** Skills, MCP, Plugins, Agents, Commands, Hooks, Rules/Directives, Instructions, Memories and Settings files are all "assets" with a kind, category, source, versions and installations.
@@ -59,6 +59,7 @@ The redesign deliberately changes these earlier rules; `DECISIONS.md` and `AGENT
 | External, global, hook and config files are read-only | Editable through reviewed plans with backups. |
 | Neutral-only visual identity | Themed design tokens with light, dark and system modes; neutral stays the default. |
 | Prepare (project setup) leads navigation | Inbox and Library lead; setup is one action among others. |
+| One embedded SQLite catalog | Plain JSON and Markdown files under `library/` with atomic writes, a cross-process lock and transaction rollback; `catalog.sqlite` is migrated once and kept. |
 
 ## Parity ledger
 
