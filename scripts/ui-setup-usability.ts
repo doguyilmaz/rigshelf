@@ -78,7 +78,7 @@ try {
   await page.goto(server.accessUrl);
   await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
-  await expect(page.getByLabel('Starting preset', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Kit', { exact: true })).toHaveCount(0);
   await expect(page.locator('.agent-choice')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toHaveCount(0);
   await audit('first-screen');
@@ -106,8 +106,8 @@ try {
     'true',
   );
   await page.getByLabel('What are you making?', { exact: false }).fill('A focused Expo companion');
-  await page.getByLabel('Starting preset', { exact: true }).click();
-  await page.getByLabel('Search starting preset', { exact: true }).fill('Expo');
+  await page.getByLabel('Kit', { exact: true }).click();
+  await page.getByLabel('Search kit', { exact: true }).fill('Expo');
   await page.getByRole('option', { name: 'Expo + React Native', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Kiro', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -172,7 +172,7 @@ try {
   await expect(page.getByLabel('What are you making?', { exact: false })).toHaveValue(
     'A focused Expo companion',
   );
-  await expect(page.getByLabel('Starting preset', { exact: true })).toHaveText(
+  await expect(page.getByLabel('Kit', { exact: true })).toHaveText(
     'Expo + React Native',
   );
   await page

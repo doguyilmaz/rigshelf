@@ -29,7 +29,19 @@ function WorkspaceBrief({
   setup,
   state,
   active,
-}: Pick<WorkspaceProps, 'setup' | 'state' | 'active'>) {
+  folded,
+}: Pick<WorkspaceProps, 'setup' | 'state' | 'active'> & { folded: boolean }) {
+  const [open, setOpen] = useState(!folded);
+  if (!open)
+    return (
+      <section className="workspace-brief workspace-brief-folded">
+        <button type="button" className="inline-button" onClick={() => setOpen(true)}>
+          <Plus size={13} />
+          {t('Describe what you are building')}
+        </button>
+        <span className="workspace-optional">{t('Optional')}</span>
+      </section>
+    );
   return (
     <section className="workspace-brief" aria-labelledby="workspace-brief-heading">
       <div className="workspace-section-title">
@@ -397,7 +409,13 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
       <WorkspaceAgents {...{ setup, state }} />
       <div className="workspace-columns">
         <div className="workspace-main">
-          <WorkspaceBrief {...{ setup, state, active: active && current }} />
+          <WorkspaceBrief
+            {...{ setup, state, active: active && current }}
+            folded={
+              !setup.requirements.trim() &&
+              detected.recommendations.some((item) => item.reasons[0] === PRESERVED_REASON)
+            }
+          />
           <WorkspaceKit
             entries={selected}
             allEntries={state.entries}
@@ -448,13 +466,13 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
           <section className="workspace-preset">
             <div className="workspace-section-title">
               <div>
-                <h2>{t('Starting preset')}</h2>
-                <p>{t('A reusable starting point. Your manual choices stay yours.')}</p>
+                <h2>{t('Start from a kit')}</h2>
+                <p>{t('A reusable selection for this kind of project. Your own choices stay.')}</p>
               </div>
             </div>
             <Select
               id="preset-choice"
-              label={t('Starting preset')}
+              label={t('Kit')}
               searchable
               value={setup.preset}
               onValueChange={setup.changePreset}

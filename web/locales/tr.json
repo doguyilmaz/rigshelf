@@ -318,7 +318,6 @@
   "Sources can contain many skills. Add the source, then choose which skills to snapshot.": "Kaynaklar birçok skill içerebilir. Önce kaynağı ekleyin, sonra snapshot olarak kaydedilecek skill’leri seçin.",
   "Stack tags": "Teknoloji etiketleri",
   "Stack unclassified": "Teknoloji sınıflandırılmadı",
-  "Starting preset": "Başlangıç preset’i",
   "Starts scoped to this project. Review private details before choosing a broader scope.": "Başlangıçta yalnızca bu projeye uygulanır. Daha geniş bir kapsam seçmeden önce özel bilgileri inceleyin.",
   "Stay ready as you build": "Geliştirirken hazır kalın",
   "Stored, never executed on import": "Saklanır; içe aktarılırken çalıştırılmaz",
@@ -883,7 +882,6 @@
   "Choose this folder to switch projects. Review is paused while the folder differs from the inspected project.": "Projeyi değiştirmek için bu klasörü seç. Klasör, incelenen projeden farklıyken plan incelemesi duraklatılır.",
   "The setup manifest changed since your last review. Your previously reviewed choices are shown; a new plan is required before writing.": "Son incelemenden bu yana kurulum manifest’i değişmiş. Önceden incelediğin seçimler gösteriliyor; dosya yazmadan önce yeni bir plan gerekir.",
   "Blocked content is selected. Remove it or resolve the findings in a custom revision before reviewing setup.": "Engellenmiş içerik seçili. Planı incelemeden önce içeriği kaldır veya bulguları custom bir sürümde düzelt.",
-  "A reusable starting point. Your manual choices stay yours.": "Yeniden kullanılabilir bir başlangıç. Elle yaptığın seçimler korunur.",
   "Automatic · {{preset}}": "Otomatik · {{preset}}",
   "These suggestions are not in your Library yet. They are not installed by selecting this Preset.": "Bu öneriler henüz Library içinde değil. Bu Preset’i seçmek onları kurmaz.",
   "Project kits support up to 100 selected items. Keep this kit focused before reviewing.": "Proje kitleri en fazla 100 seçili öğe destekler. İncelemeden önce kiti odaklı tut.",
@@ -1618,5 +1616,13 @@
   "{{name}} answered with {{count}} tools in {{seconds}} s.": "{{name}}, {{seconds}} sn içinde {{count}} araçla yanıt verdi.",
   "The server": "Sunucu",
   "Set {{names}} in your environment, then test again.": "{{names}} değişkenini ortamınızda tanımlayıp yeniden test edin.",
-  "The server did not answer.": "Sunucu yanıt vermedi."
+  "The server did not answer.": "Sunucu yanıt vermedi.",
+  "Start from a kit": "Bir kit ile başla",
+  "A reusable selection for this kind of project. Your own choices stay.": "Bu tür projeler için yeniden kullanılabilir bir seçim. Kendi seçimlerin korunur.",
+  "Describe what you are building": "Ne geliştirdiğini anlat",
+  "Part of this looks like a secret and is masked. Run it only if you trust it.": "Bir kısmı gizli bilgiye benzediği için maskelendi. Yalnızca güveniyorsan çalıştır.",
+  "It receives these environment variables: {{names}}.": "Şu ortam değişkenlerini alır: {{names}}.",
+  "This URL reads environment variables. Move secrets into headers before testing.": "Bu URL ortam değişkenlerini okuyor. Test etmeden önce gizli bilgileri başlıklara (headers) taşı.",
+  "The definition changed since you reviewed it. Review it again.": "Tanım, sen incelediğinden beri değişti. Yeniden incele.",
+  "Kit": "Kit"
 }

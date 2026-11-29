@@ -624,9 +624,7 @@ function EntryInspector({
                 )}
               </div>
             )}
-            {entry.kind === 'mcp' && !editing && (
-              <McpTest id={detail.entry.id} body={detail.entry.body} />
-            )}
+            {entry.kind === 'mcp' && !editing && <McpTest id={detail.entry.id} />}
           </>
         ) : (
           <Spinner text={t('Loading content')} />

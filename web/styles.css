@@ -4389,3 +4389,10 @@ label {
   cursor: pointer;
   border-top: 1px solid var(--line);
 }
+
+.workspace-brief-folded {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+}

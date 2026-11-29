@@ -62,7 +62,7 @@ try {
   await path.press('Escape');
   await page.getByRole('button', { name: 'Build my kit', exact: true }).click();
   await page.locator('.detection-result strong').waitFor();
-  await expect(page.getByLabel('Starting preset', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Kit', { exact: true })).toBeVisible();
   for (const width of [1440, 1280, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const gap = await page.locator('.workspace-preset').evaluate((fields) => {
@@ -80,9 +80,9 @@ try {
     'The project workspace and Preset control retain compact spacing at six viewport widths.',
   );
   await page.setViewportSize({ width: 1280, height: 800 });
-  const preset = page.getByLabel('Starting preset', { exact: true });
+  const preset = page.getByLabel('Kit', { exact: true });
   await preset.click();
-  const presetSearch = page.getByLabel('Search starting preset', { exact: true });
+  const presetSearch = page.getByLabel('Search kit', { exact: true });
   await presetSearch.fill('hono');
   await expect(page.getByRole('option', { name: 'Bun + Hono', exact: true })).toBeVisible();
   await assertCompactPopup(page, 'preset search');

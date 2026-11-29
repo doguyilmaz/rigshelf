@@ -330,7 +330,6 @@
   "Sources can contain many skills. Add the source, then choose which skills to snapshot.": "Sources can contain many skills. Add the source, then choose which skills to snapshot.",
   "Stack tags": "Stack tags",
   "Stack unclassified": "Stack unclassified",
-  "Starting preset": "Starting preset",
   "Starts scoped to this project. Review private details before choosing a broader scope.": "Starts scoped to this project. Review private details before choosing a broader scope.",
   "Stay ready as you build": "Stay ready as you build",
   "Stored, never executed on import": "Stored, never executed on import",
@@ -883,7 +882,6 @@
   "Choose this folder to switch projects. Review is paused while the folder differs from the inspected project.": "Choose this folder to switch projects. Review is paused while the folder differs from the inspected project.",
   "The setup manifest changed since your last review. Your previously reviewed choices are shown; a new plan is required before writing.": "The setup manifest changed since your last review. Your previously reviewed choices are shown; a new plan is required before writing.",
   "Blocked content is selected. Remove it or resolve the findings in a custom revision before reviewing setup.": "Blocked content is selected. Remove it or resolve the findings in a custom revision before reviewing setup.",
-  "A reusable starting point. Your manual choices stay yours.": "A reusable starting point. Your manual choices stay yours.",
   "Automatic · {{preset}}": "Automatic · {{preset}}",
   "These suggestions are not in your Library yet. They are not installed by selecting this Preset.": "These suggestions are not in your Library yet. They are not installed by selecting this Preset.",
   "Project kits support up to 100 selected items. Keep this kit focused before reviewing.": "Project kits support up to 100 selected items. Keep this kit focused before reviewing.",
@@ -1618,5 +1616,13 @@
   "{{name}} answered with {{count}} tools in {{seconds}} s.": "{{name}} answered with {{count}} tools in {{seconds}} s.",
   "The server": "The server",
   "Set {{names}} in your environment, then test again.": "Set {{names}} in your environment, then test again.",
-  "The server did not answer.": "The server did not answer."
+  "The server did not answer.": "The server did not answer.",
+  "Start from a kit": "Start from a kit",
+  "A reusable selection for this kind of project. Your own choices stay.": "A reusable selection for this kind of project. Your own choices stay.",
+  "Describe what you are building": "Describe what you are building",
+  "Part of this looks like a secret and is masked. Run it only if you trust it.": "Part of this looks like a secret and is masked. Run it only if you trust it.",
+  "It receives these environment variables: {{names}}.": "It receives these environment variables: {{names}}.",
+  "This URL reads environment variables. Move secrets into headers before testing.": "This URL reads environment variables. Move secrets into headers before testing.",
+  "The definition changed since you reviewed it. Review it again.": "The definition changed since you reviewed it. Review it again.",
+  "Kit": "Kit"
 }

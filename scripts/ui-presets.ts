@@ -79,14 +79,14 @@ try {
     .locator('.setup-known-projects button')
     .filter({ has: page.getByText('project', { exact: true }) })
     .click();
-  await page.getByRole('combobox', { name: 'Starting preset', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Kit', exact: true }).click();
   await page.getByRole('option', { name: 'Focused work', exact: true }).click();
   await expect(page.getByRole('button', { name: 'OpenCode', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await page.getByRole('button', { name: 'Codex', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Starting preset', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Kit', exact: true }).click();
   await page.getByRole('option', { name: 'Native work', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Codex', exact: true })).toHaveAttribute(
     'aria-pressed',
