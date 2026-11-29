@@ -6,7 +6,12 @@ import type { AssetPage, AssetSummary } from '../../src/services/asset-model';
 import { v2 } from '../app/client';
 import { ATTACH_KEY } from '../assistant/attach';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
-import { CreateMcpProposal, CreateProposal, EditProposal } from '../assistant/Proposals';
+import {
+  CreateMcpProposal,
+  CreatePluginProposal,
+  CreateProposal,
+  EditProposal,
+} from '../assistant/Proposals';
 import { parseReply, streamChat } from '../assistant/stream';
 import { Button, SearchBox, Spinner } from '../components';
 import { t } from '../i18n';
@@ -64,6 +69,16 @@ function Reply({
               key={key}
               target={block.target}
               content={block.content}
+              notify={props.notify}
+            />
+          );
+        if (block.type === 'create-plugin')
+          return (
+            <CreatePluginProposal
+              key={key}
+              proposal={block}
+              projects={props.state.projects}
+              defaultProject={projectId}
               notify={props.notify}
             />
           );

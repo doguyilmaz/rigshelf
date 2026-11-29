@@ -292,3 +292,92 @@ export function CreateMcpProposal({
     </div>
   );
 }
+
+export function CreatePluginProposal({
+  proposal,
+  projects,
+  defaultProject,
+  notify,
+}: {
+  proposal: { name: string; description: string; skills: string[] };
+  projects: Project[];
+  defaultProject?: string;
+  notify: (text: string, error?: boolean) => void;
+}): ReactNode {
+  const [open, setOpen] = useState(false);
+  const [projectId, setProjectId] = useState(defaultProject ?? projects[0]?.id ?? '');
+  const create = useMutation({
+    mutationFn: () =>
+      v2<{ path: string }>(
+        'ai/create-plugin',
+        {},
+        { method: 'POST', body: { ...proposal, projectId } },
+      ),
+    onSuccess: async (result) => {
+      setOpen(false);
+      notify(
+        t('Created the {{name}} Plugin in {{path}}.', { name: proposal.name, path: result.path }),
+      );
+      await invalidateCatalog();
+    },
+    onError: (error) => notify(error.message, true),
+  });
+  return (
+    <div className="rs-proposal">
+      <FilePlus2 size={16} aria-hidden />
+      <div>
+        <strong>{t('New Plugin: {{name}}', { name: proposal.name })}</strong>
+        <small>{proposal.skills.join(', ')}</small>
+      </div>
+      {create.isSuccess ? (
+        <span className="rs-done">
+          <Check size={15} /> {t('Created')}
+        </span>
+      ) : (
+        <Button variant="secondary" onClick={() => setOpen(true)}>
+          {t('Review and create')}
+        </Button>
+      )}
+      <ModalPresence>
+        {open && (
+          <Modal
+            title={t('Create {{name}}', { name: proposal.name })}
+            subtitle={proposal.description}
+            onClose={() => setOpen(false)}
+          >
+            <p className="rs-muted">
+              {t(
+                'Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:',
+                {
+                  name: proposal.name,
+                },
+              )}
+            </p>
+            <ul className="rs-plain-list">
+              {proposal.skills.map((skill) => (
+                <li key={skill}>{skill}</li>
+              ))}
+            </ul>
+            <Select
+              label={t('Project')}
+              value={projectId}
+              searchable
+              onValueChange={setProjectId}
+              options={projects
+                .map((project) => ({ value: project.id, label: project.name }))
+                .sort((left, right) => left.label.localeCompare(right.label))}
+            />
+            <div className="modal-actions">
+              <Button variant="secondary" onClick={() => setOpen(false)}>
+                {t('Cancel')}
+              </Button>
+              <Button disabled={create.isPending || !projectId} onClick={() => create.mutate()}>
+                {create.isPending ? t('Creating…') : t('Create Plugin')}
+              </Button>
+            </div>
+          </Modal>
+        )}
+      </ModalPresence>
+    </div>
+  );
+}

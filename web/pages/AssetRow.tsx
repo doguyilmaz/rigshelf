@@ -10,6 +10,7 @@ import {
   Plug,
   Puzzle,
   ScrollText,
+  Shapes,
   SlidersHorizontal,
   SquareSlash,
   TriangleAlert,
@@ -79,12 +80,14 @@ export function AssetRow({
   onOpen,
   onInstall,
   onAsk,
+  onAddToKit,
 }: {
   asset: AssetSummary;
   projects: Project[];
   onOpen: () => void;
   onInstall?: () => void;
   onAsk?: () => void;
+  onAddToKit?: () => void;
 }): ReactNode {
   const Icon = kindIcons[asset.kind];
   return (
@@ -124,6 +127,17 @@ export function AssetRow({
               onClick={onInstall}
             >
               <Download size={15} />
+            </button>
+          )}
+          {onAddToKit && asset.entryId && (asset.kind === 'skill' || asset.kind === 'mcp') && (
+            <button
+              type="button"
+              className="rs-icon-button"
+              aria-label={t('Add {{name}} to a kit', { name: asset.name })}
+              title={t('Add to a kit')}
+              onClick={onAddToKit}
+            >
+              <Shapes size={15} />
             </button>
           )}
           {onAsk && (

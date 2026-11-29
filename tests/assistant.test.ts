@@ -128,3 +128,50 @@ test('installs a Skill into project agent folders and refuses to overwrite a dif
   );
   expect(refused.message).toBe('Choose a project.');
 });
+
+test('bundles saved Skills into a Plugin folder inside a project and never overwrites one', async () => {
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  data.store.put('project', {
+    id: 'demo',
+    name: 'demo',
+    path: data.project,
+    stacks: [],
+    dependencies: [],
+    providers: [],
+    documents: [],
+    detectedAt: '',
+    requirements: '',
+  } satisfies Project);
+  createCustomSkill(data.store, {
+    name: 'commit-style',
+    description: 'Use when writing commit messages.',
+    body: 'Write one short line.',
+    tags: [],
+  });
+  const runtime = ManagedRuntime.make(
+    Installer.layer.pipe(Layer.provide(Catalog.layer(data.store))),
+  );
+  cleanups.push(() => runtime.dispose());
+  const scaffold = () =>
+    runtime.runPromise(
+      Installer.use((installer) =>
+        installer.scaffoldPlugin({
+          name: 'Team Kit',
+          description: 'Shared',
+          skills: ['commit-style'],
+          projectId: 'demo',
+        }),
+      ).pipe(Effect.result),
+    );
+  const first = await scaffold();
+  expect(first._tag).toBe('Success');
+  const manifest = JSON.parse(
+    await readFile(join(data.project, 'plugins/team-kit/.claude-plugin/plugin.json'), 'utf8'),
+  );
+  expect(manifest.name).toBe('team-kit');
+  expect(
+    await readFile(join(data.project, 'plugins/team-kit/skills/commit-style/SKILL.md'), 'utf8'),
+  ).toContain('Write one short line.');
+  expect((await scaffold())._tag).toBe('Failure');
+});

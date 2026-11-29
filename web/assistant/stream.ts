@@ -43,6 +43,7 @@ export type Block =
       tags: string[];
     }
   | { type: 'create-mcp'; name: string; description: string; definition: Record<string, unknown> }
+  | { type: 'create-plugin'; name: string; description: string; skills: string[] }
   | { type: 'invalid'; language: string; text: string };
 
 /** Splits a reply into prose, code and the proposals the Assistant can make. */
@@ -75,6 +76,18 @@ export function parseReply(reply: string): Block[] {
             name: value.name,
             description: String(value.description ?? ''),
             definition: value.definition as Record<string, unknown>,
+          });
+        else if (
+          language === 'rigshelf-create' &&
+          value.kind === 'plugin' &&
+          typeof value.name === 'string' &&
+          Array.isArray(value.skills)
+        )
+          blocks.push({
+            type: 'create-plugin',
+            name: value.name,
+            description: String(value.description ?? ''),
+            skills: value.skills.map(String),
           });
         else if (language === 'rigshelf-create' && typeof value.name === 'string')
           blocks.push({

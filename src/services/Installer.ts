@@ -44,13 +44,79 @@ export class Installer extends Context.Service<
       target: InstallTarget,
       options?: { overwrite?: boolean },
     ) => Effect.Effect<InstallResult, InstallError>;
+    /** Writes a Claude/Codex-compatible Plugin folder that bundles saved Skills, under a project. */
+    readonly scaffoldPlugin: (input: {
+      name: string;
+      description: string;
+      skills: string[];
+      projectId: string;
+    }) => Effect.Effect<{ path: string; skills: string[] }, InstallError>;
   }
 >()('rigshelf/services/Installer') {
   static readonly layer = Layer.effect(
     Installer,
     Effect.gen(function* () {
       const { store } = yield* Catalog;
+      const scaffoldPlugin = Effect.fn('Installer.scaffoldPlugin')(function* (input: {
+        name: string;
+        description: string;
+        skills: string[];
+        projectId: string;
+      }) {
+        const project = store.get<Project>('project', input.projectId);
+        if (!project) return yield* fail('Choose a project for the Plugin.');
+        const name = slug(input.name);
+        if (!name) return yield* fail('Give the Plugin a name.');
+        const entries = input.skills.map(
+          (skillName) =>
+            store
+              .entries()
+              .filter((entry) => entry.kind === 'skill' && entry.name === skillName)
+              .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0],
+        );
+        const missing = input.skills.filter((_, index) => !entries[index]);
+        if (missing.length) return yield* fail(`Not in your library: ${missing.join(', ')}`);
+        const relativeRoot = join('plugins', name);
+        const manifest = `${JSON.stringify(
+          { name, version: '0.1.0', description: input.description.slice(0, 1024) },
+          null,
+          2,
+        )}\n`;
+        const files: { path: string; bytes: Buffer; executable: boolean }[] = [
+          { path: '.claude-plugin/plugin.json', bytes: Buffer.from(manifest), executable: false },
+          { path: '.codex-plugin/plugin.json', bytes: Buffer.from(manifest), executable: false },
+        ];
+        for (const entry of entries)
+          for (const file of store.files(entry!.id))
+            files.push({
+              path: join('skills', slug(entry!.name), safeRelative(file.path)),
+              bytes: Buffer.from(file.content, 'base64'),
+              executable: file.executable,
+            });
+        yield* Effect.tryPromise({
+          try: async () => {
+            const existing = await stat(join(project.path, relativeRoot)).then(
+              () => true,
+              () => false,
+            );
+            if (existing) throw new Error(`${relativeRoot} already exists`);
+            for (const file of files) {
+              const path = await assertWritePath(project.path, join(relativeRoot, file.path));
+              await mkdir(dirname(path), { recursive: true });
+              await writeFile(path, file.bytes, {
+                mode: file.executable ? 0o755 : 0o644,
+                flag: 'wx',
+              });
+            }
+          },
+          catch: (error) =>
+            fail(`Could not write the Plugin. ${error instanceof Error ? error.message : ''}`),
+        });
+        store.event('plugin.scaffolded', `${name} in ${project.name}`);
+        return { path: join(project.path, relativeRoot), skills: input.skills };
+      });
       return Installer.of({
+        scaffoldPlugin,
         installSkill: Effect.fn('Installer.installSkill')(function* (
           entryId,
           target,

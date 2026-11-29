@@ -1542,5 +1542,15 @@
   "Index": "Index",
   "{{indexed}} of {{total}} items embedded": "{{indexed}} of {{total}} items embedded",
   "Embedding…": "Embedding…",
-  "Build or refresh index": "Build or refresh index"
+  "Build or refresh index": "Build or refresh index",
+  "Add {{name}} to a kit": "Add {{name}} to a kit",
+  "Add to a kit": "Add to a kit",
+  "Create {{name}}": "Create {{name}}",
+  "Create Plugin": "Create Plugin",
+  "Created": "Created",
+  "Created the {{name}} Plugin in {{path}}.": "Created the {{name}} Plugin in {{path}}.",
+  "Creating…": "Creating…",
+  "New Plugin: {{name}}": "New Plugin: {{name}}",
+  "Review and create": "Review and create",
+  "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:": "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:"
 }

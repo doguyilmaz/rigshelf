@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import type { PageProps } from '../main';
 import { Select } from '../Select';
+import { AddToKitDialog } from './AddToKitDialog';
 import { AssetRow, kindLabels } from './AssetRow';
 import { InstallDialog } from './InstallDialog';
 import { UpdatesPanel } from './UpdatesPanel';
@@ -80,6 +81,7 @@ export function AssetLibrary(props: PageProps): ReactNode {
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(false);
   const [installing, setInstalling] = useState<AssetSummary>();
+  const [kitting, setKitting] = useState<AssetSummary>();
   const ask = (asset: AssetSummary) => {
     attachForAssistant(asset.id);
     props.navigate('assistant');
@@ -276,6 +278,7 @@ export function AssetLibrary(props: PageProps): ReactNode {
                     onOpen={() => setOpen(asset)}
                     onInstall={() => setInstalling(asset)}
                     onAsk={() => ask(asset)}
+                    onAddToKit={() => setKitting(asset)}
                   />
                 ))}
               </ul>
@@ -324,6 +327,11 @@ export function AssetLibrary(props: PageProps): ReactNode {
               </Modal>
             ) : null;
           })()}
+      </ModalPresence>
+      <ModalPresence>
+        {kitting && (
+          <AddToKitDialog asset={kitting} notify={notify} onClose={() => setKitting(undefined)} />
+        )}
       </ModalPresence>
       <ModalPresence>
         {installing && (

@@ -90,6 +90,12 @@ const CreateMcp = Schema.Struct({
   description: Schema.optional(Text(1024)),
   definition: Schema.Record(Schema.String, Schema.Unknown),
 });
+const CreatePlugin = Schema.Struct({
+  name: Text(64),
+  description: Schema.optional(Text(1024)),
+  skills: Schema.Array(Text(64)).check(Schema.isMinLength(1), Schema.isMaxLength(60)),
+  projectId: Text(200),
+});
 const InstallSkill = Schema.Struct({
   entryId: Text(200),
   target: Target,
@@ -273,6 +279,17 @@ export function createServices(
           name: input.name,
           description: input.description ?? '',
           definition: input.definition,
+        })
+        .pipe(asRequest);
+    }
+    if (method === 'POST' && path === 'ai/create-plugin') {
+      const input = yield* decodeBody(CreatePlugin, body);
+      return yield* installer
+        .scaffoldPlugin({
+          name: input.name,
+          description: input.description ?? '',
+          skills: [...input.skills],
+          projectId: input.projectId,
         })
         .pipe(asRequest);
     }

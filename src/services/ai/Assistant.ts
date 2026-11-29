@@ -80,6 +80,11 @@ Create a new MCP server definition (stdio command or remote URL; reference secre
 {"kind": "mcp", "name": "kebab-case-name", "description": "What it gives the agent", "definition": {"transport": "stdio", "command": "npx", "args": ["-y", "package"], "env": {"API_KEY": "\${API_KEY}"}}}
 \`\`\`
 
+Bundle saved Skills into a Plugin package for a project (Skill names must exist in the library):
+\`\`\`rigshelf-create
+{"kind": "plugin", "name": "kebab-case-name", "description": "What the bundle is for", "skills": ["skill-name", "another-skill"]}
+\`\`\`
+
 Rules: only target ids that appear in the context; keep JSON valid (escape newlines as \\n); never include secrets or tokens. Skill names use 1-64 lowercase letters, digits and hyphens. A good description states the trigger ("Use when…"). A good body is short, specific, and leaves out what any capable agent already knows.`;
 
 export class Assistant extends Context.Service<

@@ -1542,5 +1542,15 @@
   "Index": "Dizin",
   "{{indexed}} of {{total}} items embedded": "{{total}} öğenin {{indexed}} tanesi işlendi",
   "Embedding…": "İşleniyor…",
-  "Build or refresh index": "Dizini oluştur veya yenile"
+  "Build or refresh index": "Dizini oluştur veya yenile",
+  "Add {{name}} to a kit": "{{name}} öğesini bir kite ekle",
+  "Add to a kit": "Bir kite ekle",
+  "Create {{name}}": "{{name}} oluştur",
+  "Create Plugin": "Plugin oluştur",
+  "Created": "Oluşturuldu",
+  "Created the {{name}} Plugin in {{path}}.": "{{name}} plugin’i {{path}} içinde oluşturuldu.",
+  "Creating…": "Oluşturuluyor…",
+  "New Plugin: {{name}}": "Yeni Plugin: {{name}}",
+  "Review and create": "İncele ve oluştur",
+  "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:": "plugins/{{name}} klasörünü Claude ve Codex manifestleri ve şu skill’lerin kopyalarıyla oluşturur:"
 }
