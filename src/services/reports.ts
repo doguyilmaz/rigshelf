@@ -64,6 +64,10 @@ export function recordReport(store: Store, raw: ReportInput): Report {
     projectId: project?.id,
     createdAt: now(),
   };
+  // Strictly increasing timestamps keep the rescan cursor from skipping same-millisecond reports.
+  const latest = recentReports(store, 1)[0];
+  if (latest && report.createdAt <= latest.createdAt)
+    report.createdAt = new Date(Date.parse(latest.createdAt) + 1).toISOString();
   store.put('report', report);
   const old = store
     .list<Report>('report')
