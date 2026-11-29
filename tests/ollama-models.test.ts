@@ -48,16 +48,7 @@ test('local generation and document-review requests refuse redirects before forw
         signal: new AbortController().signal,
       }),
     ).rejects.toThrow();
-    data.store.put('settings', {
-      id: 'main',
-      ...data.store.settings(),
-      aiRunner: 'ollama',
-      ollamaModel: 'fixture',
-    });
-    await expect(
-      route(data.store, 'POST', 'ai-review', { text: 'Private fixture note.', task: 'rule' }),
-    ).rejects.toThrow();
-    expect(received).toBe(2);
+    expect(received).toBe(1);
     expect(forwarded).toBe(0);
     expect(data.store.list('ai-draft')).toEqual([]);
     expect(data.store.entries()).toEqual([]);

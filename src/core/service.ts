@@ -26,8 +26,7 @@ import { machineRoute } from './machine-routes';
 import type { RemoteRunner } from './machine-ssh';
 import { RecordIdSchema, type Rule } from './model';
 import { adapters } from './providers';
-import { readReviewResponse } from './review-response';
-import { hash, redact } from './safety';
+import { hash } from './safety';
 import { scanProgress } from './scanner';
 import type { Store } from './store';
 
@@ -156,45 +155,5 @@ export async function route(
   }
   if (method === 'POST' && resource === 'document-plan') return documentPlan(store, input);
   if (method === 'POST' && resource === 'document') return projectDocument(store, input);
-  if (method === 'POST' && resource === 'ai-review') return prepareReview(store, input);
   throw new Error('Unknown operation');
-}
-
-async function prepareReview(store: Store, raw: unknown): Promise<unknown> {
-  const input = z
-    .object({
-      text: z.string().max(20000),
-      task: z.enum(['rule', 'skill', 'requirements']).default('rule'),
-    })
-    .parse(raw);
-  const prompt = `Review this ${input.task} for a project setup library. Preserve the author’s intent. Be concise, identify contradictions, remove unnecessary context, and propose clear scoped guidance. Never include credentials or project-private details in reusable rules. Return a proposal, not commands to execute.\n\n${redact(input.text)}`;
-  const settings = store.settings();
-  if (settings.aiRunner !== 'ollama')
-    return {
-      runner: settings.aiRunner,
-      prompt,
-      result: '',
-      note: 'Paste this into your selected agent, or use the Rigshelf MCP server in the active session. No CLI or paid model was launched.',
-    };
-  if (!settings.ollamaModel) throw new Error('Choose an Ollama model in Settings first.');
-  const response = await fetch('http://127.0.0.1:11434/api/generate', {
-    method: 'POST',
-    redirect: 'error',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: settings.ollamaModel,
-      prompt,
-      stream: false,
-      options: { num_predict: 2000 },
-    }),
-    signal: AbortSignal.timeout(45000),
-  });
-  if (!response.ok) throw new Error(`Ollama returned HTTP ${response.status}`);
-  const result = await readReviewResponse(response);
-  return {
-    runner: 'ollama',
-    prompt,
-    result,
-    note: 'Proposal only. Review before saving.',
-  };
 }
