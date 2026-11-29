@@ -1572,5 +1572,14 @@
   "Copying…": "Copying…",
   "Copy to a project": "Copy to a project",
   "Category": "Category",
-  "Detect from its text": "Detect from its text"
+  "Detect from its text": "Detect from its text",
+  "Paste a key…": "Paste a key…",
+  "Replace the key…": "Replace the key…",
+  "What should change? Leave empty for a general cleanup…": "What should change? Leave empty for a general cleanup…",
+  "Click again to delete this conversation": "Click again to delete this conversation",
+  "Minimal": "Minimal",
+  "Arctic": "Arctic",
+  "Ocean": "Ocean",
+  "Golden hour": "Golden hour",
+  "Desert rose": "Desert rose"
 }

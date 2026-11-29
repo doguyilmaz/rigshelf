@@ -77,6 +77,8 @@ export function AddFromLink({
           value={input}
           rows={5}
           aria-label={t('Links, commands or names')}
+          spellCheck={false}
+          autoComplete="off"
           placeholder={
             'https://github.com/emilkowalski/skills\nhttps://skills.sh/expo/skills\nhttps://x.com/…/status/…\nbunx skills add owner/repo\nfigma mcp'
           }

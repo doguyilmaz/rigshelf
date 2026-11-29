@@ -29,6 +29,15 @@ const sections = [
 ] as const;
 type Section = (typeof sections)[number]['id'];
 
+/** Neutral by default; the others follow theme-factory's Arctic Frost, Ocean Depths, Golden Hour and Desert Rose. */
+const accentNames: Record<string, string> = {
+  graphite: 'Minimal',
+  cobalt: 'Arctic',
+  teal: 'Ocean',
+  amber: 'Golden hour',
+  rose: 'Desert rose',
+};
+
 const keyLabels: Record<string, string> = {
   anthropic: 'Anthropic',
   openai: 'OpenAI',
@@ -60,13 +69,13 @@ function Appearance(): ReactNode {
         <span>{t('Accent')}</span>
         <div className="rs-swatches" role="radiogroup" aria-label={t('Accent')}>
           {accents.map((accent) => (
-            <label key={accent} data-accent-swatch={accent} title={t(accent)}>
+            <label key={accent} data-accent-swatch={accent} title={t(accentNames[accent])}>
               <input
                 type="radio"
                 name="accent"
                 value={accent}
                 checked={appearance.accent === accent}
-                aria-label={t(accent)}
+                aria-label={t(accentNames[accent])}
                 onChange={() => setAppearance({ accent })}
               />
               {appearance.accent === accent && <Check size={13} aria-hidden />}
@@ -132,7 +141,7 @@ function KeyRow({ name, status }: { name: string; status: string }): ReactNode {
       <input
         type="password"
         autoComplete="off"
-        placeholder={status === 'missing' ? t('Paste a key') : t('Replace key')}
+        placeholder={status === 'missing' ? t('Paste a key…') : t('Replace the key…')}
         value={value}
         aria-label={t('{{name}} key', { name: t(keyLabels[name] ?? name) })}
         onChange={(event) => setValue(event.target.value)}

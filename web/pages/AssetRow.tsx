@@ -97,7 +97,7 @@ export function AssetRow({
           <Icon size={16} aria-hidden />
         </span>
         <span className="rs-asset-text">
-          <span className="rs-asset-name">
+          <span className="rs-asset-name" translate="no">
             {asset.name}
             {asset.state === 'update' && <mark>{t('Update')}</mark>}
             {asset.state === 'edited' && <span className="rs-tag">{t('Edited')}</span>}

@@ -152,6 +152,7 @@ export function Assistant(props: PageProps): ReactNode {
     queryFn: () => v2<Omit<Conversation, 'messages'>[]>('ai/conversations'),
   });
   const [active, setActive] = useState<string>();
+  const [confirmDelete, setConfirmDelete] = useState<string>();
   const [messages, setMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
   const [choice, setChoice] = useState<{ provider: string; model: string }>();
   const [projectId, setProjectId] = useState('');
@@ -284,8 +285,23 @@ export function Assistant(props: PageProps): ReactNode {
               <button
                 type="button"
                 className="rs-icon-button"
-                aria-label={t('Delete conversation')}
-                onClick={() => void remove(conversation.id)}
+                data-confirm={confirmDelete === conversation.id}
+                aria-label={
+                  confirmDelete === conversation.id
+                    ? t('Click again to delete this conversation')
+                    : t('Delete conversation')
+                }
+                title={
+                  confirmDelete === conversation.id
+                    ? t('Click again to delete this conversation')
+                    : t('Delete conversation')
+                }
+                onBlur={() => setConfirmDelete(undefined)}
+                onClick={() =>
+                  confirmDelete === conversation.id
+                    ? void remove(conversation.id)
+                    : setConfirmDelete(conversation.id)
+                }
               >
                 <Trash2 size={14} />
               </button>

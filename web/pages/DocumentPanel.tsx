@@ -162,7 +162,7 @@ export function DocumentPanel({
             >
               <input
                 value={instruction}
-                placeholder={t('What should change? Leave empty for a general cleanup.')}
+                placeholder={t('What should change? Leave empty for a general cleanup…')}
                 aria-label={t('Instruction for the rewrite')}
                 onChange={(event) => setInstruction(event.target.value)}
               />

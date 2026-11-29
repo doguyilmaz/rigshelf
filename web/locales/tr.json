@@ -1572,5 +1572,14 @@
   "Copying…": "Kopyalanıyor…",
   "Copy to a project": "Bir projeye kopyala",
   "Category": "Kategori",
-  "Detect from its text": "Metninden anla"
+  "Detect from its text": "Metninden anla",
+  "Paste a key…": "Anahtarı yapıştır…",
+  "Replace the key…": "Anahtarı değiştir…",
+  "What should change? Leave empty for a general cleanup…": "Ne değişsin? Genel bir düzenleme için boş bırak…",
+  "Click again to delete this conversation": "Silmek için tekrar tıkla",
+  "Minimal": "Sade",
+  "Arctic": "Kutup",
+  "Ocean": "Okyanus",
+  "Golden hour": "Altın saat",
+  "Desert rose": "Çöl gülü"
 }

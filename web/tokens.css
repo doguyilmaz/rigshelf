@@ -113,16 +113,16 @@
 }
 
 :root[data-accent="cobalt"] {
-  --accent: #3557d6;
-  --accent-strong: #2843ab;
+  --accent: #4a6fa5;
+  --accent-strong: #3f5f90;
   --accent-ink: #ffffff;
-  --accent-soft: #e3e9fb;
+  --accent-soft: #e2ebf7;
 }
 :root[data-accent="teal"] {
-  --accent: #0f7b80;
-  --accent-strong: #0a5f63;
+  --accent: #226f6f;
+  --accent-strong: #1a5858;
   --accent-ink: #ffffff;
-  --accent-soft: #dcf0f0;
+  --accent-soft: #dcefee;
 }
 :root[data-accent="amber"] {
   --accent: #b86e00;
@@ -131,10 +131,10 @@
   --accent-soft: #f8ead3;
 }
 :root[data-accent="rose"] {
-  --accent: #c23a5e;
-  --accent-strong: #9c2c4a;
+  --accent: #8e4a5f;
+  --accent-strong: #5d2e46;
   --accent-ink: #ffffff;
-  --accent-soft: #f8e1e7;
+  --accent-soft: #f3e4e4;
 }
 :root[data-theme="dark"][data-accent="cobalt"] {
   --accent: #7d96f0;
@@ -143,6 +143,8 @@
   --accent-soft: #1d2643;
 }
 :root[data-theme="dark"][data-accent="teal"] {
+  --paper: #111a24;
+  --surface: #172230;
   --accent: #4fb8bd;
   --accent-strong: #7fd0d3;
   --accent-ink: #062022;
@@ -168,6 +170,8 @@
     --accent-soft: #1d2643;
   }
   :root:not([data-theme="light"])[data-accent="teal"] {
+    --paper: #111a24;
+    --surface: #172230;
     --accent: #4fb8bd;
     --accent-strong: #7fd0d3;
     --accent-ink: #062022;
@@ -184,6 +188,34 @@
     --accent-strong: #f3a2b7;
     --accent-ink: #2b0a14;
     --accent-soft: #301821;
+  }
+}
+
+/* Light-only page tints from the theme-factory palettes. */
+:root[data-theme="light"][data-accent="cobalt"] {
+  --paper: #f3f6fa;
+  --surface-soft: #f0f4f9;
+}
+:root[data-theme="light"][data-accent="teal"] {
+  --paper: #f2f7f6;
+  --surface-soft: #eef5f4;
+}
+:root[data-theme="light"][data-accent="rose"] {
+  --paper: #faf6f3;
+  --surface-soft: #f6f0ec;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"])[data-accent="cobalt"] {
+    --paper: #f3f6fa;
+    --surface-soft: #f0f4f9;
+  }
+  :root:not([data-theme="dark"])[data-accent="teal"] {
+    --paper: #f2f7f6;
+    --surface-soft: #eef5f4;
+  }
+  :root:not([data-theme="dark"])[data-accent="rose"] {
+    --paper: #faf6f3;
+    --surface-soft: #f6f0ec;
   }
 }
 

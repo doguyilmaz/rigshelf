@@ -186,7 +186,7 @@ export function cliInvocation(
         args: ['chat', '--no-interactive', '--trust-tools=', ...withModel('--model'), prompt],
       };
     case 'gemini-cli':
-      return { args: ['-p', prompt, ...withModel('-m')] };
+      return { args: ['-p', prompt, ...withModel('-m'), '--approval-mode', 'default'] };
     default:
       throw new Error(`Unknown CLI provider: ${providerId}`);
   }
