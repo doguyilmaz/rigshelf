@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Context, Effect, Layer, Schema, TextDiff } from 'effect';
 import { readLocalBytes } from '../core/local-files';
+import type { Project } from '../core/model';
 import { MAX_TEXT_BYTES, type Source } from '../core/model';
-import { now, safeRelative } from '../core/safety';
+import { assertWritePath, inside, now, safeRelative } from '../core/safety';
 import { refreshSourceSkills, type SkillRefresh } from '../core/upstream';
 import { Catalog } from './Catalog';
 import { Secrets } from './Secrets';
@@ -125,10 +127,17 @@ export class Updates extends Context.Service<
           if (!files.some((file) => file.path === 'SKILL.md'))
             return yield* fail(`${group.name}: the latest snapshot has no SKILL.md.`);
           const changes: FileChange[] = [];
+          const projectPath = install.projectId
+            ? store.get<Project>('project', install.projectId)?.path
+            : undefined;
           yield* Effect.tryPromise({
             try: async () => {
+              // Aliased installs resolve to their real folder; it must stay in home or the project.
+              const directory = await realpath(install.path);
+              if (!inside(homedir(), directory) && !(projectPath && inside(projectPath, directory)))
+                throw new Error('the folder resolves outside your home and project');
               for (const file of files) {
-                const target = join(install.path, safeRelative(file.path));
+                const target = await assertWritePath(directory, safeRelative(file.path));
                 const before = await readFile(target)
                   .then((bytes) => bytes.toString('base64'))
                   .catch(() => null);
@@ -299,15 +308,17 @@ export class Updates extends Context.Service<
           if (!receipt || receipt.undone) return yield* fail('Nothing to undo for this update.');
           yield* Effect.tryPromise({
             try: async () => {
-              for (const item of receipt.items)
+              for (const item of receipt.items) {
+                const directory = await realpath(item.path);
                 for (const change of item.changes) {
-                  const target = join(item.path, safeRelative(change.file));
+                  const target = await assertWritePath(directory, safeRelative(change.file));
                   if (change.before === null) await rm(target, { force: true });
                   else {
                     const executable = Boolean((await stat(target)).mode & 0o111);
                     await writeAtomic(target, Buffer.from(change.before, 'base64'), executable);
                   }
                 }
+              }
             },
             catch: () => fail('Could not restore every file. Check the folder permissions.'),
           });

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { Context, Effect, Layer, Schema } from 'effect';
 import type { Project } from '../core/model';
 import { adapters } from '../core/providers';
-import { now, safeRelative, slug } from '../core/safety';
+import { assertWritePath, now, safeRelative, slug } from '../core/safety';
 import { Catalog } from './Catalog';
 
 export class InstallError extends Schema.TaggedError<InstallError>()('InstallError', {
@@ -64,6 +64,7 @@ export class Installer extends Context.Service<
               ? store.get<Project>('project', target.projectId ?? '')
               : undefined;
           if (target.scope === 'project' && !project) return yield* fail('Choose a project.');
+          const base = project?.path ?? homedir();
           const roots = new Set<string>();
           for (const agent of target.agents) {
             const relative =
@@ -71,13 +72,25 @@ export class Installer extends Context.Service<
                 ? globalSkillRoots[agent]
                 : adapters.find((adapter) => adapter.id === agent)?.skills;
             if (!relative) return yield* fail(`${agent} has no known Skill folder.`);
-            roots.add(join(project?.path ?? homedir(), relative, slug(entry.name)));
+            roots.add(join(relative, slug(entry.name)));
           }
           const files = store.files(entryId);
           const result: InstallResult = { written: [], unchanged: [], conflicts: [] };
           yield* Effect.tryPromise({
             try: async () => {
-              for (const directory of roots) {
+              for (const relativeDirectory of roots) {
+                const directory = join(base, relativeDirectory);
+                const linked = await assertWritePath(
+                  base,
+                  join(relativeDirectory, 'SKILL.md'),
+                ).then(
+                  () => false,
+                  () => true,
+                );
+                if (linked) {
+                  result.conflicts.push(directory);
+                  continue;
+                }
                 const current = await readFile(join(directory, 'SKILL.md'))
                   .then((bytes) => bytes.toString('base64'))
                   .catch(() => null);
@@ -91,7 +104,10 @@ export class Installer extends Context.Service<
                   continue;
                 }
                 for (const file of files) {
-                  const path = join(directory, safeRelative(file.path));
+                  const path = await assertWritePath(
+                    base,
+                    join(relativeDirectory, safeRelative(file.path)),
+                  );
                   await mkdir(dirname(path), { recursive: true });
                   const temporary = join(dirname(path), `.rigshelf-${randomUUID()}.tmp`);
                   await writeFile(temporary, Buffer.from(file.content, 'base64'), {

@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Effect, Layer, ManagedRuntime } from 'effect';
 import { createCustomSkill } from '../src/core/ingest';
@@ -102,6 +103,20 @@ test('installs a Skill into project agent folders and refuses to overwrite a dif
   expect(await readFile(join(data.project, '.agents/skills/commit-style/SKILL.md'), 'utf8')).toBe(
     'my own edit',
   );
+  const outside = await mkdtemp(join(tmpdir(), 'rigshelf-outside-'));
+  await mkdir(join(data.project, '.kiro/skills'), { recursive: true });
+  await symlink(outside, join(data.project, '.kiro/skills/commit-style'));
+  const linked = await runtime.runPromise(
+    Installer.use((installer) =>
+      installer.installSkill(
+        entry.id,
+        { scope: 'project', projectId: 'demo', agents: ['kiro'] },
+        { overwrite: true },
+      ),
+    ),
+  );
+  expect(linked.conflicts).toEqual([join(data.project, '.kiro/skills/commit-style')]);
+  expect(await Bun.file(join(outside, 'SKILL.md')).exists()).toBe(false);
   const refused = await runtime.runPromise(
     Installer.use((installer) =>
       installer.installSkill(entry.id, {

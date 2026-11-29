@@ -7,6 +7,8 @@ export interface ChatMessage {
 
 export interface CliInvocation {
   args: string[];
+  /** Extra environment for this run, such as a deny-all tool policy. */
+  env?: Record<string, string>;
   stdin?: string;
   /** Returns the text a stdout line contributes, or undefined to skip it. */
   parse?: (line: string) => string | undefined;
@@ -144,7 +146,7 @@ export function cliInvocation(
         ],
       };
     case 'grok-cli':
-      return { args: ['-p', prompt, ...withModel('-m')] };
+      return { args: ['-p', prompt, ...withModel('-m'), '--permission-mode', 'dontAsk'] };
     case 'kiro-cli':
       return {
         args: ['chat', '--no-interactive', '--trust-tools=', ...withModel('--model'), prompt],
@@ -190,7 +192,7 @@ export async function* runCli(
 ): AsyncGenerator<string> {
   const child = Bun.spawn([command, ...invocation.args], {
     cwd,
-    env: cliEnvironment(),
+    env: { ...cliEnvironment(), ...invocation.env },
     stdin: invocation.stdin === undefined ? 'ignore' : 'pipe',
     stdout: 'pipe',
     stderr: 'pipe',
