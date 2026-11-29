@@ -290,3 +290,4 @@ export const SettingsSchema = z.object({
   discoveryQueries: z.array(z.string().min(2).max(100)).max(20).default([]),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
+export type SettingsInput = z.input<typeof SettingsSchema>;

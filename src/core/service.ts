@@ -43,7 +43,6 @@ import {
   type Project,
   RecordIdSchema,
   type Rule,
-  SettingsSchema,
   type Source,
 } from './model';
 import { approveProject, matchesManifest, ownedProject } from './ownership';
@@ -417,11 +416,6 @@ export async function route(
     return updateRule(store, id, input);
   if (method === 'DELETE' && resource === 'rules' && id && !action)
     return removeRule(store, id, input);
-  if (method === 'PUT' && resource === 'settings') {
-    const settings = SettingsSchema.parse(input);
-    store.put('settings', { id: 'main', ...settings });
-    return settings;
-  }
   if (method === 'POST' && resource === 'backup-review' && !id) {
     z.object({}).strict().parse(input);
     return reviewBackup(store);

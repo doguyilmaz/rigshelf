@@ -2,7 +2,7 @@ import { Effect, Layer } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { Api, BadRequest, Conflict, NotFound } from '../api/Api';
 import { inventoryHistory } from '../core/inventory-baselines';
-import type { DocumentLocation } from '../core/model';
+import { type DocumentLocation, SettingsSchema } from '../core/model';
 import { inventoryScan } from '../core/scan-lifecycle';
 import { scanProgress } from '../core/scanner';
 import { Assets } from './Assets';
@@ -311,6 +311,34 @@ const ScanHandlers = HttpApiBuilder.group(
   }),
 );
 
+/** Runs a core `zod` schema; its first message becomes the 400 the interface shows. */
+const validate = <T>(
+  schema: { safeParse: (value: unknown) => ZodSafeParse<T> },
+  value: unknown,
+) => {
+  const result = schema.safeParse(value);
+  return result.success
+    ? Effect.succeed(result.data)
+    : Effect.fail(new BadRequest({ error: result.error.issues[0]?.message ?? 'Invalid input.' }));
+};
+type ZodSafeParse<T> =
+  | { success: true; data: T }
+  | { success: false; error: { issues: { message: string }[] } };
+
+const SettingsHandlers = HttpApiBuilder.group(
+  Api,
+  'settings',
+  Effect.fn(function* (handlers) {
+    const { store } = yield* Catalog;
+    return handlers.handleAll({
+      save: ({ payload }) =>
+        Effect.tap(validate(SettingsSchema, payload), (settings) =>
+          Effect.sync(() => store.put('settings', { id: 'main', ...settings })),
+        ),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -325,4 +353,5 @@ export const ApiHandlers = Layer.mergeAll(
   InstallHandlers,
   AiHandlers,
   ScanHandlers,
+  SettingsHandlers,
 );

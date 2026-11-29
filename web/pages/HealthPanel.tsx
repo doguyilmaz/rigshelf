@@ -28,7 +28,7 @@ const problemText: Record<SkillProblem, string> = {
   'long-description': 'its description is longer than 1,024 characters',
 };
 
-function describe(issue: HealthIssue): string {
+function describeIssue(issue: HealthIssue): string {
   const facts = issue.facts ?? {};
   switch (issue.kind) {
     case 'broken-link':
@@ -102,7 +102,7 @@ export function HealthPanel({
                         <small> · {projectName(issue.projectId)}</small>
                       )}
                     </strong>
-                    <p>{describe(issue)}</p>
+                    <p>{describeIssue(issue)}</p>
                     {issue.paths.map((path) => (
                       <code key={path} title={path}>
                         {shortPath(path)}

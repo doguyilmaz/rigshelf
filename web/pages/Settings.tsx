@@ -4,6 +4,7 @@ import type { ImportReview } from '../../src/core/backup';
 import type { Provider, Settings as SettingsValue } from '../../src/core/model';
 import { AiConfigRootsEditor } from '../AiConfigRootsEditor';
 import { accessToken, api, shortPath } from '../api';
+import { call } from '../app/client';
 import { BackupReviewPanel } from '../BackupReviewPanel';
 import { Button, CopyButton, Modal, Notice, PageHeader, Spinner } from '../components';
 import { BrowseDirectoryButton, DirectoryPathInput } from '../DirectoryPathInput';
@@ -35,7 +36,7 @@ export function Settings({ state, refresh, notify, navigate }: PageProps): React
     event.preventDefault();
     setBusy(true);
     try {
-      const saved = await api<SettingsValue>('settings', 'PUT', {
+      const saved = await call('PUT /api/v2/settings', {
         ...value,
         aiRunner: state.settings.aiRunner,
         aiModel: state.settings.aiModel,

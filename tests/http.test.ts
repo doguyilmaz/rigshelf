@@ -404,6 +404,18 @@ test('routes from the shared API validate input, keep the error shape and stay b
     headers: { 'x-rigshelf-token': data.token },
   });
   expect(bare.status).toBe(415);
+  const put = (body: unknown) =>
+    fetch(`${data.base}/api/v2/settings`, { method: 'PUT', headers, body: JSON.stringify(body) });
+  const current = data.store.settings();
+  const invalid = await put({
+    ...current,
+    aiConfigRoots: [{ path: 'relative', provider: 'claude' }],
+  });
+  expect(invalid.status).toBe(400);
+  expect(((await invalid.json()) as { error: string }).error).toContain('absolute');
+  const saved = await put({ ...current, discoveryDays: 7 });
+  expect(saved.status).toBe(200);
+  expect(data.store.settings().discoveryDays).toBe(7);
   const stale = await post('/api/v2/mcp/test', { id: created.id, digest: 'outdated' });
   expect(stale.status).toBe(409);
   expect(((await stale.json()) as { error: string }).error).toContain('changed');

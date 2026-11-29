@@ -1,5 +1,6 @@
 import { Schema } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
+import type { Settings, SettingsInput } from '../core/model';
 import {
   AddLinks,
   AddResult,
@@ -73,6 +74,12 @@ export class Conflict extends Schema.TaggedError<Conflict>()(
   { error: Schema.String },
   { httpApiStatus: 409 },
 ) {}
+
+/**
+ * A body the core validates itself with its own schema (and its own messages); the endpoint only
+ * carries the type, so the contract stays typed without a second validator.
+ */
+const Validated = <T>() => Schema.declare<T>((_value): _value is T => true);
 
 const EntryId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200));
 
@@ -293,6 +300,14 @@ export class ScanGroup extends HttpApiGroup.make('scan').add(
   HttpApiEndpoint.get('history', '/scan-history', { success: Schema.Array(ScanCheckpoint) }),
 ) {}
 
+export class SettingsGroup extends HttpApiGroup.make('settings').add(
+  HttpApiEndpoint.put('save', '/settings', {
+    payload: Validated<SettingsInput>(),
+    success: Validated<Settings>(),
+    error: BadRequest,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -306,4 +321,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(InstallGroup)
   .add(AiGroup)
   .add(ScanGroup)
+  .add(SettingsGroup)
   .prefix('/api/v2') {}

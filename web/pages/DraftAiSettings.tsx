@@ -4,7 +4,7 @@ import { defaultDraftModel } from '../../src/core/ai-models';
 import type { Settings as SettingsValue } from '../../src/core/model';
 import { AiConnectionEditor } from '../AiConnectionEditor';
 import { AiModelPicker } from '../AiModelPicker';
-import { api } from '../api';
+import { call } from '../app/client';
 import { Button } from '../components';
 import { useDraftGuard } from '../drafts';
 import { t } from '../i18n';
@@ -32,7 +32,7 @@ export function DraftAiSettings({ state, refresh, notify }: PageProps): ReactNod
   async function save(): Promise<void> {
     setBusy(true);
     try {
-      const saved = await api<SettingsValue>('settings', 'PUT', { ...state.settings, ...value });
+      const saved = await call('PUT /api/v2/settings', { ...state.settings, ...value });
       setValue(pick(saved));
       await refresh();
       notify(t('Workbench preferences saved'));
