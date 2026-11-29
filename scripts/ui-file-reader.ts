@@ -8,6 +8,7 @@ import { scan } from '../src/core/scanner';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
 import tr from '../web/locales/tr.json';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const directory = resolve('.local/qa/file-reader');
@@ -119,7 +120,7 @@ async function audit(dialog: Locator, name: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  await navigateTo(page, 'Projects');
   const inspect = page.getByRole('button', { name: 'Inspect project', exact: true });
   await inspect.click();
   let dialog = page.getByRole('dialog', { name: 'project', exact: true });
@@ -298,7 +299,7 @@ try {
     'Mobile list/reader navigation preserves both scroll positions and returns keyboard focus; desktop, 768/390/320px widths and a short window remain usable.',
   );
 
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await page.getByLabel('Search library', { exact: true }).fill('reader-reference');
   await page.getByRole('button', { name: 'Open reader-reference', exact: true }).click();
   dialog = page.getByRole('dialog', { name: 'reader-reference', exact: true });
@@ -373,7 +374,7 @@ try {
   localized.on('pageerror', (failure) => errors.push(failure.message));
   try {
     await localized.goto(server.accessUrl);
-    await localized.getByRole('button', { name: tr.Projects, exact: true }).click();
+    await navigateTo(localized, tr.Projects);
     await localized
       .getByRole('button', {
         name: tr['Inspect {{name}}'].replace('{{name}}', 'project'),

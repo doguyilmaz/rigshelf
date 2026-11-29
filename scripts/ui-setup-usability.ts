@@ -9,6 +9,7 @@ import { reviseSkill } from '../src/core/skill-revisions';
 import { startServer } from '../src/server';
 import { fixture, sampleRule, sampleSkill } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 await Bun.write(join(data.project, 'package.json'), '{"dependencies":{"expo":"56"}}');
@@ -61,8 +62,21 @@ async function audit(name: string) {
   await page.screenshot({ path: join(directory, `${name}.png`), fullPage: true });
 }
 const kit = page.locator('.workspace-kit');
+// Keep the current setup in memory while refreshing fixture state without a machine scan.
+await page.route('**/api/scan', (route) => route.fulfill({ json: { ok: true } }));
+async function refreshSetup() {
+  await navigateTo(page, 'Sources');
+  const refreshed = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/state' && response.ok(),
+  );
+  await page.getByRole('button', { name: 'Scan this machine', exact: true }).click();
+  await refreshed;
+  await expect(page.getByRole('button', { name: 'Scan this machine', exact: true })).toBeEnabled();
+  await navigateTo(page, 'Set up a project');
+}
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
   await expect(page.getByLabel('Starting preset', { exact: true })).toHaveCount(0);
   await expect(page.locator('.agent-choice')).toHaveCount(0);
@@ -142,11 +156,10 @@ try {
 
   // Refresh the private fixture catalog as a new source revision would; keep the user pin.
   const latest = reviseSkill(data.store, manual.id, { body: 'A newer fixture snapshot.' });
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect(page.getByRole('button', { name: 'Discard changes', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
-  await page.getByRole('button', { name: 'Set up a project', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await refreshSetup();
   await expect(page.getByLabel('Project directory', { exact: true })).toHaveValue(data.project);
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeEnabled();
   await expect(
@@ -228,7 +241,7 @@ try {
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeEnabled();
   const rule = sampleRule(data.store);
   data.store.put('rule', { ...rule, content: `${rule.content}\nA changed fixture directive.` });
-  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
+  await refreshSetup();
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Update kit', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeEnabled();
@@ -242,7 +255,7 @@ try {
     name: classified.name,
     stacks: classifiedStacks,
   });
-  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
+  await refreshSetup();
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Update kit', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeEnabled();
@@ -256,7 +269,7 @@ try {
   await picker.getByRole('button', { name: 'Done', exact: true }).click();
   const unavailable = data.store.entries().find((entry) => entry.name === 'library-note-084')!;
   data.store.deleteEntry(unavailable.id);
-  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
+  await refreshSetup();
   await expect(
     page.getByRole('button', { name: 'Remove unavailable selections', exact: true }),
   ).toBeVisible();

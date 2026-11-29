@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { chromium, expect } from '@playwright/test';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const add = (name: string, tags: string[]) => {
@@ -52,7 +53,7 @@ async function choose(label: string, option: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await page.getByRole('button', { name: 'All items', exact: true }).click();
   await expect(page.locator('.entry-list-row')).toHaveCount(40);
   await choose('Platform & area', 'Mobile');
@@ -75,8 +76,9 @@ try {
   ).toBeVisible();
   await choose('Saved views', 'Mobile authentication');
   await expect(page.locator('.entry-list-row')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect(page.locator('.entry-list-row')).toHaveCount(1);
   await page.reload();
   await expect(page.locator('.entry-list-row')).toHaveCount(1);
@@ -182,7 +184,7 @@ try {
     const entry = data.store.entry(metadata.id)!;
     data.store.saveEntry({ ...entry, archived: true });
   }
-  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
+  await page.reload();
   await expect(
     page.getByRole('heading', { name: 'No items match these filters', exact: true }),
   ).toBeVisible();

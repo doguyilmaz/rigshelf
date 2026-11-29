@@ -5,6 +5,7 @@ import { saveSkill } from '../src/core/ingest';
 import { now } from '../src/core/safety';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
+import { navigateTo } from './ui-navigation';
 
 const SCENARIOS = [
   'Demo',
@@ -194,7 +195,7 @@ try {
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       for (const section of ['Library', 'Projects']) {
-        await page.getByRole('button', { name: section, exact: true }).first().click();
+        await navigateTo(page, section === 'Library' ? 'Sources' : section);
         await expect(
           page.getByRole('heading', {
             name: section === 'Library' ? 'Library' : 'Your projects',
@@ -254,8 +255,8 @@ try {
     widths: [1440, 320],
     findings,
     errors,
-    darkMode: 'Not offered by this product',
-    rtl: 'Interface is English; non-Latin catalog data tested',
+    theme: 'Default appearance',
+    locale: 'English interface with non-Latin catalog data',
     toggle: 'Development-only browser overlay in this script; never included in the build',
   };
   await Bun.write(join(directory, 'report.json'), JSON.stringify(report, null, 2));

@@ -9,6 +9,7 @@ import { reviseSkill } from '../src/core/skill-revisions';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { assertDialogFits, assertSurfaceFits } from './layout-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 await Bun.write(join(data.project, 'package.json'), '{"dependencies":{"expo":"56"}}');
@@ -72,7 +73,7 @@ page.on('pageerror', (error) => errors.push(error.message));
 const collection = page.getByRole('region', { name: `Items from ${source.name}`, exact: true });
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect(page.getByRole('button', { name: 'By source', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -169,7 +170,7 @@ try {
       );
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole('button', { name: 'Set up a project', exact: true }).click();
+  await navigateTo(page, 'Set up a project');
   await page.locator('.setup-known-projects button').click();
   await page.locator('.detection-result strong').waitFor();
   await page.getByRole('button', { name: 'Add from library', exact: true }).click();

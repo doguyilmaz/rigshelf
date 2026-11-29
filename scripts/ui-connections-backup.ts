@@ -5,6 +5,7 @@ import { chromium, expect } from '@playwright/test';
 import { exportArchive } from '../src/core/archive';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 data.store.put('settings', { id: 'main', ...data.store.settings(), roots: [], scanGlobals: false });
@@ -67,7 +68,7 @@ async function audit(name: string): Promise<void> {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await page.getByRole('button', { name: 'All items', exact: true }).click();
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
@@ -98,7 +99,7 @@ try {
       before.scrollY,
     );
     await expect(row).toBeFocused();
-    await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
+    await page.reload();
     await expect(page.locator('.entry-list-row')).toHaveCount(before.rows.length);
     expect(await page.locator('.entry-list-row').allTextContents()).toEqual(before.rows);
   }
@@ -106,7 +107,8 @@ try {
     'Normal-motion editors retain frame, page scroll, focus and row order across close/reopen, tab changes and refresh at four widths.',
   );
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   await page.getByRole('button', { name: 'Add API connection', exact: true }).click();
   await page.getByLabel('Connection name', { exact: true }).fill('My local API');
   await page.getByLabel('Default model', { exact: true }).fill('local-model');
@@ -153,7 +155,7 @@ try {
   checks.push(
     'Backup baseline comparison makes no imports, rejects stale download review and downloads one complete archive after a fresh review.',
   );
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await page.getByRole('button', { name: 'Add to library', exact: true }).click();
   const add = page.getByRole('dialog', { name: 'Add something useful', exact: true });
   const panel = add.locator('.ai-assist');

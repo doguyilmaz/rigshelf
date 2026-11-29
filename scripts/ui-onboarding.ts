@@ -7,6 +7,7 @@ import { scan } from '../src/core/scanner';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const second = join(data.root, 'project-two');
@@ -20,30 +21,6 @@ await Bun.write(
 );
 sampleSkill(data.store, 'expo-guide');
 sampleSkill(data.store, 'next-guide');
-await scan(data.store, { roots: [data.project, second], globals: false, home: data.home });
-await scan(data.store, { roots: [data.project, second], globals: false, home: data.home });
-const rootInfo = await stat(data.home);
-data.store.put('global-ai-inventory', {
-  id: 'main',
-  warnings: [],
-  plugins: [],
-  files: Array.from({ length: 600 }, (_, index): DocumentLocation => {
-    const path = `global-config-${index}.json`;
-    return {
-      id: `fixture-ai-file-${index}`,
-      path,
-      sourcePath: join(data.home, path),
-      canonicalPath: join(data.home, path),
-      root: data.home,
-      rootIdentity: `${rootInfo.dev}:${rootInfo.ino}`,
-      relativePath: path,
-      provider: 'claude',
-      scope: 'global',
-      kind: 'config',
-      readOnly: true,
-    };
-  }),
-});
 const directory = resolve('.local/qa/onboarding');
 await mkdir(directory, { recursive: true });
 const server = startServer(data.store, 47988);
@@ -70,6 +47,7 @@ async function audit(name: string) {
 }
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
   await expect(
     page.getByText('The right Skills, MCP and guidance. Ready for the agents you use.'),
@@ -82,8 +60,7 @@ try {
     'Selecting a project has its own honest inspection state; setup review requires current detection.',
   );
 
-  await page.getByRole('button', { name: 'Getting started', exact: true }).click();
-  await page.getByRole('button', { name: 'Practice with an example', exact: true }).click();
+  await page.getByRole('button', { name: 'Try with a safe example', exact: true }).click();
   let dialog = page.getByRole('dialog', { name: 'Getting started', exact: true });
   await dialog.waitFor();
   const requestCount = requests.length;
@@ -123,11 +100,65 @@ try {
   await expect(page.getByLabel('Project directory', { exact: true })).toHaveValue(data.project);
   await page.reload();
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
-  await expect(page.getByRole('complementary', { name: 'First steps' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Getting started', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Getting started', exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Try with a safe example', exact: true }),
+  ).toBeVisible();
   checks.push(
-    'The guide preserves the real setup draft, remembers dismissal and remains available from Getting started.',
+    'The guide preserves the real setup draft, stays dismissed after reload and remains available from the Setup launchpad.',
   );
+
+  await navigateTo(page, 'Settings');
+  await page.getByLabel('Language', { exact: true }).click();
+  await page.getByRole('option', { name: 'Türkçe', exact: true }).click();
+  await navigateTo(page, 'Proje kur');
+  await page.getByRole('button', { name: 'Güvenli bir örnekle dene', exact: true }).click();
+  await page.getByRole('button', { name: 'Kullanım rehberi', exact: true }).click();
+  dialog = page.getByRole('dialog', { name: 'Başlangıç rehberi', exact: true });
+  await expect(
+    dialog.getByRole('heading', { name: 'Mevcut araçlarını keşfet', exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Örnekle dene', exact: true }).click();
+  await expect(
+    dialog.getByRole('heading', { name: 'Örnek Expo uygulaması', exact: true }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await audit('turkish-example');
+  checks.push('The walkthrough works in English and Turkish at mobile widths.');
+  await dialog.getByRole('button', { name: 'Pencereyi kapat', exact: true }).click();
+  await navigateTo(page, 'Ayarlar');
+  await page.getByLabel('Dil', { exact: true }).click();
+  await page.getByRole('option', { name: 'English', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.setViewportSize({ width: 1440, height: 1080 });
+
+  await scan(data.store, { roots: [data.project, second], globals: false, home: data.home });
+  await scan(data.store, { roots: [data.project, second], globals: false, home: data.home });
+  const rootInfo = await stat(data.home);
+  data.store.put('global-ai-inventory', {
+    id: 'main',
+    warnings: [],
+    plugins: [],
+    files: Array.from({ length: 600 }, (_, index): DocumentLocation => {
+      const path = `global-config-${index}.json`;
+      return {
+        id: `fixture-ai-file-${index}`,
+        path,
+        sourcePath: join(data.home, path),
+        canonicalPath: join(data.home, path),
+        root: data.home,
+        rootIdentity: `${rootInfo.dev}:${rootInfo.ino}`,
+        relativePath: path,
+        provider: 'claude',
+        scope: 'global',
+        kind: 'config',
+        readOnly: true,
+      };
+    }),
+  });
+  await navigateTo(page, 'Set up a project');
+  await page.reload();
+  await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
 
   let received: (value: APIResponse) => void = () => undefined;
   const delayed = new Promise<APIResponse>((resolve) => {
@@ -170,7 +201,7 @@ try {
 
   await page.reload();
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  await navigateTo(page, 'Projects');
   await page.getByRole('button', { name: 'Inspect project', exact: true }).click();
   dialog = page.getByRole('dialog', { name: 'project', exact: true });
   const globalGroup = dialog
@@ -205,7 +236,8 @@ try {
     'Native config files can be filtered, opened on demand and masked; project editing and directive promotion stay unavailable.',
   );
 
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   await page.getByRole('button', { name: 'Show inventory checkpoints', exact: true }).click();
   const downloadEvent = page.waitForEvent('download');
   await page
@@ -216,22 +248,7 @@ try {
   const path = join(directory, 'inventory-checkpoint.json');
   await download.saveAs(path);
   expect((await Bun.file(path).json()).inventory.projects).toHaveLength(2);
-  await page.getByLabel('Interface language', { exact: true }).click();
-  await page.getByRole('option', { name: 'Türkçe', exact: true }).click();
-  await page.getByRole('button', { name: 'Başlangıç rehberi', exact: true }).click();
-  dialog = page.getByRole('dialog', { name: 'Başlangıç rehberi', exact: true });
-  await expect(
-    dialog.getByRole('heading', { name: 'Mevcut araçlarını keşfet', exact: true }),
-  ).toBeVisible();
-  await dialog.getByRole('button', { name: 'Örnekle dene', exact: true }).click();
-  await expect(
-    dialog.getByRole('heading', { name: 'Örnek Expo uygulaması', exact: true }),
-  ).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await audit('turkish-example');
-  checks.push(
-    'Inventory checkpoints download through the authenticated UI and the walkthrough works in English/Turkish at mobile widths.',
-  );
+  checks.push('Inventory checkpoints download through the authenticated UI.');
   expect(errors).toEqual([]);
   await Bun.write(join(directory, 'report.json'), JSON.stringify({ checks, errors }, null, 2));
   process.stdout.write(`${JSON.stringify({ checks, errors })}\n`);

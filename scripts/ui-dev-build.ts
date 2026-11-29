@@ -2,6 +2,7 @@ import { cp, mkdir, symlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import { fixture } from '../tests/helpers';
+import { navigateTo } from './ui-navigation';
 
 // A disposable checkout keeps watch builds and temporary CSS changes away from the real dist/source.
 const data = await fixture();
@@ -53,7 +54,8 @@ try {
     .poll(() => (output.match(/built in/g) || []).length, { timeout: 20000 })
     .toBeGreaterThanOrEqual(2);
   await page.goto(access);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   const roots = page.locator('textarea.code-editor');
   await roots.fill(data.project);
   await expect(
@@ -82,6 +84,7 @@ try {
   await expect(page.getByText('Workbench preferences saved', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Reload interface', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   await expect(roots).toHaveValue(data.project);
   await expect(page.getByRole('button', { name: 'Reload interface', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);

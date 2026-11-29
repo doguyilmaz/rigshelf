@@ -6,6 +6,7 @@ import type { AiRequest } from '../src/core/ai-drafts';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const requests: AiRequest[] = [];
@@ -67,7 +68,7 @@ async function audit(name: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await page
     .locator('.page-header')
     .getByRole('button', { name: 'Add to library', exact: true })

@@ -7,6 +7,7 @@ import { scan } from '../src/core/scanner';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
 import { assertDialogFits, assertSurfaceFits } from './layout-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 async function json(path: string, value: unknown) {
@@ -75,7 +76,7 @@ async function evidence(label: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect(page.locator('.entry-list-row')).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Open review@acme', exact: true })).toContainText(
     'Installation record',
@@ -139,10 +140,11 @@ try {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
     .analyze();
   expect(audit.violations.map((item) => item.id)).toEqual([]);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   await page.getByLabel('Interface language', { exact: true }).click();
   await page.getByRole('option', { name: 'Türkçe', exact: true }).click();
-  await page.getByRole('button', { name: 'Kütüphane', exact: true }).click();
+  await navigateTo(page, 'Kaynaklar');
   await expect(notes.locator(':scope > summary')).toHaveText(
     '2 tarama sorunu kontrol gerektiriyor',
   );

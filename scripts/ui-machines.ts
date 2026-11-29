@@ -7,6 +7,7 @@ import type { RemoteRunner } from '../src/core/machine-ssh';
 import { createPlan, executePlan } from '../src/core/planner';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 await Bun.write(join(data.home, '.ssh/config'), 'Host build-box\n  HostName 192.0.2.10\n');
@@ -115,8 +116,8 @@ async function audit(name: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Machines', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Other machines', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Machines', exact: true })).toBeVisible();
   await expect(page.getByText('build-box', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Check', exact: true }).click();

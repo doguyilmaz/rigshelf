@@ -38,6 +38,7 @@ const directory = resolve('.local/qa');
 await mkdir(directory, { recursive: true });
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
   await assertNeutralTheme(page, 'initial setup');
   await page.screenshot({ path: join(directory, 'setup-desktop.png'), fullPage: true });
@@ -57,16 +58,18 @@ try {
   if (!agents.includes('Preserve this team guidance.') || !agents.includes('Active kit'))
     throw new Error('Setup failed to preserve/add guidance.');
   const accessibility: Record<string, unknown> = {};
-  for (const [nav, hash] of [
-    ['Library', 'library'],
-    ['Projects', 'projects'],
-    ['Presets', 'presets'],
-    ['Directives', 'directives'],
-    ['Activity', 'activity'],
-    ['Settings', 'settings'],
+  for (const [nav, hash, heading] of [
+    ['Library', 'library', 'Library'],
+    ['Projects', 'projects', 'Your projects'],
+    ['Kits', 'presets', 'Kits'],
+    ['Directives', 'directives', 'Directives'],
+    ['Activity', 'activity', 'Activity'],
+    ['Settings', 'settings', 'Settings'],
+    ['Sources', 'sources', 'Library'],
   ] as const) {
     await navigateTo(page, nav);
     await page.waitForURL(`**/#${hash}`);
+    await page.getByRole('heading', { name: heading, level: 1, exact: true }).waitFor();
     await assertNeutralTheme(page, hash);
     await page.screenshot({ path: join(directory, `${hash}-desktop.png`), fullPage: true });
     const result = await new AxeBuilder({ page })
@@ -79,7 +82,7 @@ try {
       nodes: violation.nodes.map((node) => ({ target: node.target, summary: node.failureSummary })),
     }));
   }
-  await page.getByRole('button', { name: 'Set up a project', exact: true }).first().click();
+  await navigateTo(page, 'Set up a project');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: join(directory, 'setup-mobile.png'), fullPage: true });
   const overflow = await page.evaluate(

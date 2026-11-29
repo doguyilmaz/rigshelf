@@ -5,6 +5,7 @@ import { chromium, expect } from '@playwright/test';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const skillDirectory = join(data.root, 'Skill 日本語');
@@ -61,6 +62,7 @@ async function audit(state: string) {
 }
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   const project = page.getByLabel('Project directory', { exact: true });
   await project.fill('/fictional/manually-typed');
   await project.press('Escape');
@@ -101,7 +103,7 @@ try {
   waitForCancel = true;
   await browseProject.click();
   await expect(browseProject).toBeDisabled();
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect.poll(() => canceled).toBe(true);
   waitForCancel = false;
   canceled = false;
@@ -121,7 +123,8 @@ try {
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => data.store.entries().length).toBe(1);
   checks.push('A local Skill is imported only after the separate Add to library action.');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   const roots = page.locator('textarea.code-editor');
   const originalRoots = await roots.inputValue();
   const originalSettings = data.store.settings();
@@ -156,7 +159,7 @@ try {
   await browseAllowed.click();
   await expect(browseAllowed).toBeDisabled();
   await expect.poll(() => requests).toBe(before + 1);
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect.poll(() => canceled).toBe(true);
   checks.push(
     'Pending picker buttons cannot be double-clicked; leaving the page aborts the owned dialog.',

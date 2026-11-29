@@ -6,6 +6,7 @@ import { route } from '../src/core/service';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const skill = sampleSkill(data.store, 'focused-mobile-guide');
@@ -50,6 +51,7 @@ async function assertCompactPopup(page: Page, state: string): Promise<void> {
 }
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
   const path = page.getByLabel('Project directory', { exact: true });
   await path.fill('~/Projects/a-new-project');
@@ -89,7 +91,7 @@ try {
   await expect(preset).toHaveText('Bun + Hono');
   checks.push('Searchable presets support filtering, arrow-key selection and Enter confirmation.');
 
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect(page.getByRole('button', { name: 'Discard changes', exact: true })).toHaveCount(0);
   await page.getByLabel('Platform & area', { exact: true }).click();
   await expect(page.locator('.select-option-count').first()).toHaveText('1');
@@ -172,7 +174,7 @@ try {
     'Long labels and open searchable popups fit six desktop/tablet/mobile widths with no Axe violations.',
   );
   await page.setViewportSize({ width: 1280, height: 600 });
-  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const settings = page.locator('.rs-sidebar').getByRole('link', { name: 'Settings', exact: true });
   const settingsBox = await settings.boundingBox();
   if (!settingsBox || settingsBox.y + settingsBox.height > 600)
     throw new Error('Sidebar settings escaped the short viewport.');

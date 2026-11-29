@@ -7,7 +7,7 @@ import { scan } from '../src/core/scanner';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
-import { navigateTo } from './ui-navigation';
+import { navigateTo, openPresetEditor } from './ui-navigation';
 
 const data = await fixture();
 await Bun.write(join(data.project, 'package.json'), '{"dependencies":{"expo":"56"}}');
@@ -171,7 +171,7 @@ async function generate(panel: Locator, text: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await page.getByRole('button', { name: 'Add to library', exact: true }).first().click();
   let dialog = page.getByRole('dialog', { name: 'Add something useful', exact: true });
   let panel = dialog.getByRole('region', { name: 'AI assistance', exact: true });
@@ -360,7 +360,7 @@ try {
     'Cancellation drains generation; malformed AI output leaves the editor unchanged with a useful recovery message.',
   );
 
-  await navigateTo(page, 'Presets');
+  await openPresetEditor(page);
   await page.getByRole('button', { name: 'New preset', exact: true }).click();
   dialog = page.getByRole('dialog', { name: 'A new starting point', exact: true });
   await dialog.getByRole('button', { name: 'Build this Preset with AI', exact: true }).click();
@@ -374,7 +374,7 @@ try {
     'A natural-language request fills a Preset using a real catalog snapshot and the selected Harness.',
   );
 
-  await page.getByRole('button', { name: 'Set up a project', exact: true }).click();
+  await navigateTo(page, 'Set up a project');
   await page.locator('.setup-known-projects button').click();
   await page.locator('.detection-result strong').waitFor();
   await page.getByRole('button', { name: 'Describe the project to AI', exact: true }).click();

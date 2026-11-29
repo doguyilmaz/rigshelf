@@ -6,6 +6,7 @@ import { route } from '../src/core/service';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 data.store.put('settings', {
@@ -95,6 +96,7 @@ async function audit(name: string) {
 }
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
   await expect(
     page.getByRole('button', { name: 'Try with a safe example', exact: true }),

@@ -84,7 +84,7 @@ async function addDialog() {
 }
 try {
   await page.goto(server.accessUrl);
-  await navigateTo(page, 'Library');
+  await navigateTo(page, 'Sources');
   let dialog = await addDialog();
   const panel = dialog.getByRole('region', { name: 'AI assistance', exact: true });
   await expect(panel.getByLabel('Model', { exact: true })).toHaveText('Haiku · quick drafts');
@@ -171,6 +171,7 @@ try {
     'Generate sends the exact lightweight model to the fixture driver; Preview and Use draft save nothing, and explicit Add saves one Skill without project writes.',
   );
   await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   await page.getByLabel('Review provider', { exact: true }).click();
   await page.getByRole('option', { name: 'claude · direct drafts', exact: true }).click();
   await expect(page.getByLabel('Model', { exact: true })).toHaveText('Haiku · quick drafts');
@@ -195,7 +196,7 @@ try {
   const fresh = await browser.newContext();
   const freshPage = await fresh.newPage();
   await freshPage.goto(server.accessUrl);
-  await navigateTo(freshPage, 'Library');
+  await navigateTo(freshPage, 'Sources');
   await freshPage
     .locator('.page-header')
     .getByRole('button', { name: 'Add to library', exact: true })
