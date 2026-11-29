@@ -38,7 +38,26 @@ export async function v2<T>(
   return data as T;
 }
 
-/** Legacy state and v2 queries both read the catalog; refresh both after any change. */
+/** Queries that read catalog contents; provider, model and settings queries are left alone. */
+const catalogKeys = new Set([
+  'assets',
+  'asset',
+  'inbox',
+  'updates',
+  'update-diff',
+  'kits',
+  'kit-items',
+  'reports',
+  'document',
+  'document-backups',
+  'ai-current',
+  'conversations',
+  'embeddings',
+]);
+
+/** Refreshes what a catalog change can affect, without re-running provider or model lookups. */
 export function invalidateCatalog(): Promise<void> {
-  return queryClient.invalidateQueries();
+  return queryClient.invalidateQueries({
+    predicate: (query) => catalogKeys.has(String(query.queryKey[0])),
+  });
 }

@@ -153,7 +153,8 @@ function App(): ReactNode {
     const data = await api<AppState>('state');
     setState(data);
     setError('');
-    void invalidateCatalog();
+    // While a scan runs, state is polled every 1.5s; refresh the catalog views once it ends.
+    if (data.scan.state !== 'running') void invalidateCatalog();
   }, []);
   const notify = useCallback(
     (text: string, isError = false) => setToast({ text, error: isError }),
