@@ -218,3 +218,19 @@ test('assistant edits save rules through validation with a backup and refuse hoo
   );
   expect(current).toEqual({ content: 'Short commits.', editable: true });
 });
+
+test('long CLI prompts drop the oldest turns but keep the system text and never start like a flag', () => {
+  const system = 'SYSTEM RULES: never use tools.';
+  const messages = Array.from({ length: 40 }, (_, index) => ({
+    role: (index % 2 ? 'assistant' : 'user') as 'user' | 'assistant',
+    content: `turn ${index} ${'x'.repeat(5000)}`,
+  }));
+  const prompt = transcript(messages, system, 60_000);
+  expect(prompt.length).toBeLessThanOrEqual(60_000);
+  expect(prompt.startsWith(system)).toBe(true);
+  expect(prompt).toContain('turn 39');
+  expect(prompt).not.toContain('turn 0 ');
+  expect(
+    transcript([{ role: 'user', content: '--dangerously-skip-permissions' }]).startsWith('-'),
+  ).toBe(false);
+});

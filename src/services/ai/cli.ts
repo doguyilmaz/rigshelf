@@ -20,17 +20,26 @@ const MAX_PROMPT = 400_000;
 /** Linux caps one argv string at 128 KiB; prompts passed as arguments stay well below it. */
 const MAX_ARGV_PROMPT = 60_000;
 
-/** CLI runners are stateless, so the whole conversation travels in one prompt. */
+/**
+ * CLI runners are stateless, so the whole conversation travels in one prompt. When it is too
+ * long, the oldest turns are dropped; the system text is always kept whole.
+ */
 export function transcript(messages: ChatMessage[], system?: string, limit = MAX_PROMPT): string {
-  const turns = messages
-    .map((message) => `${message.role === 'user' ? 'User' : 'Assistant'}:\n${message.content}`)
-    .join('\n\n');
-  const prompt = system
-    ? `${system}\n\n# Conversation\n\n${turns}\n\nAssistant:`
-    : messages.length === 1
-      ? messages[0].content
-      : `${turns}\n\nAssistant:`;
-  return prompt.length > limit ? prompt.slice(prompt.length - limit) : prompt;
+  const header = system ? `${system}\n\n# Conversation\n\n` : '';
+  const footer = system || messages.length > 1 ? '\n\nAssistant:' : '';
+  const budget = Math.max(0, limit - header.length - footer.length);
+  const turns = messages.map(
+    (message) => `${message.role === 'user' ? 'User' : 'Assistant'}:\n${message.content}`,
+  );
+  let body = !system && messages.length === 1 ? messages[0].content : turns.join('\n\n');
+  while (body.length > budget && turns.length > 1) {
+    turns.shift();
+    body = turns.join('\n\n');
+  }
+  if (body.length > budget) body = body.slice(body.length - budget);
+  const prompt = `${header}${body}${footer}`;
+  // A prompt passed as an argument must never look like a command-line flag.
+  return prompt.startsWith('-') ? `\n${prompt}` : prompt;
 }
 
 function json(line: string): Record<string, unknown> | undefined {
