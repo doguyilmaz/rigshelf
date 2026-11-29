@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v rigshelf >/dev/null 2>&1 && rigshelf report --from-hook >/dev/null 2>&1 || true",
+            "command": "payload=$(cat); case \"$payload\" in *.claude/*|*.agents/*|*.codex/*|*.kiro/*|*.grok/*|*.gemini/*|*.cursor/*|*.opencode/*|*.github/*|*SKILL.md*|*AGENTS.md*|*CLAUDE.md*|*GEMINI.md*|*MEMORY.md*|*.mcp.json*|*skills-lock.json*|*skills\\ add*|*skills\\ update*|*plugin\\ install*|*plugin\\ add*|*mcp\\ add*) command -v rigshelf >/dev/null 2>&1 && printf '%s' \"$payload\" | rigshelf report --from-hook >/dev/null 2>&1 ;; esac; true",
             "timeout": 10
           }
         ]

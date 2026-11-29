@@ -127,6 +127,12 @@ async function main(): Promise<void> {
     await serveProxy(values.file);
     return;
   }
+  // Hooks run after every agent edit; leave fast, without opening the catalog, when nothing AI-related changed.
+  let hookReport: ReturnType<typeof reportFromHook>;
+  if (command === 'report' && values['from-hook']) {
+    hookReport = reportFromHook(await new Response(Bun.stdin).json().catch(() => undefined));
+    if (!hookReport) return;
+  }
   const store = new Store();
   seed(store);
   let persistent = false;
@@ -230,8 +236,7 @@ async function main(): Promise<void> {
         break;
       case 'report': {
         if (values['from-hook']) {
-          const input = reportFromHook(await new Response(Bun.stdin).json().catch(() => undefined));
-          if (input) recordReport(store, input);
+          if (hookReport) recordReport(store, hookReport);
           return;
         }
         if (!subject)
