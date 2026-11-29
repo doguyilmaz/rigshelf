@@ -1,0 +1,115 @@
+import { afterEach, expect, test } from 'bun:test';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Effect, Layer, ManagedRuntime } from 'effect';
+import { createCustomSkill } from '../src/core/ingest';
+import type { Project } from '../src/core/model';
+import { cliInvocation, parseModelList, transcript } from '../src/services/ai/cli';
+import { Catalog } from '../src/services/Catalog';
+import { Installer } from '../src/services/Installer';
+import { parseReply } from '../web/assistant/stream';
+import { fixture } from './helpers';
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0)) await cleanup();
+});
+
+test('turns fenced proposals into edit and create blocks and keeps invalid JSON visible', () => {
+  const blocks = parseReply(
+    'Here you go.\n```rigshelf-edit\n{"target":"rule:style","content":"New text"}\n```\nAnd a new one:\n```rigshelf-create\n{"kind":"skill","name":"commit-style","description":"Use when writing commits","body":"Short lines.","tags":["git"]}\n```\n```rigshelf-edit\n{broken\n```',
+  );
+  expect(blocks.map((block) => block.type)).toEqual(['text', 'edit', 'text', 'create', 'invalid']);
+  expect(blocks[1]).toEqual({ type: 'edit', target: 'rule:style', content: 'New text' });
+});
+
+test('builds stateless CLI prompts with the system text and the whole conversation', () => {
+  const prompt = transcript(
+    [
+      { role: 'user', content: 'Hi' },
+      { role: 'assistant', content: 'Hello' },
+      { role: 'user', content: 'List skills' },
+    ],
+    'System rules',
+  );
+  expect(prompt.startsWith('System rules')).toBe(true);
+  expect(prompt).toContain('User:\nList skills');
+  const claude = cliInvocation('claude-cli', 'haiku', [{ role: 'user', content: 'x' }], 'sys');
+  expect(claude.args).toContain('--no-session-persistence');
+  expect(claude.args).toContain('--strict-mcp-config');
+  expect(claude.stdin).toBe('x');
+  const codex = cliInvocation('codex-cli', '', [{ role: 'user', content: 'x' }], 'sys');
+  expect(codex.args).toEqual(
+    expect.arrayContaining(['exec', '--json', 'read-only', '--ephemeral']),
+  );
+  expect(codex.args).not.toContain('-m');
+});
+
+test('parses model listings from different CLIs', () => {
+  expect(
+    parseModelList('Fetching available models...\ngemini-4-neon-high\tGemini 4 Neon (High)\n'),
+  ).toEqual(['gemini-4-neon-high']);
+  expect(
+    parseModelList('Available models (* = default):\n\n* auto   1.00x credits\n  grok-5  2x\n'),
+  ).toEqual(['auto', 'grok-5']);
+});
+
+test('installs a Skill into project agent folders and refuses to overwrite a different copy', async () => {
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  const project: Project = {
+    id: 'demo',
+    name: 'demo',
+    path: data.project,
+    stacks: [],
+    dependencies: [],
+    providers: [],
+    documents: [],
+    detectedAt: '',
+    requirements: '',
+  };
+  data.store.put('project', project);
+  const entry = createCustomSkill(data.store, {
+    name: 'commit-style',
+    description: 'Use when writing commit messages.',
+    body: 'Write one short line.',
+    tags: [],
+  });
+  const runtime = ManagedRuntime.make(
+    Installer.layer.pipe(Layer.provide(Catalog.layer(data.store))),
+  );
+  cleanups.push(() => runtime.dispose());
+  const install = (overwrite = false) =>
+    runtime.runPromise(
+      Installer.use((installer) =>
+        installer.installSkill(
+          entry.id,
+          { scope: 'project', projectId: 'demo', agents: ['claude', 'codex'] },
+          { overwrite },
+        ),
+      ),
+    );
+  const first = await install();
+  expect(first.written).toHaveLength(2);
+  expect(
+    await readFile(join(data.project, '.claude/skills/commit-style/SKILL.md'), 'utf8'),
+  ).toContain('Write one short line.');
+  expect((await install()).unchanged).toHaveLength(2);
+  await mkdir(join(data.project, '.agents/skills/commit-style'), { recursive: true });
+  await writeFile(join(data.project, '.agents/skills/commit-style/SKILL.md'), 'my own edit');
+  const second = await install();
+  expect(second.conflicts).toEqual([join(data.project, '.agents/skills/commit-style')]);
+  expect(await readFile(join(data.project, '.agents/skills/commit-style/SKILL.md'), 'utf8')).toBe(
+    'my own edit',
+  );
+  const refused = await runtime.runPromise(
+    Installer.use((installer) =>
+      installer.installSkill(entry.id, {
+        scope: 'project',
+        projectId: 'missing',
+        agents: ['claude'],
+      }),
+    ).pipe(Effect.flip),
+  );
+  expect(refused.message).toBe('Choose a project.');
+});

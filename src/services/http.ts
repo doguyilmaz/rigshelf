@@ -1,10 +1,14 @@
-import { Duration, Effect, Fiber, Layer, ManagedRuntime, Schedule, Schema } from 'effect';
+import { Duration, Effect, Fiber, Layer, ManagedRuntime, Schedule, Schema, Stream } from 'effect';
 import type { Store } from '../core/store';
 import { Assets } from './Assets';
+import { AiProviders } from './ai/AiProviders';
+import { Assistant, type ChatRequest } from './ai/Assistant';
 import { assetKinds } from './asset-model';
 import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
 import { Documents } from './Documents';
+import { Installer } from './Installer';
+import { isSecretName, Secrets, secretNames } from './Secrets';
 import { shelves } from './shelves';
 import { Updates } from './Updates';
 
@@ -48,6 +52,48 @@ const PolicyPatch = Schema.Struct({
   checkEveryHours: Schema.optional(Schema.Number),
   autoKeys: Schema.optional(Schema.Array(Schema.String.check(Schema.isMaxLength(300)))),
 });
+const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
+const Fix = Schema.Struct({
+  text: Text(200_000),
+  instruction: Schema.optional(Text(2000)),
+  kind: Schema.optional(Text(40)),
+});
+const KeyInput = Schema.Struct({ name: Text(80), value: Schema.optional(Text(4000)) });
+const TaskChoice = Schema.Struct({ provider: Text(60), model: Text(200) });
+const Preferences = Schema.Struct({
+  tasks: Schema.Struct({
+    chat: Schema.optional(TaskChoice),
+    fix: Schema.optional(TaskChoice),
+    create: Schema.optional(TaskChoice),
+    analyze: Schema.optional(TaskChoice),
+  }),
+});
+const Target = Schema.Struct({
+  scope: Schema.Literals(['project', 'global']),
+  projectId: Schema.optional(Text(200)),
+  agents: Schema.Array(Text(40)).check(Schema.isMaxLength(8)),
+});
+const ApplyEdit = Schema.Struct({ target: Text(4096), content: Text(600_000) });
+const CreateSkill = Schema.Struct({
+  name: Text(64),
+  description: Text(1024),
+  body: Text(512 * 1024),
+  tags: Schema.optional(Schema.Array(Text(64))),
+  install: Schema.optional(Target),
+});
+const InstallSkill = Schema.Struct({
+  entryId: Text(200),
+  target: Target,
+  overwrite: Schema.optional(Schema.Boolean),
+});
+export const ChatInput = Schema.Struct({
+  conversationId: Schema.optional(Text(100)),
+  provider: Schema.optional(Text(60)),
+  model: Schema.optional(Text(200)),
+  message: Text(20_000),
+  attached: Schema.optional(Schema.Array(Text(4096)).check(Schema.isMaxLength(8))),
+  projectId: Schema.optional(Text(200)),
+});
 const RestoreDocument = Schema.Struct({ backupId: Schema.String.check(Schema.isMaxLength(100)) });
 const decodeBody = <S extends Schema.Top>(schema: S, body: unknown) =>
   Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError((error) => invalid(error.message)));
@@ -58,10 +104,22 @@ const requireId = (params: URLSearchParams) => {
     : Effect.fail(invalid('An item id is required.'));
 };
 
-export function createServices(store: Store, options: { backgroundChecks?: boolean } = {}) {
-  const layer = Layer.mergeAll(Documents.layer, ChangeFeed.layer, Updates.layer).pipe(
+export function createServices(
+  store: Store,
+  options: { backgroundChecks?: boolean; secrets?: Layer.Layer<Secrets> } = {},
+) {
+  const layer = Assistant.layer.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Documents.layer,
+        ChangeFeed.layer,
+        Updates.layer,
+        AiProviders.layer,
+        Installer.layer,
+      ),
+    ),
     Layer.provideMerge(Assets.layer),
-    Layer.provideMerge(Catalog.layer(store)),
+    Layer.provideMerge(Layer.merge(Catalog.layer(store), options.secrets ?? Secrets.layer)),
   );
   const runtime = ManagedRuntime.make(layer);
 
@@ -75,6 +133,11 @@ export function createServices(store: Store, options: { backgroundChecks?: boole
     const documents = yield* Documents;
     const feed = yield* ChangeFeed;
     const updates = yield* Updates;
+    const ai = yield* AiProviders;
+    const assistant = yield* Assistant;
+    const installer = yield* Installer;
+    const secrets = yield* Secrets;
+    const asRequest = Effect.mapError((error: { message: string }) => invalid(error.message));
     const updateFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
     const documentFailure = Effect.mapError((error: { message: string }) => invalid(error.message));
     if (method === 'GET' && path === 'assets') {
@@ -96,6 +159,62 @@ export function createServices(store: Store, options: { backgroundChecks?: boole
     }
     if (method === 'GET' && path === 'shelves') return shelves;
     if (method === 'GET' && path === 'inbox') return yield* feed.changes();
+    if (method === 'GET' && path === 'ai/providers') {
+      const keys: Record<string, string> = {};
+      for (const name of secretNames) keys[name] = yield* secrets.status(name);
+      return { providers: yield* ai.list(), preferences: yield* ai.preferences(), keys };
+    }
+    if (method === 'GET' && path === 'ai/models') {
+      const provider = params.get('provider');
+      if (!provider) return yield* invalid('Choose a provider.');
+      return yield* ai.models(provider).pipe(asRequest);
+    }
+    if (method === 'POST' && path === 'ai/preferences') {
+      const input = yield* decodeBody(Preferences, body);
+      return yield* ai.setPreferences(input.tasks);
+    }
+    if (method === 'POST' && path === 'ai/keys') {
+      const input = yield* decodeBody(KeyInput, body);
+      if (!isSecretName(input.name)) return yield* invalid('Unknown key name.');
+      if (input.value) yield* secrets.set(input.name, input.value).pipe(asRequest);
+      else yield* secrets.remove(input.name).pipe(asRequest);
+      return { name: input.name, status: yield* secrets.status(input.name) };
+    }
+    if (method === 'POST' && path === 'ai/fix') {
+      const input = yield* decodeBody(Fix, body);
+      return { text: yield* assistant.fix(input).pipe(asRequest) };
+    }
+    if (method === 'GET' && path === 'ai/conversations') return yield* assistant.conversations();
+    if (method === 'GET' && path === 'ai/conversation')
+      return yield* assistant.conversation(yield* requireId(params)).pipe(asRequest);
+    if (method === 'POST' && path === 'ai/conversation/delete') {
+      yield* assistant.removeConversation(yield* requireId(params));
+      return { ok: true };
+    }
+    if (method === 'POST' && path === 'ai/apply') {
+      const input = yield* decodeBody(ApplyEdit, body);
+      return yield* assistant.applyEdit(input.target, input.content).pipe(asRequest);
+    }
+    if (method === 'POST' && path === 'ai/create-skill') {
+      const input = yield* decodeBody(CreateSkill, body);
+      return yield* assistant
+        .createSkill({
+          ...input,
+          tags: [...(input.tags ?? [])],
+          install: input.install && { ...input.install, agents: [...input.install.agents] },
+        })
+        .pipe(asRequest);
+    }
+    if (method === 'POST' && path === 'install/skill') {
+      const input = yield* decodeBody(InstallSkill, body);
+      return yield* installer
+        .installSkill(
+          input.entryId,
+          { ...input.target, agents: [...input.target.agents] },
+          { overwrite: input.overwrite },
+        )
+        .pipe(asRequest);
+    }
     if (method === 'GET' && path === 'updates') return yield* updates.list();
     if (method === 'POST' && path === 'updates/check') {
       const input = yield* decodeBody(CheckUpdates, body ?? {});
@@ -151,7 +270,48 @@ export function createServices(store: Store, options: { backgroundChecks?: boole
       )
     : undefined;
 
+  const chat = (body: unknown, signal: AbortSignal): ReadableStream<Uint8Array> => {
+    const encoder = new TextEncoder();
+    const events = Stream.unwrap(
+      Effect.gen(function* () {
+        const input = yield* Schema.decodeUnknownEffect(ChatInput)(body).pipe(
+          Effect.mapError((error) => invalid(error.message)),
+        );
+        const assistant = yield* Assistant;
+        return assistant.chat({
+          ...input,
+          attached: input.attached ? [...input.attached] : undefined,
+        } as ChatRequest);
+      }),
+    ).pipe(
+      Stream.catch((error) => Stream.succeed({ type: 'error' as const, message: error.message })),
+      Stream.map((event) => encoder.encode(`${JSON.stringify(event)}\n`)),
+    );
+    let fiber: Fiber.Fiber<void> | undefined;
+    const stop = () => {
+      if (fiber) runtime.runFork(Fiber.interrupt(fiber));
+    };
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        fiber = runtime.runFork(
+          Stream.runForEach(events, (bytes) => Effect.sync(() => controller.enqueue(bytes))).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                try {
+                  controller.close();
+                } catch {}
+              }),
+            ),
+          ),
+        );
+        signal.addEventListener('abort', stop, { once: true });
+      },
+      cancel: stop,
+    });
+  };
+
   return {
+    chat,
     handle: (method: string, path: string, params: URLSearchParams, body?: unknown) =>
       runtime.runPromise(
         route(method, path, params, body).pipe(

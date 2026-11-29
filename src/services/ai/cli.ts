@@ -1,0 +1,265 @@
+import { redact } from '../../core/safety';
+
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface CliInvocation {
+  args: string[];
+  stdin?: string;
+  /** Returns the text a stdout line contributes, or undefined to skip it. */
+  parse?: (line: string) => string | undefined;
+}
+
+const MAX_PROMPT = 400_000;
+
+/** CLI runners are stateless, so the whole conversation travels in one prompt. */
+export function transcript(messages: ChatMessage[], system?: string): string {
+  const turns = messages
+    .map((message) => `${message.role === 'user' ? 'User' : 'Assistant'}:\n${message.content}`)
+    .join('\n\n');
+  const prompt = system
+    ? `${system}\n\n# Conversation\n\n${turns}\n\nAssistant:`
+    : messages.length === 1
+      ? messages[0].content
+      : `${turns}\n\nAssistant:`;
+  return prompt.length > MAX_PROMPT ? prompt.slice(prompt.length - MAX_PROMPT) : prompt;
+}
+
+function json(line: string): Record<string, unknown> | undefined {
+  try {
+    const value: unknown = JSON.parse(line);
+    return value && typeof value === 'object' ? (value as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function claudeParser(): (line: string) => string | undefined {
+  let streamed = false;
+  return (line) => {
+    const event = json(line);
+    if (!event) return undefined;
+    const inner = event.event as Record<string, unknown> | undefined;
+    const delta = inner?.delta as Record<string, unknown> | undefined;
+    if (
+      event.type === 'stream_event' &&
+      inner?.type === 'content_block_delta' &&
+      delta?.type === 'text_delta'
+    ) {
+      streamed = true;
+      return String(delta.text ?? '');
+    }
+    if (event.type === 'result' && !streamed && typeof event.result === 'string')
+      return event.result;
+    return undefined;
+  };
+}
+
+function codexParser(line: string): string | undefined {
+  const event = json(line);
+  const item = event?.item as Record<string, unknown> | undefined;
+  if (
+    event?.type === 'item.completed' &&
+    item?.type === 'agent_message' &&
+    typeof item.text === 'string'
+  )
+    return `${item.text}\n`;
+  return undefined;
+}
+
+function opencodeParser(line: string): string | undefined {
+  const event = json(line);
+  if (!event) return line ? `${line}\n` : undefined;
+  const part = event.part as Record<string, unknown> | undefined;
+  if (event.type === 'text' && typeof part?.text === 'string') return part.text;
+  return undefined;
+}
+
+export function cliInvocation(
+  providerId: string,
+  model: string,
+  messages: ChatMessage[],
+  system: string,
+): CliInvocation {
+  const prompt = transcript(messages, providerId === 'claude-cli' ? undefined : system);
+  const withModel = (flag: string) => (model ? [flag, model] : []);
+  switch (providerId) {
+    case 'claude-cli':
+      return {
+        args: [
+          '-p',
+          ...withModel('--model'),
+          '--output-format',
+          'stream-json',
+          '--include-partial-messages',
+          '--verbose',
+          '--tools',
+          '',
+          '--strict-mcp-config',
+          '--mcp-config',
+          '{"mcpServers":{}}',
+          '--no-session-persistence',
+          '--disable-slash-commands',
+          '--system-prompt',
+          system,
+        ],
+        stdin: prompt,
+        parse: claudeParser(),
+      };
+    case 'codex-cli':
+      return {
+        args: [
+          'exec',
+          '--json',
+          ...withModel('-m'),
+          '-s',
+          'read-only',
+          '--skip-git-repo-check',
+          '--ephemeral',
+          '-c',
+          'model_reasoning_effort="low"',
+          '-',
+        ],
+        stdin: prompt,
+        parse: codexParser,
+      };
+    case 'opencode-cli':
+      return {
+        args: ['run', ...withModel('-m'), '--format', 'json', prompt],
+        parse: opencodeParser,
+      };
+    case 'agy-cli':
+      return {
+        args: [
+          '-p',
+          prompt,
+          ...withModel('--model'),
+          '--output-format',
+          'text',
+          '--mode',
+          'plan',
+          '--disable-slash-commands',
+        ],
+      };
+    case 'grok-cli':
+      return { args: ['-p', prompt, ...withModel('-m')] };
+    case 'kiro-cli':
+      return {
+        args: ['chat', '--no-interactive', '--trust-tools=', ...withModel('--model'), prompt],
+      };
+    case 'gemini-cli':
+      return { args: ['-p', prompt, ...withModel('-m')] };
+    default:
+      throw new Error(`Unknown CLI provider: ${providerId}`);
+  }
+}
+
+const ENV_PASSTHROUGH = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'SHELL',
+  'LANG',
+  'LC_ALL',
+  'TMPDIR',
+  'TERM',
+  'CLAUDE_CONFIG_DIR',
+  'CODEX_HOME',
+  'OPENCODE_CONFIG_DIR',
+  'XDG_CONFIG_HOME',
+  'XDG_DATA_HOME',
+];
+
+export function cliEnvironment(): Record<string, string> {
+  const environment: Record<string, string> = { NO_COLOR: '1' };
+  for (const name of ENV_PASSTHROUGH) if (process.env[name]) environment[name] = process.env[name]!;
+  return environment;
+}
+
+const TIMEOUT_MS = 5 * 60_000;
+
+/** Streams the text a CLI produces; killing the process when the consumer stops. */
+export async function* runCli(
+  command: string,
+  invocation: CliInvocation,
+  cwd: string,
+  signal?: AbortSignal,
+): AsyncGenerator<string> {
+  const child = Bun.spawn([command, ...invocation.args], {
+    cwd,
+    env: cliEnvironment(),
+    stdin: invocation.stdin === undefined ? 'ignore' : 'pipe',
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
+  const abort = () => child.kill();
+  signal?.addEventListener('abort', abort);
+  let produced = false;
+  try {
+    if (invocation.stdin !== undefined && child.stdin) {
+      child.stdin.write(invocation.stdin);
+      await child.stdin.end();
+    }
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for await (const chunk of child.stdout) {
+      const text = decoder.decode(chunk, { stream: true });
+      if (!invocation.parse) {
+        produced = true;
+        yield text;
+        continue;
+      }
+      buffer += text;
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        const delta = invocation.parse(line.trim());
+        if (delta) {
+          produced = true;
+          yield delta;
+        }
+      }
+    }
+    if (invocation.parse && buffer.trim()) {
+      const delta = invocation.parse(buffer.trim());
+      if (delta) {
+        produced = true;
+        yield delta;
+      }
+    }
+    const code = await child.exited;
+    if (code !== 0 && !produced) {
+      const stderr = redact(await new Response(child.stderr).text())
+        .trim()
+        .slice(-500);
+      throw new Error(stderr || `${command} exited with code ${code}.`);
+    }
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+    if (child.exitCode === null) child.kill();
+  }
+}
+
+/** Parses `name<TAB>label` or `name   extra` lines from a CLI's model listing. */
+export function parseModelList(output: string): string[] {
+  const models = new Set<string>();
+  for (const raw of output.split('\n')) {
+    const line = raw.replace(/^\*\s*/, '').trim();
+    if (!line || /^(fetching|available|models?\b|usage)/i.test(line)) continue;
+    const id = line.split(/\s+/)[0];
+    if (/^[\w./:@#-]{2,120}$/.test(id)) models.add(id);
+  }
+  return [...models].slice(0, 500);
+}
+
+export const modelListCommands: Record<string, string[]> = {
+  'opencode-cli': ['models'],
+  'agy-cli': ['models'],
+  'grok-cli': ['models'],
+  'kiro-cli': ['chat', '--list-models'],
+};

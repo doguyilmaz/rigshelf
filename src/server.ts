@@ -173,7 +173,22 @@ export function startServer(
         (request.method === 'DELETE' && request.body !== null);
       if (hasBody && !request.headers.get('content-type')?.startsWith('application/json'))
         return new Response('JSON required', { status: 415, headers });
+      if (url.pathname === '/api/v2/ai/chat' && request.method === 'POST') {
+        server.timeout(request, 0);
+        return new Response(
+          services.chat(await readJson(request).catch(() => ({})), request.signal),
+          {
+            headers: {
+              ...headers,
+              'Content-Type': 'application/x-ndjson',
+              'Cache-Control': 'no-store',
+            },
+          },
+        );
+      }
       if (url.pathname.startsWith('/api/v2/')) {
+        if (url.pathname.startsWith('/api/v2/ai/') || url.pathname.startsWith('/api/v2/updates/'))
+          server.timeout(request, 0);
         try {
           const { status, body } = await services.handle(
             request.method,
