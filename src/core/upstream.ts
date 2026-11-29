@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readBounded } from './bounded-read';
 import { publicArchive, publicHead, type RepositoryFile as TreeFile } from './github-archive';
 import { saveSkill, sensitiveResource } from './ingest';
@@ -368,6 +369,11 @@ async function importSkillFromTree(
   return entry;
 }
 
+/** Git's blob id, so archive downloads and API trees describe a folder identically. */
+function gitBlobSha(data: Uint8Array): string {
+  return createHash('sha1').update(`blob ${data.byteLength}\0`).update(data).digest('hex');
+}
+
 export interface SkillRefresh {
   path: string;
   status: 'unchanged' | 'imported' | 'failed';
@@ -391,8 +397,10 @@ export async function refreshSourceSkills(
     const files = tree.files
       .filter((file) => file.type === 'blob' && file.path.startsWith(root))
       .map((file) => {
-        const blob = (file as TreeFile & { sha?: string }).sha;
-        return `${file.path}:${blob ?? (file.data ? hash(file.data) : file.size)}`;
+        const blob =
+          (file as TreeFile & { sha?: string }).sha ??
+          (file.data ? gitBlobSha(file.data) : undefined);
+        return `${file.path}:${blob ?? file.size}`;
       })
       .sort();
     if (!files.length) {
