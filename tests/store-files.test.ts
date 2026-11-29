@@ -62,6 +62,7 @@ test('a second connection sees writes from the first', async () => {
 test('an older catalog file is migrated once and left untouched', async () => {
   const directory = await folder();
   const legacy = new Database(join(directory, 'catalog.sqlite'));
+  legacy.exec('PRAGMA journal_mode=WAL');
   legacy.exec(`
     CREATE TABLE records (type TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(type,id));
     CREATE TABLE entries (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, source_id TEXT NOT NULL, data TEXT NOT NULL, body TEXT NOT NULL);
@@ -93,8 +94,8 @@ test('an older catalog file is migrated once and left untouched', async () => {
       JSON.stringify({ path: '/p/.claude/skills/demo', entryId: 'e1' }),
     );
   legacy
-    .query('INSERT INTO events(created_at, action, detail) VALUES (?,?,?)')
-    .run('2026-01-01', 'import', 'x');
+    .query('INSERT INTO events(id, created_at, action, detail) VALUES (?,?,?,?)')
+    .run(41, '2026-01-01', 'import', 'x');
   legacy.close();
   const before = readFileSync(join(directory, 'catalog.sqlite'));
 
@@ -106,9 +107,9 @@ test('an older catalog file is migrated once and left untouched', async () => {
   expect(store.installations() as unknown[]).toEqual([
     { path: '/p/.claude/skills/demo', entryId: 'e1' },
   ]);
-  expect(store.events()[0]).toMatchObject({ id: 1, action: 'import' });
+  expect(store.events()[0]).toMatchObject({ id: 41, action: 'import' });
   store.event('next', 'y');
-  expect(store.events()[0].id).toBe(2);
+  expect(store.events()[0].id).toBe(42);
   store.deleteEntry('e1');
   expect(new Store(directory).entry('e1')).toBeUndefined();
   expect(readFileSync(join(directory, 'catalog.sqlite')).equals(before)).toBe(true);
@@ -123,4 +124,46 @@ test('a lock left by a process that exited is taken over; a live one is respecte
   writeFileSync(lock, `${process.ppid} ${Date.now()}`);
   store.busyTimeoutMs = 0;
   expect(() => store.put('rule', { id: 'blocked' })).toThrow('locked');
+});
+
+test('a transaction killed halfway is undone on the next start', async () => {
+  const directory = await folder();
+  const store = new Store(directory);
+  store.put('rule', { id: 'a', text: 'before' });
+  const child = Bun.spawnSync([
+    process.execPath,
+    '-e',
+    `const { Store } = require(${JSON.stringify(resolve('src/core/store.ts'))});
+     const store = new Store(${JSON.stringify(directory)});
+     store.transaction(() => {
+       store.put('rule', { id: 'a', text: 'half' });
+       store.put('rule', { id: 'b', text: 'half' });
+       process.kill(process.pid, 'SIGKILL');
+     });`,
+  ]);
+  expect(child.exitCode).not.toBe(0);
+  expect(existsSync(join(directory, 'library', '.journal.jsonl'))).toBe(true);
+  const after = new Store(directory);
+  expect(after.list('rule')).toEqual([{ id: 'a', text: 'before' }]);
+  expect(existsSync(join(directory, 'library', '.journal.jsonl'))).toBe(false);
+  expect(store.list('rule')).toEqual([{ id: 'a', text: 'before' }]);
+});
+
+test('a failed inner transaction is undone while the outer one continues', async () => {
+  const store = new Store(await folder());
+  store.transaction(() => {
+    store.put('rule', { id: 'outer', text: 'kept' });
+    try {
+      store.transaction(() => {
+        store.put('rule', { id: 'outer', text: 'inner' });
+        store.put('rule', { id: 'inner', text: 'dropped' });
+        throw new Error('inner');
+      });
+    } catch {}
+    store.put('rule', { id: 'late', text: 'kept' });
+  });
+  expect(new Store(store.directory).list('rule')).toEqual([
+    { id: 'late', text: 'kept' },
+    { id: 'outer', text: 'kept' },
+  ]);
 });

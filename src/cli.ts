@@ -413,7 +413,7 @@ async function main(): Promise<void> {
           entries: store.entries().length,
           projects: store.projects().length,
           roots: store.settings().roots,
-          persistence: 'SQLite / schema v1',
+          persistence: 'plain files / format 1',
           privacy: 'Local only; no sessions or token stores collected',
           writeMode: 'Project plans with backups and conflict checks',
         };

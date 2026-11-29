@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  appendFileSync,
   chmodSync,
   closeSync,
   existsSync,
@@ -13,7 +14,7 @@ import {
   writeFileSync,
   writeSync,
 } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, uptime } from 'node:os';
 import { dirname, join } from 'node:path';
 import { defaultDataDirectory } from './data-directory';
 import { entryMetadata } from './entry-view';
@@ -30,6 +31,12 @@ const LIBRARY = 'library';
 const LOCK_STALE_MS = 30_000;
 const MAX_EVENTS = 2000;
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
+
+/** A file's bytes (base64) before the open transaction changed it; absent when it did not exist. */
+interface JournalItem {
+  path: string;
+  preimage?: string;
+}
 
 interface Manifest {
   format: number;
@@ -60,7 +67,12 @@ export class Store {
   private readonly root: string;
   private closed = false;
   private depth = 0;
-  private journal = new Map<string, Buffer | null>();
+  /** Preimages of files changed by the open transaction, mirrored in `.journal` for crash recovery. */
+  private journal: JournalItem[] = [];
+  private atomicWrite = false;
+  private changed = false;
+  private journaled = new Map<string, number>();
+  private levelMark = 0;
   private seen = '';
   private revisionValue = 0;
   private records = new Map<string, Map<string, string>>();
@@ -76,6 +88,18 @@ export class Store {
     if (!manifest) this.initialize();
     else if (manifest.format > FORMAT)
       throw new Error('Library is newer than this application. Upgrade Rigshelf.');
+    if (existsSync(this.journalPath())) {
+      try {
+        this.lock();
+        try {
+          this.recover();
+        } finally {
+          this.unlock();
+        }
+      } catch (error) {
+        if (!(error instanceof StoreLockedError)) throw error;
+      }
+    }
     this.refresh();
   }
 
@@ -87,29 +111,38 @@ export class Store {
   transaction<T>(fn: () => T): T {
     this.open();
     if (this.depth > 0) {
+      const mark = this.journal.length;
+      const outerMark = this.levelMark;
+      this.levelMark = mark;
       this.depth++;
       try {
         return fn();
+      } catch (error) {
+        this.rollback(mark);
+        throw error;
       } finally {
         this.depth--;
+        this.levelMark = outerMark;
       }
     }
     this.lock();
+    this.recover();
     this.depth = 1;
-    this.journal = new Map();
     try {
       const result = fn();
-      if (this.journal.size) this.bump();
+      if (this.journal.length || this.changed) {
+        rmSync(this.journalPath(), { force: true });
+        this.bump();
+      }
       return result;
     } catch (error) {
-      for (const [path, previous] of [...this.journal].reverse()) {
-        if (previous === null) rmSync(path, { force: true });
-        else this.writeRaw(path, previous);
-      }
-      this.dropCaches();
+      this.rollback(0);
       throw error;
     } finally {
-      this.journal = new Map();
+      this.journal = [];
+      this.journaled = new Map();
+      this.changed = false;
+      this.levelMark = 0;
       this.depth = 0;
       this.unlock();
     }
@@ -150,16 +183,17 @@ export class Store {
   }
   put<T extends { id: string }>(type: string, value: T): void {
     const raw = JSON.stringify(value);
+    if (this.recordsOf(type).get(value.id) === raw) return;
     this.write(() => {
       this.writeFile(join(this.root, 'records', type, fileName(value.id, '.json')), raw);
       this.recordsOf(type).set(value.id, raw);
-    });
+    }, true);
   }
   remove(type: string, id: string): void {
     this.write(() => {
       this.removeFile(join(this.root, 'records', type, fileName(id, '.json')));
       this.recordsOf(type).delete(id);
-    });
+    }, true);
   }
 
   entries(includeArchived = false): Omit<Entry, 'body'>[] {
@@ -231,16 +265,17 @@ export class Store {
 
   installation(value: Installation): void {
     const raw = JSON.stringify(value);
+    if (this.installationsMap().get(value.path) === raw) return;
     this.write(() => {
       this.writeFile(join(this.root, 'installations', fileName(value.path, '.json')), raw);
       this.installationsMap().set(value.path, raw);
-    });
+    }, true);
   }
   installations(): Installation[] {
     return [...this.installationsMap().values()].map((raw) => JSON.parse(raw) as Installation);
   }
   removeInstallation(path: string): void {
-    this.write(() => this.dropInstallation(path));
+    this.write(() => this.dropInstallation(path), true);
   }
 
   event(action: string, detail: string): void {
@@ -262,20 +297,32 @@ export class Store {
         }
       }
       this.writeManifest({ ...manifest, eventSeq: manifest.eventSeq + 1 });
-    });
+    }, true);
   }
   events(): { id: number; createdAt: string; action: string; detail: string }[] {
     this.open();
     const text = this.readText(join(this.root, 'events.jsonl')) ?? '';
     return text
       .split('\n')
-      .filter(Boolean)
-      .slice(-100)
+      .slice(-101)
       .reverse()
-      .map(
-        (line) =>
-          JSON.parse(line) as { id: number; createdAt: string; action: string; detail: string },
-      );
+      .flatMap((line) => {
+        try {
+          return line
+            ? [
+                JSON.parse(line) as {
+                  id: number;
+                  createdAt: string;
+                  action: string;
+                  detail: string;
+                },
+              ]
+            : [];
+        } catch {
+          return [];
+        }
+      })
+      .slice(0, 100);
   }
 
   sources(): Source[] {
@@ -316,11 +363,27 @@ export class Store {
     if (this.closed) throw new Error('The library is closed.');
   }
 
-  /** A single write outside a transaction still takes the lock and bumps the revision. */
-  private write(apply: () => void): void {
+  /**
+   * Writes outside a transaction still take the lock and bump the revision. A change to one file
+   * is already atomic through rename, so it skips the journal.
+   */
+  private write(apply: () => void, singleFile = false): void {
     this.open();
-    if (this.depth > 0) apply();
-    else this.transaction(apply);
+    if (this.depth > 0) return apply();
+    if (!singleFile) return this.transaction(apply);
+    this.lock();
+    this.recover();
+    this.depth = 1;
+    this.atomicWrite = true;
+    try {
+      apply();
+      if (this.changed) this.bump();
+    } finally {
+      this.changed = false;
+      this.atomicWrite = false;
+      this.depth = 0;
+      this.unlock();
+    }
   }
 
   private recordsOf(type: string): Map<string, string> {
@@ -416,11 +479,13 @@ export class Store {
       Atomics.wait(sleeper, 0, 0, 10);
     }
   }
-  /** A lock is stale when its owner process is gone, or it was left empty for a while. */
+  /** A lock is stale when its owner process is gone, predates the last boot, or was left empty. */
   private staleLock(): boolean {
     try {
       const pid = Number(readFileSync(this.lockPath(), 'utf8').split(' ')[0]);
       if (!pid) return Date.now() - statSync(this.lockPath()).mtimeMs > LOCK_STALE_MS;
+      const at = Number(readFileSync(this.lockPath(), 'utf8').split(' ')[1]);
+      if (at < Date.now() - uptime() * 1000) return true;
       if (pid === process.pid) return false;
       try {
         process.kill(pid, 0);
@@ -461,22 +526,77 @@ export class Store {
       .filter((name) => name.endsWith(extension))
       .flatMap((name) => this.readText(join(folder, name)) ?? []);
   }
-  private remember(path: string): void {
-    if (this.depth > 0 && !this.journal.has(path)) {
+  private journalPath(): string {
+    return join(this.root, '.journal.jsonl');
+  }
+  /** Saves a file's current bytes before its first change at this nesting level. */
+  private remember(path: string, current?: Buffer): void {
+    if (this.depth === 0 || this.atomicWrite) return;
+    if ((this.journaled.get(path) ?? -1) >= this.levelMark) return;
+    let preimage = current?.toString('base64');
+    if (preimage === undefined)
       try {
-        this.journal.set(path, readFileSync(path));
-      } catch {
-        this.journal.set(path, null);
-      }
+        preimage = readFileSync(path).toString('base64');
+      } catch {}
+    const item = { path, preimage };
+    appendFileSync(this.journalPath(), `${JSON.stringify(item)}\n`, { mode: 0o600 });
+    this.journaled.set(path, this.journal.length);
+    this.journal.push(item);
+  }
+  /** Restores every file changed since `mark`, newest first. */
+  private rollback(mark: number): void {
+    const undone = this.journal.slice(mark);
+    if (!undone.length) return;
+    this.restore(undone);
+    this.journal = this.journal.slice(0, mark);
+    this.journaled = new Map(this.journal.map((item, index) => [item.path, index]));
+    if (mark === 0) rmSync(this.journalPath(), { force: true });
+    else
+      this.writeRaw(
+        this.journalPath(),
+        this.journal.map((item) => `${JSON.stringify(item)}\n`).join(''),
+      );
+    this.dropCaches();
+    this.bump();
+  }
+  private restore(items: JournalItem[]): void {
+    for (const item of [...items].reverse()) {
+      if (item.preimage !== undefined)
+        this.writeRaw(item.path, Buffer.from(item.preimage, 'base64'));
+      else rmSync(item.path, { force: true });
     }
   }
+  /** Undoes a transaction left half-applied by a process that exited mid-write. */
+  private recover(): void {
+    const text = this.readText(this.journalPath());
+    if (text === undefined) return;
+    const items = text.split('\n').flatMap((line) => {
+      try {
+        return line ? [JSON.parse(line) as JournalItem] : [];
+      } catch {
+        return [];
+      }
+    });
+    this.restore(items);
+    rmSync(this.journalPath(), { force: true });
+    this.dropCaches();
+    this.bump();
+  }
   private writeFile(path: string, content: string): void {
-    this.remember(path);
+    let current: Buffer | undefined;
+    try {
+      current = readFileSync(path);
+    } catch {}
+    if (current?.equals(Buffer.from(content))) return;
+    this.remember(path, current);
     this.writeRaw(path, content);
+    this.changed = true;
   }
   private removeFile(path: string): void {
+    if (!existsSync(path)) return;
     this.remember(path);
     rmSync(path, { force: true });
+    this.changed = true;
   }
   /** Atomic replace: readers in other processes never see a half-written file. */
   private writeRaw(path: string, content: string | Buffer): void {
@@ -497,16 +617,22 @@ export class Store {
       this.writeManifest({
         format: FORMAT,
         revision: 1,
-        eventSeq: existsSync(join(this.root, 'events.jsonl'))
-          ? (this.readText(join(this.root, 'events.jsonl')) ?? '').split('\n').filter(Boolean)
-              .length
-          : 0,
+        eventSeq: lastEventId(this.readText(join(this.root, 'events.jsonl')) ?? ''),
         ...(existsSync(legacy) ? { migratedFrom: 'catalog.sqlite' } : {}),
       });
     } finally {
       this.unlock();
     }
   }
+}
+
+function lastEventId(text: string): number {
+  let id = 0;
+  for (const line of text.split('\n'))
+    try {
+      if (line) id = Math.max(id, (JSON.parse(line) as { id: number }).id);
+    } catch {}
+  return id;
 }
 
 /**
