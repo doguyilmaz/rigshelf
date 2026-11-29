@@ -62,6 +62,7 @@ export function useProjectSetup({
   const [candidatePath, setCandidatePath] = useState(initialPath);
   const [requirements, updateRequirements] = useState('');
   const [preset, updatePreset] = useState('auto');
+  const pendingKit = useRef<string | undefined>(undefined);
   const [providers, setProviders] = useState<Provider[]>(state.settings.defaultProviders);
   const [selected, setSelected] = useState<string[]>([]);
   const [detected, setDetected] = useState<SetupDetection>();
@@ -234,8 +235,12 @@ export function useProjectSetup({
       setPath(target);
       setCandidatePath(target);
       updateRequirements('');
-      updatePreset('auto');
-      setProviders(state.settings.defaultProviders);
+      const kit = pendingKit.current ?? 'auto';
+      pendingKit.current = undefined;
+      updatePreset(kit);
+      setProviders(
+        state.presets.find((item) => item.id === kit)?.providers ?? state.settings.defaultProviders,
+      );
       providerEdited.current = false;
       setSelected([]);
       setDetected(undefined);
@@ -244,7 +249,7 @@ export function useProjectSetup({
       setEdited(false);
       setReplaceExisting(false);
       setPlan(undefined);
-      void inspect(target, '', 'auto', true);
+      void inspect(target, '', kit, true);
     };
     if (edited) {
       setCandidatePath(path);
@@ -263,8 +268,12 @@ export function useProjectSetup({
       setPath('');
       setCandidatePath('');
       updateRequirements('');
-      updatePreset('auto');
-      setProviders(state.settings.defaultProviders);
+      const kit = pendingKit.current ?? 'auto';
+      pendingKit.current = undefined;
+      updatePreset(kit);
+      setProviders(
+        state.presets.find((item) => item.id === kit)?.providers ?? state.settings.defaultProviders,
+      );
       providerEdited.current = false;
       setSelected([]);
       setDetected(undefined);
@@ -344,10 +353,16 @@ export function useProjectSetup({
   useEffect(() => {
     if (!active) return;
     const kit = takeKit();
-    if (kit && state.presets.some((item) => item.id === kit)) {
-      changePreset(kit);
+    const chosen = kit ? state.presets.find((item) => item.id === kit) : undefined;
+    if (!chosen) return;
+    if (path) {
+      changePreset(chosen.id);
       setOptionsOpen(true);
+      return;
     }
+    // A kit picked on the Kits page is the starting choice for the next folder, not an edit.
+    pendingKit.current = chosen.id;
+    updatePreset(chosen.id);
   });
   function changePreset(value: string): void {
     updatePreset(value);

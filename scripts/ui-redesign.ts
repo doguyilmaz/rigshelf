@@ -73,6 +73,11 @@ try {
   await expect(
     page.getByRole('status').filter({ hasText: 'Using the Expo + React Native kit' }),
   ).toBeVisible();
+  await Bun.write(join(data.project, 'package.json'), JSON.stringify({ name: 'kit-target' }));
+  await page.getByLabel('Project directory', { exact: true }).fill(data.project);
+  await page.getByLabel('Project directory', { exact: true }).press('Escape');
+  await page.getByRole('button', { name: 'Build my kit' }).click();
+  await expect(page.locator('#preset-choice')).toContainText('Expo + React Native');
 
   await open('Projects', 'projects', 'Your projects');
   await open('Assistant', 'assistant');
