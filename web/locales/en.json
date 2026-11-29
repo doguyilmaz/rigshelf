@@ -1605,5 +1605,6 @@
   "it has no description, so agents cannot tell when to use it": "it has no description, so agents cannot tell when to use it",
   "its description is longer than 1,024 characters": "its description is longer than 1,024 characters",
   "{{size}} KB is loaded into every session (about {{tokens}}k tokens). Move rarely needed parts into Skills.": "{{size}} KB is loaded into every session (about {{tokens}}k tokens). Move rarely needed parts into Skills.",
-  "{{count}} more not shown.": "{{count}} more not shown."
+  "{{count}} more not shown.": "{{count}} more not shown.",
+  "Already in this project ({{count}})": "Already in this project ({{count}})"
 }

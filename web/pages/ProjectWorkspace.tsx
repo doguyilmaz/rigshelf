@@ -2,6 +2,7 @@ import { ArrowRight, Check, FileText, FolderOpen, Plus, SlidersHorizontal } from
 import { useState } from 'react';
 import { MAX_PROJECT_KIT_ENTRIES } from '../../src/core/kit-limits';
 import type { Entry, Rule } from '../../src/core/model';
+import { PRESERVED_REASON } from '../../src/core/recommend';
 import { AiAssist } from '../AiAssist';
 import { shortPath } from '../api';
 import { Badge, Button, Modal, Notice, Spinner } from '../components';
@@ -127,6 +128,9 @@ function WorkspaceAgents({ setup, state }: Pick<WorkspaceProps, 'setup' | 'state
   );
 }
 
+/** Long lists of what a project already has are folded so the changes stay visible. */
+const COLLAPSE_KEPT = 8;
+
 function WorkspaceKit({
   entries,
   allEntries,
@@ -157,6 +161,22 @@ function WorkspaceKit({
       </div>
       {(['skill', 'mcp'] as const).map((kind) => {
         const items = entries.filter((entry) => entry.kind === kind);
+        const reason = (id: string) =>
+          recommendations.find((item) => item.entry.id === id)?.reasons[0];
+        const kept = items.filter((entry) => reason(entry.id) === PRESERVED_REASON);
+        const fresh = items.filter((entry) => reason(entry.id) !== PRESERVED_REASON);
+        const row = (entry: Metadata) => (
+          <div key={entry.id}>
+            <KitRow
+              entry={entry}
+              selected
+              toggle={() => setup.toggleEntry(entry.id)}
+              inspect={() => inspect(entry.id)}
+              reason={reason(entry.id)}
+            />
+            <KitSnapshotChoice entry={entry} entries={allEntries} onChoose={setup.addEntry} />
+          </div>
+        );
         return (
           <div className="workspace-kit-kind" key={kind}>
             <div className="workspace-kit-kind-heading">
@@ -172,24 +192,18 @@ function WorkspaceKit({
             </div>
             {items.length ? (
               <div className="kit-results">
-                {items.map((entry) => (
-                  <div key={entry.id}>
-                    <KitRow
-                      entry={entry}
-                      selected
-                      toggle={() => setup.toggleEntry(entry.id)}
-                      inspect={() => inspect(entry.id)}
-                      reason={
-                        recommendations.find((item) => item.entry.id === entry.id)?.reasons[0]
-                      }
-                    />
-                    <KitSnapshotChoice
-                      entry={entry}
-                      entries={allEntries}
-                      onChoose={setup.addEntry}
-                    />
-                  </div>
-                ))}
+                {fresh.map(row)}
+                {kept.length > 0 &&
+                  (kept.length > COLLAPSE_KEPT ? (
+                    <details className="workspace-kit-kept">
+                      <summary>
+                        {t('Already in this project ({{count}})', { count: kept.length })}
+                      </summary>
+                      {kept.map(row)}
+                    </details>
+                  ) : (
+                    kept.map(row)
+                  ))}
               </div>
             ) : (
               <div className="workspace-kit-empty">

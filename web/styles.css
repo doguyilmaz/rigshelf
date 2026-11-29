@@ -4380,3 +4380,12 @@ label {
   font-size: 13px;
   font-weight: 600;
 }
+
+.workspace-kit-kept > summary {
+  padding: 12px 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  border-top: 1px solid var(--line);
+}

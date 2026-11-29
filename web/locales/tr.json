@@ -1605,5 +1605,6 @@
   "it has no description, so agents cannot tell when to use it": "açıklaması yok, bu yüzden Agent'lar ne zaman kullanacağını bilemez",
   "its description is longer than 1,024 characters": "açıklaması 1.024 karakterden uzun",
   "{{size}} KB is loaded into every session (about {{tokens}}k tokens). Move rarely needed parts into Skills.": "{{size}} KB her oturumda yükleniyor (yaklaşık {{tokens}}k token). Nadiren gereken kısımları Skill'lere taşıyın.",
-  "{{count}} more not shown.": "{{count}} tane daha gösterilmiyor."
+  "{{count}} more not shown.": "{{count}} tane daha gösterilmiyor.",
+  "Already in this project ({{count}})": "Bu projede zaten var ({{count}})"
 }
