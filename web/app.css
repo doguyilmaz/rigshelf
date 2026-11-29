@@ -1337,29 +1337,41 @@ body {
   border-radius: var(--radius-m);
   background: var(--surface-subtle);
 }
-.rs-segmented button {
+.rs-segmented label {
+  position: relative;
   padding: 5px 12px;
-  border: 0;
   border-radius: 7px;
-  background: transparent;
   color: var(--muted);
-  font: inherit;
   font-size: 13px;
   cursor: pointer;
   transition:
     background-color 150ms ease,
     color 150ms ease;
 }
-.rs-segmented button[aria-checked="true"] {
+.rs-segmented input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rs-segmented label[data-checked="true"] {
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-card);
+}
+.rs-segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 .rs-swatches {
   display: flex;
   gap: 8px;
 }
-.rs-swatches button {
+.rs-swatches label {
+  position: relative;
   display: grid;
   place-items: center;
   width: 26px;
@@ -1371,7 +1383,18 @@ body {
   box-shadow: 0 0 0 1px var(--line-strong);
   transition: transform 160ms var(--ease-out);
 }
-.rs-swatches button:active {
+.rs-swatches input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rs-swatches label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rs-swatches label:active {
   transform: scale(0.92);
 }
 .rs-swatches [data-accent-swatch="graphite"] {
@@ -1389,7 +1412,7 @@ body {
 .rs-swatches [data-accent-swatch="rose"] {
   background: #c23a5e;
 }
-.rs-swatches button[aria-checked="true"] {
+.rs-swatches label:has(input:checked) {
   box-shadow: 0 0 0 2px var(--ink);
 }
 .rs-task .rs-model-picker .select-control {
@@ -1453,8 +1476,8 @@ body {
   margin: 0;
   color: var(--danger);
 }
-.rs-update-auto {
-  border-top: 0 !important;
+.rs-update-installs li.rs-update-auto {
+  border-top: 0;
 }
 @media (max-width: 960px) {
   .rs-settings-layout {

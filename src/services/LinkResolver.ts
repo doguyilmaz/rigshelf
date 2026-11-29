@@ -89,9 +89,11 @@ export function linksIn(text: string): { repo: string; skill?: string; path?: st
   return [...found.values()];
 }
 
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+
 /** Parses `bunx skills find` output lines such as `owner/repo@skill 1.2K installs`. */
 export function parseSkillsFind(output: string): { repo: string; skill: string }[] {
-  const plain = output.replace(/\x1b\[[0-9;]*m/g, '');
+  const plain = output.replace(ANSI, '');
   const result: { repo: string; skill: string }[] = [];
   for (const match of plain.matchAll(/^([\w.-]+\/[\w.-]+)@([\w.-]+)/gm))
     result.push({ repo: match[1], skill: match[2] });

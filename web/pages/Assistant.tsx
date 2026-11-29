@@ -144,7 +144,7 @@ function AttachPicker({
 }
 
 export function Assistant(props: PageProps): ReactNode {
-  const { state, notify } = props;
+  const { state } = props;
   const queryClient = useQueryClient();
   const providers = useProviders();
   const conversations = useQuery({

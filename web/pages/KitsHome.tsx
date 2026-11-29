@@ -5,6 +5,7 @@ import type { AssetPage } from '../../src/services/asset-model';
 import type { KitItem, KitSummary } from '../../src/services/Kits';
 import type { Shelf } from '../../src/services/shelves';
 import { v2 } from '../app/client';
+import { Segmented } from '../app/Segmented';
 import { Button, Modal, SearchBox, Spinner } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
@@ -228,24 +229,15 @@ export function KitsHome(props: PageProps): ReactNode {
           </p>
         </div>
         <div className="rs-head-actions">
-          <div className="rs-segmented" role="radiogroup" aria-label={t('View')}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={view === 'overview'}
-              onClick={() => setView('overview')}
-            >
-              {t('Overview')}
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={view === 'advanced'}
-              onClick={() => setView('advanced')}
-            >
-              {t('Rules and inheritance')}
-            </button>
-          </div>
+          <Segmented<'overview' | 'advanced'>
+            label={t('View')}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'overview', label: t('Overview') },
+              { value: 'advanced', label: t('Rules and inheritance') },
+            ]}
+          />
           <Button onClick={() => setCreating(true)}>
             <Plus size={15} /> {t('New kit')}
           </Button>

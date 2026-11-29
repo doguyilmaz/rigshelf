@@ -5,6 +5,7 @@ import { tasks } from '../../src/services/ai/catalog';
 import type { EmbeddingStatus } from '../../src/services/ai/Embeddings';
 import type { UpdatePolicy } from '../../src/services/Updates';
 import { v2 } from '../app/client';
+import { Segmented } from '../app/Segmented';
 import { accents, setAppearance, type ThemeMode, useAppearance } from '../app/theme';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
 import { Button, Spinner } from '../components';
@@ -44,54 +45,46 @@ function Appearance(): ReactNode {
     <div className="rs-settings-group">
       <div className="rs-field">
         <span>{t('Theme')}</span>
-        <div className="rs-segmented" role="radiogroup" aria-label={t('Theme')}>
-          {(['system', 'light', 'dark'] as ThemeMode[]).map((mode) => (
-            <button
-              type="button"
-              role="radio"
-              key={mode}
-              aria-checked={appearance.mode === mode}
-              onClick={() => setAppearance({ mode })}
-            >
-              {t(mode === 'system' ? 'Match system' : mode === 'light' ? 'Light' : 'Dark')}
-            </button>
-          ))}
-        </div>
+        <Segmented<ThemeMode>
+          label={t('Theme')}
+          value={appearance.mode}
+          onChange={(mode) => setAppearance({ mode })}
+          options={[
+            { value: 'system', label: t('Match system') },
+            { value: 'light', label: t('Light') },
+            { value: 'dark', label: t('Dark') },
+          ]}
+        />
       </div>
       <div className="rs-field">
         <span>{t('Accent')}</span>
         <div className="rs-swatches" role="radiogroup" aria-label={t('Accent')}>
           {accents.map((accent) => (
-            <button
-              type="button"
-              role="radio"
-              key={accent}
-              data-accent-swatch={accent}
-              aria-checked={appearance.accent === accent}
-              aria-label={t(accent)}
-              title={t(accent)}
-              onClick={() => setAppearance({ accent })}
-            >
-              {appearance.accent === accent && <Check size={13} />}
-            </button>
+            <label key={accent} data-accent-swatch={accent} title={t(accent)}>
+              <input
+                type="radio"
+                name="accent"
+                value={accent}
+                checked={appearance.accent === accent}
+                aria-label={t(accent)}
+                onChange={() => setAppearance({ accent })}
+              />
+              {appearance.accent === accent && <Check size={13} aria-hidden />}
+            </label>
           ))}
         </div>
       </div>
       <div className="rs-field">
         <span>{t('Density')}</span>
-        <div className="rs-segmented" role="radiogroup" aria-label={t('Density')}>
-          {(['comfortable', 'compact'] as const).map((density) => (
-            <button
-              type="button"
-              role="radio"
-              key={density}
-              aria-checked={appearance.density === density}
-              onClick={() => setAppearance({ density })}
-            >
-              {t(density === 'comfortable' ? 'Comfortable' : 'Compact')}
-            </button>
-          ))}
-        </div>
+        <Segmented<'comfortable' | 'compact'>
+          label={t('Density')}
+          value={appearance.density}
+          onChange={(density) => setAppearance({ density })}
+          options={[
+            { value: 'comfortable', label: t('Comfortable') },
+            { value: 'compact', label: t('Compact') },
+          ]}
+        />
       </div>
       <div className="rs-field">
         <span>{t('Language')}</span>
@@ -349,19 +342,15 @@ function UpdateSettings(): ReactNode {
           {t('When a newer revision is found')}
           <small>{t('Locally edited copies always wait for you, with a diff.')}</small>
         </span>
-        <div className="rs-segmented" role="radiogroup">
-          {(['ask', 'auto'] as const).map((mode) => (
-            <button
-              type="button"
-              role="radio"
-              key={mode}
-              aria-checked={policy.data.mode === mode}
-              onClick={() => save.mutate({ mode })}
-            >
-              {t(mode === 'ask' ? 'Show it in Inbox' : 'Update silently')}
-            </button>
-          ))}
-        </div>
+        <Segmented<'ask' | 'auto'>
+          label={t('When a newer revision is found')}
+          value={policy.data.mode}
+          onChange={(mode) => save.mutate({ mode })}
+          options={[
+            { value: 'ask', label: t('Show it in Inbox') },
+            { value: 'auto', label: t('Update silently') },
+          ]}
+        />
       </div>
       <div className="rs-field">
         <span>

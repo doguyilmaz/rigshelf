@@ -76,7 +76,9 @@ export function Sidebar({
         key={item.id}
         href={`#${item.id}`}
         className="rs-nav-link"
-        aria-label={count ? t('{{name}}, {{count}} new', { name: t(item.name), count }) : t(item.name)}
+        aria-label={
+          count ? t('{{name}}, {{count}} new', { name: t(item.name), count }) : t(item.name)
+        }
         aria-current={page === item.id ? 'page' : undefined}
         onClick={(event) => {
           event.preventDefault();
