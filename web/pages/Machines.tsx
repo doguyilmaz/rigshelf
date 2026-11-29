@@ -7,8 +7,8 @@ import type {
   SyncStatus,
 } from '../../src/core/machine-compare';
 import type { MachineDoctor } from '../../src/core/machine-doctor';
-import type { AppliedPlan, PreparedSync } from '../../src/core/machine-ssh';
-import { api } from '../api';
+import type { PreparedSync } from '../../src/core/machine-ssh';
+import { call } from '../app/client';
 import { Badge, Button, Empty, Modal, Notice, PageHeader, Spinner } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
@@ -108,7 +108,7 @@ function NameLine({ label, values }: { label: string; values: string[] }): React
 }
 
 export function Machines({ notify }: PageProps): ReactNode {
-  const [hosts, setHosts] = useState<string[]>();
+  const [hosts, setHosts] = useState<readonly string[]>();
   const [alias, setAlias] = useState('');
   const [compared, setCompared] = useState<Compared>();
   const [scope, setScope] = useState({
@@ -124,7 +124,7 @@ export function Machines({ notify }: PageProps): ReactNode {
 
   useEffect(() => {
     const abort = new AbortController();
-    void api<{ hosts: string[] }>('machines', 'GET', undefined, abort.signal)
+    void call('GET /api/v2/machines', undefined, { signal: abort.signal })
       .then((value) => {
         setHosts(value.hosts);
         setAlias((current) => current || value.hosts[0] || '');
@@ -155,12 +155,12 @@ export function Machines({ notify }: PageProps): ReactNode {
   const check = () =>
     run('check', async () => {
       reset();
-      setCompared(await api<Compared>('machines/compare', 'POST', { alias }));
+      setCompared(await call('POST /api/v2/machines/compare', { alias }));
     });
   const prepare = () =>
     run('sync', async () => {
       setApplied([]);
-      setPrepared(await api<Prepared>('machines/sync', 'POST', { alias, ...scope }));
+      setPrepared(await call('POST /api/v2/machines/sync', { alias, ...scope }));
     });
   const planIds = prepared
     ? [
@@ -178,9 +178,9 @@ export function Machines({ notify }: PageProps): ReactNode {
   };
   const apply = () =>
     run('apply', async () => {
-      const { results } = await api<{ results: AppliedPlan[] }>('machines/apply', 'POST', {
+      const { results } = await call('POST /api/v2/machines/apply', {
         alias,
-        planIds,
+        planIds: planIds ?? [],
       });
       setConfirm(false);
       const failed = results.filter((value) => value.error);
@@ -200,7 +200,7 @@ export function Machines({ notify }: PageProps): ReactNode {
         return;
       }
       notify(t('Applied on {{alias}}', { alias }));
-      setCompared(await api<Compared>('machines/compare', 'POST', { alias }));
+      setCompared(await call('POST /api/v2/machines/compare', { alias }));
       reset();
     });
 

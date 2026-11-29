@@ -20,6 +20,12 @@ import type {
   McpEntryInput,
 } from '../core/entries';
 import type {
+  MachineApply,
+  MachineComparison,
+  MachineSync,
+  MachineSyncInput,
+} from '../core/machine-routes';
+import type {
   Entry,
   Preset,
   PresetInput,
@@ -640,6 +646,30 @@ export class AiDraftsGroup extends HttpApiGroup.make('aiDrafts').add(
   }),
 ) {}
 
+const MachineAlias = Schema.String.check(Schema.isMaxLength(200));
+
+/** Comparing and syncing with another machine over SSH; nothing runs there without a reviewed plan. */
+export class MachinesGroup extends HttpApiGroup.make('machines').add(
+  HttpApiEndpoint.get('hosts', '/machines', {
+    success: Schema.Struct({ hosts: Schema.Array(Schema.String) }),
+  }),
+  HttpApiEndpoint.post('compare', '/machines/compare', {
+    payload: Schema.Struct({ alias: MachineAlias }),
+    success: Validated<MachineComparison>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('sync', '/machines/sync', {
+    payload: Validated<MachineSyncInput>(),
+    success: Validated<MachineSync>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('apply', '/machines/apply', {
+    payload: Validated<{ alias: string; planIds: string[] }>(),
+    success: Validated<MachineApply>(),
+    error: BadRequest,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -659,4 +689,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(EntriesGroup)
   .add(SetupGroup)
   .add(AiDraftsGroup)
+  .add(MachinesGroup)
   .prefix('/api/v2') {}

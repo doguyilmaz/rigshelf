@@ -3,6 +3,7 @@ import { HttpRouter, HttpServer } from 'effect/http';
 import { HttpApi, HttpApiBuilder } from 'effect/http-api';
 import { Api } from '../api/Api';
 import { ChatInput } from '../api/schemas';
+import type { MachineAccess as MachineAccessOptions } from '../core/machine-routes';
 import type { Store } from '../core/store';
 import type { AiDriver } from '../platform/ai-runner';
 import { Assets } from './Assets';
@@ -17,6 +18,7 @@ import { Documents } from './Documents';
 import { Installer } from './Installer';
 import { Kits } from './Kits';
 import { LinkResolver } from './LinkResolver';
+import { MachineAccess } from './MachineAccess';
 import { processPendingReports } from './reports';
 import { Secrets } from './Secrets';
 import { Updates } from './Updates';
@@ -38,6 +40,7 @@ export function createServices(
     backgroundChecks?: boolean;
     secrets?: Layer.Layer<Secrets>;
     aiDriver?: AiDriver;
+    machineAccess?: MachineAccessOptions;
   } = {},
 ) {
   const layer = Assistant.layer.pipe(
@@ -57,6 +60,9 @@ export function createServices(
     Layer.provideMerge(Layer.merge(Catalog.layer(store), options.secrets ?? Secrets.layer)),
     Layer.provideMerge(
       options.aiDriver ? Layer.succeed(DraftDriver, options.aiDriver) : Layer.empty,
+    ),
+    Layer.provideMerge(
+      options.machineAccess ? Layer.succeed(MachineAccess, options.machineAccess) : Layer.empty,
     ),
   );
   const runtime = ManagedRuntime.make(layer);

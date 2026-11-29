@@ -5,7 +5,6 @@ import { reviewBackup } from './backup-review';
 import { backupRoute } from './backup-routes';
 import type { BackupTransportFactory } from './backup-transport';
 import { guidanceFindings } from './guidance';
-import { machineRoute } from './machine-routes';
 import type { RemoteRunner } from './machine-ssh';
 import { RecordIdSchema, type Rule } from './model';
 import { adapters } from './providers';
@@ -76,8 +75,6 @@ export async function route(
   )
     throw new Error('Invalid API route.');
   const [resource, id, _action] = segments;
-  if (resource === 'machines' && segments.length <= 2)
-    return machineRoute(store, method, id, input, options.machineRunner, options.machineHome);
   if (id) RecordIdSchema.parse(id);
   if (
     [

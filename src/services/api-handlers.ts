@@ -39,6 +39,7 @@ import {
   writeEntryFile,
 } from '../core/entries';
 import { inventoryHistory, readInventoryBaseline } from '../core/inventory-baselines';
+import { applyOnMachine, compareMachine, machineHosts, syncMachine } from '../core/machine-routes';
 import { type DocumentLocation, SettingsSchema } from '../core/model';
 import {
   checkProjectNow,
@@ -74,6 +75,7 @@ import { setupHealth } from './health';
 import { Installer } from './Installer';
 import { Kits } from './Kits';
 import { type Candidate as LinkCandidate, LinkResolver } from './LinkResolver';
+import { MachineAccess } from './MachineAccess';
 import { mcpTarget, probeMcp } from './mcp-probe';
 import { recentReports, recordReport } from './reports';
 import { isSecretName, Secrets, secretNames } from './Secrets';
@@ -538,6 +540,21 @@ const AiDraftsHandlers = HttpApiBuilder.group(
   }),
 );
 
+const MachinesHandlers = HttpApiBuilder.group(
+  Api,
+  'machines',
+  Effect.fn(function* (handlers) {
+    const { store } = yield* Catalog;
+    const access = yield* MachineAccess;
+    return handlers.handleAll({
+      hosts: () => Effect.promise(() => machineHosts(access.home)),
+      compare: ({ payload }) => attempt(() => compareMachine(store, payload, access)),
+      sync: ({ payload }) => attempt(() => syncMachine(store, payload, access)),
+      apply: ({ payload }) => attempt(() => applyOnMachine(payload, access)),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -558,4 +575,5 @@ export const ApiHandlers = Layer.mergeAll(
   EntriesHandlers,
   SetupHandlers,
   AiDraftsHandlers,
+  MachinesHandlers,
 );

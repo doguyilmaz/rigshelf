@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeAiDrafts } from './core/ai-assistance';
@@ -61,6 +62,10 @@ export function startServer(
   const services = createServices(store, {
     backgroundChecks: options.backgroundChecks,
     aiDriver: options.aiDriver,
+    machineAccess:
+      options.machineRunner || options.machineHome
+        ? { run: options.machineRunner, home: options.machineHome ?? homedir() }
+        : undefined,
   });
   const headers = {
     'X-Content-Type-Options': 'nosniff',
