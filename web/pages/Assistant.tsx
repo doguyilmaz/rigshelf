@@ -6,7 +6,7 @@ import type { AssetPage, AssetSummary } from '../../src/services/asset-model';
 import { v2 } from '../app/client';
 import { ATTACH_KEY } from '../assistant/attach';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
-import { CreateProposal, EditProposal } from '../assistant/Proposals';
+import { CreateMcpProposal, CreateProposal, EditProposal } from '../assistant/Proposals';
 import { parseReply, streamChat } from '../assistant/stream';
 import { Button, SearchBox, Spinner } from '../components';
 import { t } from '../i18n';
@@ -67,6 +67,8 @@ function Reply({
               notify={props.notify}
             />
           );
+        if (block.type === 'create-mcp')
+          return <CreateMcpProposal key={key} proposal={block} notify={props.notify} />;
         if (block.type === 'create')
           return (
             <CreateProposal

@@ -77,7 +77,7 @@ async function writeAtomic(target: string, bytes: Buffer, executable: boolean): 
 export class Updates extends Context.Service<
   Updates,
   {
-    readonly list: () => Effect.Effect<UpdateList>;
+    readonly list: (projectId?: string) => Effect.Effect<UpdateList>;
     readonly check: (sourceIds?: string[]) => Effect.Effect<CheckSummary>;
     readonly diff: (path: string) => Effect.Effect<UpdateDiff, UpdateError>;
     readonly apply: (
@@ -242,9 +242,19 @@ export class Updates extends Context.Service<
       });
 
       return Updates.of({
-        list: () =>
+        list: (projectId?: string) =>
           Effect.sync(() => {
-            const all = groups().map((group) => ({ ...group, state: groupState(group) }));
+            const all = groups()
+              .map((group) =>
+                projectId
+                  ? {
+                      ...group,
+                      installs: group.installs.filter((install) => install.projectId === projectId),
+                    }
+                  : group,
+              )
+              .filter((group) => group.installs.length)
+              .map((group) => ({ ...group, state: groupState(group) }));
             const counts = { update: 0, edited: 0, current: 0 };
             for (const group of all)
               for (const install of group.installs)

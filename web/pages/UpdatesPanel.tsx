@@ -190,11 +190,16 @@ function GroupRow({
 export function UpdatesPanel({
   projects,
   notify,
+  projectId,
 }: {
   projects: Project[];
   notify: (text: string, error?: boolean) => void;
+  projectId?: string;
 }): ReactNode {
-  const list = useQuery({ queryKey: ['updates'], queryFn: () => v2<UpdateList>('updates') });
+  const list = useQuery({
+    queryKey: projectId ? ['updates', projectId] : ['updates'],
+    queryFn: () => v2<UpdateList>('updates', { project: projectId }),
+  });
   const [diffPath, setDiffPath] = useState<string>();
   const [receipt, setReceipt] = useState<UpdateReceipt>();
   const [showAll, setShowAll] = useState(false);
@@ -253,7 +258,8 @@ export function UpdatesPanel({
     <section className="rs-inbox-section rs-updates">
       <div className="rs-section-head">
         <h2>
-          {t('Updates')} {data && <small>{data.counts.update}</small>}
+          {projectId ? t('Updates in this project') : t('Updates')}{' '}
+          {data && <small>{data.counts.update}</small>}
         </h2>
         <span className="rs-muted">
           {data?.lastCheck
@@ -269,7 +275,7 @@ export function UpdatesPanel({
           disabled={!outdated?.length || apply.isPending}
           onClick={() => outdated && apply.mutate({ paths: outdated })}
         >
-          {t('Update all')}
+          {projectId ? t('Update this project') : t('Update all')}
         </Button>
       </div>
       {receipt && (

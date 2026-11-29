@@ -3,6 +3,7 @@ import { Context, Effect, Layer, Schema, Stream } from 'effect';
 import { createCustomSkill } from '../../core/ingest';
 import type { Project, Rule } from '../../core/model';
 import { now, redact } from '../../core/safety';
+import { route } from '../../core/service';
 import { reviseSkill } from '../../core/skill-revisions';
 import { foldSearch } from '../../core/taxonomy';
 import { Assets } from '../Assets';
@@ -73,6 +74,11 @@ Create a new Skill:
 {"kind": "skill", "name": "kebab-case-name", "description": "What it does and when to use it, one or two sentences", "body": "Markdown instructions without frontmatter", "tags": ["topic"]}
 \`\`\`
 
+Create a new MCP server definition (stdio command or remote URL; reference secrets as \${ENV_NAME}, never literal values):
+\`\`\`rigshelf-create
+{"kind": "mcp", "name": "kebab-case-name", "description": "What it gives the agent", "definition": {"transport": "stdio", "command": "npx", "args": ["-y", "package"], "env": {"API_KEY": "\${API_KEY}"}}}
+\`\`\`
+
 Rules: only target ids that appear in the context; keep JSON valid (escape newlines as \\n); never include secrets or tokens. Skill names use 1-64 lowercase letters, digits and hyphens. A good description states the trigger ("Use when…"). A good body is short, specific, and leaves out what any capable agent already knows.`;
 
 export class Assistant extends Context.Service<
@@ -98,6 +104,11 @@ export class Assistant extends Context.Service<
       tags: string[];
       install?: InstallTarget;
     }) => Effect.Effect<{ entryId: string; installed: string[] }, AssistantError>;
+    readonly createMcp: (input: {
+      name: string;
+      description: string;
+      definition: Record<string, unknown>;
+    }) => Effect.Effect<{ entryId: string }, AssistantError>;
   }
 >()('rigshelf/services/ai/Assistant') {
   static readonly layer = Layer.effect(
@@ -350,6 +361,19 @@ export class Assistant extends Context.Service<
                 .pipe(Effect.mapError((error) => fail(error.message)))
             : undefined;
           return { entryId: entry.id, installed: installed?.written ?? [] };
+        }),
+        createMcp: Effect.fn('Assistant.createMcp')(function* (input) {
+          const entry = yield* Effect.tryPromise({
+            try: () =>
+              route(store, 'POST', 'mcp', {
+                name: input.name,
+                mcp: { args: [], env: {}, headers: {}, ...input.definition },
+                tags: ['assistant'],
+              }) as Promise<{ id: string }>,
+            catch: (error) =>
+              fail(error instanceof Error ? error.message : 'Could not save the MCP server.'),
+          });
+          return { entryId: entry.id };
         }),
       });
     }),

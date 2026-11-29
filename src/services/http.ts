@@ -84,6 +84,11 @@ const CreateSkill = Schema.Struct({
   tags: Schema.optional(Schema.Array(Text(64))),
   install: Schema.optional(Target),
 });
+const CreateMcp = Schema.Struct({
+  name: Text(64),
+  description: Schema.optional(Text(1024)),
+  definition: Schema.Record(Schema.String, Schema.Unknown),
+});
 const InstallSkill = Schema.Struct({
   entryId: Text(200),
   target: Target,
@@ -257,6 +262,16 @@ export function createServices(
         })
         .pipe(asRequest);
     }
+    if (method === 'POST' && path === 'ai/create-mcp') {
+      const input = yield* decodeBody(CreateMcp, body);
+      return yield* assistant
+        .createMcp({
+          name: input.name,
+          description: input.description ?? '',
+          definition: input.definition,
+        })
+        .pipe(asRequest);
+    }
     if (method === 'POST' && path === 'install/skill') {
       const input = yield* decodeBody(InstallSkill, body);
       return yield* installer
@@ -303,7 +318,8 @@ export function createServices(
       const input = yield* decodeBody(AddLinks, body);
       return yield* links.add(input.candidates as unknown as Candidate[], input.importAll ?? true);
     }
-    if (method === 'GET' && path === 'updates') return yield* updates.list();
+    if (method === 'GET' && path === 'updates')
+      return yield* updates.list(params.get('project') ?? undefined);
     if (method === 'POST' && path === 'updates/check') {
       const input = yield* decodeBody(CheckUpdates, body ?? {});
       return yield* updates.check(input.sourceIds ? [...input.sourceIds] : undefined);

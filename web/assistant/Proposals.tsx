@@ -230,3 +230,65 @@ export function CreateProposal({
     </div>
   );
 }
+
+export function CreateMcpProposal({
+  proposal,
+  notify,
+}: {
+  proposal: { name: string; description: string; definition: Record<string, unknown> };
+  notify: (text: string, error?: boolean) => void;
+}): ReactNode {
+  const [open, setOpen] = useState(false);
+  const create = useMutation({
+    mutationFn: () =>
+      v2<{ entryId: string }>('ai/create-mcp', {}, { method: 'POST', body: proposal }),
+    onSuccess: async () => {
+      setOpen(false);
+      notify(t('Saved {{name}} to your library.', { name: proposal.name }));
+      await invalidateCatalog();
+    },
+    onError: (error) => notify(error.message, true),
+  });
+  return (
+    <div className="rs-proposal">
+      <FilePlus2 size={16} aria-hidden />
+      <div>
+        <strong>{t('New MCP server: {{name}}', { name: proposal.name })}</strong>
+        <small>{proposal.description}</small>
+      </div>
+      {create.isSuccess ? (
+        <span className="rs-done">
+          <Check size={15} /> {t('Saved')}
+        </span>
+      ) : (
+        <Button variant="secondary" onClick={() => setOpen(true)}>
+          {t('Review and save')}
+        </Button>
+      )}
+      <ModalPresence>
+        {open && (
+          <Modal
+            title={t('Save {{name}}', { name: proposal.name })}
+            subtitle={proposal.description}
+            onClose={() => setOpen(false)}
+          >
+            <pre className="rs-proposal-body">{JSON.stringify(proposal.definition, null, 2)}</pre>
+            <p className="rs-muted">
+              {t(
+                'Secrets stay as environment references. Add the server to a project from its kit or setup.',
+              )}
+            </p>
+            <div className="modal-actions">
+              <Button variant="secondary" onClick={() => setOpen(false)}>
+                {t('Cancel')}
+              </Button>
+              <Button disabled={create.isPending} onClick={() => create.mutate()}>
+                {create.isPending ? t('Saving…') : t('Save MCP server')}
+              </Button>
+            </div>
+          </Modal>
+        )}
+      </ModalPresence>
+    </div>
+  );
+}

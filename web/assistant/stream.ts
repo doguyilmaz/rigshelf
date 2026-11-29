@@ -42,9 +42,10 @@ export type Block =
       body: string;
       tags: string[];
     }
+  | { type: 'create-mcp'; name: string; description: string; definition: Record<string, unknown> }
   | { type: 'invalid'; language: string; text: string };
 
-/** Splits a reply into prose, code and the two proposal kinds the Assistant can make. */
+/** Splits a reply into prose, code and the proposals the Assistant can make. */
 export function parseReply(reply: string): Block[] {
   const blocks: Block[] = [];
   const fence = /```([\w-]*)\n([\s\S]*?)(?:\n```|$)/g;
@@ -62,6 +63,19 @@ export function parseReply(reply: string): Block[] {
           typeof value.content === 'string'
         )
           blocks.push({ type: 'edit', target: value.target, content: value.content });
+        else if (
+          language === 'rigshelf-create' &&
+          value.kind === 'mcp' &&
+          typeof value.name === 'string' &&
+          value.definition &&
+          typeof value.definition === 'object'
+        )
+          blocks.push({
+            type: 'create-mcp',
+            name: value.name,
+            description: String(value.description ?? ''),
+            definition: value.definition as Record<string, unknown>,
+          });
         else if (language === 'rigshelf-create' && typeof value.name === 'string')
           blocks.push({
             type: 'create',

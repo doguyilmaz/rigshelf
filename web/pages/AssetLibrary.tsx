@@ -13,6 +13,7 @@ import type { PageProps } from '../main';
 import { Select } from '../Select';
 import { AssetRow, kindLabels } from './AssetRow';
 import { InstallDialog } from './InstallDialog';
+import { UpdatesPanel } from './UpdatesPanel';
 
 const EntryDetail = lazy(() =>
   import('./EntryDetail').then((module) => ({ default: module.EntryDetail })),
@@ -228,6 +229,9 @@ export function AssetLibrary(props: PageProps): ReactNode {
                 </button>
               ))}
           </div>
+          {filters.project && (
+            <UpdatesPanel projects={state.projects} notify={notify} projectId={filters.project} />
+          )}
           {assets.isPending ? (
             <Spinner text={t('Loading your library…')} />
           ) : assets.isError ? (
