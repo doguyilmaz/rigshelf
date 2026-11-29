@@ -20,15 +20,26 @@ export function InstallDialog({
   projects,
   onClose,
   notify,
+  defaultProviders = [],
 }: {
   asset: AssetSummary;
   projects: Project[];
   onClose: () => void;
   notify: (text: string, error?: boolean) => void;
+  defaultProviders?: string[];
 }): ReactNode {
   const [scope, setScope] = useState<'project' | 'global'>('project');
   const [projectId, setProjectId] = useState(asset.projectIds[0] ?? projects[0]?.id ?? '');
-  const [agents, setAgents] = useState<string[]>(['claude', 'codex']);
+  const [agents, setAgents] = useState<string[]>(() => {
+    const mapped = [
+      ...new Set(
+        defaultProviders.map((provider) =>
+          ['opencode', 'antigravity'].includes(provider) ? 'codex' : provider,
+        ),
+      ),
+    ].filter((provider) => agentChoices.some((choice) => choice.id === provider));
+    return mapped.length ? mapped : ['claude', 'codex'];
+  });
   const [result, setResult] = useState<InstallResult>();
   const install = useMutation({
     mutationFn: (overwrite: boolean) =>

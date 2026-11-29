@@ -69,7 +69,10 @@ try {
   await expo.click();
   await expect(expo).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { level: 2, name: 'Expo + React Native' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Use for a project' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use for a project' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Using the Expo + React Native kit' }),
+  ).toBeVisible();
 
   await open('Projects', 'projects', 'Your projects');
   await open('Assistant', 'assistant');

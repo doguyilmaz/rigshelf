@@ -4,6 +4,7 @@ import { slug } from '../src/core/names';
 import type { PlanView } from '../src/core/plan-view';
 import type { Recommendation } from '../src/core/recommend';
 import { api } from './api';
+import { takeKit } from './app/kit-handoff';
 import { useDraftGuard } from './drafts';
 import { t } from './i18n';
 import type { PageProps } from './main';
@@ -340,6 +341,14 @@ export function useProjectSetup({
     setEdited(true);
     invalidate();
   }
+  useEffect(() => {
+    if (!active) return;
+    const kit = takeKit();
+    if (kit && state.presets.some((item) => item.id === kit)) {
+      changePreset(kit);
+      setOptionsOpen(true);
+    }
+  });
   function changePreset(value: string): void {
     updatePreset(value);
     if (!providerEdited.current)

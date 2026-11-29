@@ -11,7 +11,7 @@ Keep the Rigshelf name and mark. Visual identity uses design tokens with light, 
 - Repository manifests are data, not proof of ownership or automation permission. Private ownership records bind reviewed kits to directory identity.
 - Never execute an imported installation recipe, skill script or plugin hook merely to inspect it.
 - Keep credentials outside portable definitions. API keys live in the OS keychain or environment references, never in the catalog, exports or logs. Do not inspect account token stores or collect conversations.
-- Preserve unrelated configuration and authored guidance. Project writes use reviewed plans, preconditions, locking, journals and recovery.
+- Preserve unrelated configuration and authored guidance. Project setup writes use reviewed plans, preconditions, locking, journals and recovery. Direct writers (updates, Skill installs, Plugin scaffolds, file edits) use atomic writes, link and root checks, and their own undo.
 - Automatic additions need current project approval and exact clean snapshot approval. Revocation must stop and drain pending work. Automatic additions preserve existing guidance.
 - Silent updates are opt-in per asset or globally; a locally edited installed copy always asks with a diff.
 - AI (Assistant, Fix with AI, creator) may edit assets and configs only through the same validated save/plan paths a person uses.

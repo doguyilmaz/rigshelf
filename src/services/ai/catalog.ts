@@ -137,5 +137,4 @@ export const tasks: { id: Task; label: string; hint: string }[] = [
     label: 'Creating assets',
     hint: 'Writing new Skills, MCP definitions and Plugins',
   },
-  { id: 'analyze', label: 'Analysis', hint: 'Reviews and recommendations for a project' },
 ];

@@ -338,6 +338,7 @@ export function AssetLibrary(props: PageProps): ReactNode {
           <InstallDialog
             asset={installing}
             projects={state.projects}
+            defaultProviders={state.settings.defaultProviders}
             notify={notify}
             onClose={() => setInstalling(undefined)}
           />

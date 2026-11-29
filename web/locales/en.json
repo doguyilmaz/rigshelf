@@ -1553,5 +1553,8 @@
   "New Plugin: {{name}}": "New Plugin: {{name}}",
   "Review and create": "Review and create",
   "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:": "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:",
-  "t3": "t3"
+  "t3": "t3",
+  "Using the {{kit}} kit": "Using the {{kit}} kit",
+  "This kind of file is not edited by the Assistant. Change it yourself in the Library.": "This kind of file is not edited by the Assistant. Change it yourself in the Library.",
+  "The proposal is much shorter than the current text. Check that nothing was cut off.": "The proposal is much shorter than the current text. Check that nothing was cut off."
 }

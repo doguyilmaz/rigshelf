@@ -1553,5 +1553,8 @@
   "New Plugin: {{name}}": "Yeni Plugin: {{name}}",
   "Review and create": "İncele ve oluştur",
   "Writes plugins/{{name}} with Claude and Codex manifests and copies of these Skills:": "plugins/{{name}} klasörünü Claude ve Codex manifestleri ve şu skill’lerin kopyalarıyla oluşturur:",
-  "t3": "T3 Code"
+  "t3": "T3 Code",
+  "Using the {{kit}} kit": "{{kit}} kiti kullanılıyor",
+  "This kind of file is not edited by the Assistant. Change it yourself in the Library.": "Asistan bu tür dosyaları düzenlemez. Library’de kendin değiştir.",
+  "The proposal is much shorter than the current text. Check that nothing was cut off.": "Öneri mevcut metinden çok daha kısa. Bir şeyin kesilmediğinden emin ol."
 }

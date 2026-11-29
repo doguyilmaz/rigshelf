@@ -5,6 +5,7 @@ import type { AssetPage } from '../../src/services/asset-model';
 import type { KitItem, KitSummary } from '../../src/services/Kits';
 import type { Shelf } from '../../src/services/shelves';
 import { v2 } from '../app/client';
+import { handOffKit } from '../app/kit-handoff';
 import { Segmented } from '../app/Segmented';
 import { Button, Modal, SearchBox, Spinner } from '../components';
 import { t } from '../i18n';
@@ -296,7 +297,15 @@ export function KitsHome(props: PageProps): ReactNode {
                 </li>
               ))}
             </ul>
-            {current && <KitDetail kit={current} onUse={() => props.navigate('setup')} />}
+            {current && (
+              <KitDetail
+                kit={current}
+                onUse={() => {
+                  handOffKit(current.id);
+                  props.navigate('setup');
+                }}
+              />
+            )}
           </div>
         </div>
       )}

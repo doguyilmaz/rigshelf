@@ -272,6 +272,7 @@ function App(): ReactNode {
         page={page}
         navigate={navigate}
         onSearch={() => setPalette(true)}
+        onGuide={() => setOnboarding('guide')}
       />
       <div className="main-shell">
         <BuildUpdate />

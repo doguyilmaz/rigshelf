@@ -88,6 +88,15 @@ export function ProjectLaunchpad({
           <div>
             <h2>{t('Where are you working?')}</h2>
             <p>{t('Choose a folder or type a path for a new project.')}</p>
+            {setup.preset !== 'auto' && (
+              <p className="launchpad-kit" role="status">
+                {t('Using the {{kit}} kit', {
+                  kit:
+                    state.presets.find((preset) => preset.id === setup.preset)?.name ??
+                    setup.preset,
+                })}
+              </p>
+            )}
           </div>
         </div>
         <label className="field-label" htmlFor="project-path">

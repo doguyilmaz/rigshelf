@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  BookOpen,
   Boxes,
   FolderOpen,
   History,
@@ -53,11 +54,13 @@ export function Sidebar({
   page,
   navigate,
   onSearch,
+  onGuide,
   remote,
 }: {
   page: Page;
   navigate: (page: Page) => void;
   onSearch: () => void;
+  onGuide: () => void;
   remote?: string;
 }): ReactNode {
   const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => v2<ChangeSet>('inbox') });
@@ -121,6 +124,15 @@ export function Sidebar({
       </nav>
       <div className="rs-sidebar-foot">
         {link({ id: 'settings', name: 'Settings', icon: Settings2 })}
+        <button
+          type="button"
+          className="rs-icon-button"
+          aria-label={t('Getting started')}
+          title={t('Getting started')}
+          onClick={onGuide}
+        >
+          <BookOpen size={16} />
+        </button>
         <button
           type="button"
           className="rs-icon-button"

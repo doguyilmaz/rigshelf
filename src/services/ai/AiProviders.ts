@@ -80,7 +80,21 @@ export class AiProviders extends Context.Service<
     Effect.gen(function* () {
       const { store } = yield* Catalog;
       const secrets = yield* Secrets;
-      const definition = (id: string) => providerCatalog.find((provider) => provider.id === id);
+      /** Saved Chat Completions profiles from Settings become API providers too. */
+      const connections = (): (ProviderDefinition & { keyEnv?: string })[] =>
+        store.settings().aiConnections.map((connection) => ({
+          id: `connection-${connection.id}`,
+          label: connection.name,
+          kind: 'api' as const,
+          baseUrl: connection.baseUrl.replace(/\/+$/, ''),
+          secret: `connection-${connection.id}`,
+          keyEnv: connection.apiKeyEnv || undefined,
+          suggested: [connection.model],
+          note: 'Your API connection (Chat Completions).',
+        }));
+      const definition = (id: string) =>
+        providerCatalog.find((provider) => provider.id === id) ??
+        connections().find((provider) => provider.id === id);
 
       const list = Effect.fn('AiProviders.list')(function* () {
         const result: ProviderStatus[] = [];
@@ -115,10 +129,16 @@ export class AiProviders extends Context.Service<
             });
           }
         }
+        for (const connection of connections()) result.push({ ...connection, available: true });
         return result;
       });
 
-      const apiKey = Effect.fnUntraced(function* (provider: ProviderDefinition) {
+      const apiKey = Effect.fnUntraced(function* (
+        provider: ProviderDefinition & { keyEnv?: string },
+      ) {
+        if (provider.keyEnv) return process.env[provider.keyEnv] || undefined;
+        if (provider.id.startsWith('connection-'))
+          return (yield* secrets.get(provider.secret as SecretName)) || undefined;
         if (!provider.secret) return undefined;
         const key = yield* secrets.get(provider.secret as SecretName);
         if (!key)

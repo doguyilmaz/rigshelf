@@ -1807,3 +1807,12 @@ body {
   color: var(--ink);
   font: inherit;
 }
+.launchpad-folder-heading .launchpad-kit {
+  width: fit-content;
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 12px;
+}

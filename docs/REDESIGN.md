@@ -47,6 +47,7 @@ The redesign deliberately changes these earlier rules; `DECISIONS.md` and `AGENT
 | --- | --- |
 | AI never saves or applies; no chat surface | Assistant chat can edit assets and configs; writes still go through the same validated save/plan paths and are shown before they land. |
 | Library updates never change projects | One-click "update everywhere" and an opt-in silent update policy; locally edited copies always ask with a diff. |
+| Every project write goes through a setup plan | Updates, Skill installs, Plugin scaffolds and file edits write directly with atomic writes, link and root checks, and their own undo (update receipts, file backups). Project setup still uses plans. |
 | API credentials only as `RIGSHELF_AI_*` environment references | Keys stored in the OS keychain (environment references still work). |
 | Kiro, OpenCode, agy run only through connected MCP | Direct CLI runners where a non-interactive mode exists. |
 | External, global, hook and config files are read-only | Editable through reviewed plans with backups. |
@@ -67,7 +68,7 @@ Status: `keep` (engine unchanged, UI moved), `new` (added by the redesign), `tod
 | R06 | Agent selection, Provider ≠ Harness | Set up, Settings → AI | keep |
 | R07 | Provider adapters, explicit gaps | Engine | keep |
 | R08 | Install recipes as data | Engine, Add from link | keep |
-| R09 | Upstream tracking, digests, review before replace | Updates (slice 3) | done |
+| R09 | Upstream tracking, digests, review before replace | Inbox → Updates: per-copy state from the copy's own source family and `skills-lock.json`, diff before replacing edited copies, hash receipts with undo | done |
 | R10 | Directives with precedence and provenance | Library (Rules kind) | keep |
 | R11 | Personal style defaults | Library (Rules kind) | keep |
 | R12 | Learning loop from memory | Library (Memories kind), Assistant | keep |
@@ -76,38 +77,38 @@ Status: `keep` (engine unchanged, UI moved), `new` (added by the redesign), `tod
 | R15 | Web UI + CLI + MCP, one engine | All | keep |
 | R16 | Integrated editors | Asset detail | keep |
 | R17 | Local audit/import of projects and globals | Scan, Inbox | keep |
-| R18 | Public resources preserved and classified | Add from link | done |
+| R18 | Public resources preserved and classified | Add from a link (GitHub, skills.sh, X posts, awesome lists, MCP registry, names); unresolved links saved as references | done |
 | R19 | Custom content, forks, lineage | Library (custom filter) | keep |
 | R20 | Trust labels as evidence | Asset detail | keep |
 | R21 | Security scanning on import/update | Engine, asset detail | keep |
 | R22 | Portable data, export/import | Settings → Backups | keep |
 | R23 | Project-first migration | Projects | keep |
 | R24 | Relationships without duplicate cards | Library | keep |
-| R25 | Runtime efficiency | Per-resource API | done |
+| R25 | Runtime efficiency | New pages use paginated `/api/v2` resources with a revision-keyed index cache; legacy pages still load `/api/state` (open item) | partial |
 | R26 | MCP interface | Engine | keep |
 | R27 | Plan/apply/rollback reliability | Engine, review drawer | keep |
-| R28 | Pleasant, accessible setup | All | done |
-| R29 | Documentation | docs | done |
+| R28 | Pleasant, accessible setup | New shell, contrast-checked tokens, Axe-clean browser suites at desktop/tablet/320px | done |
+| R29 | Documentation | README, PRODUCT, QUICKSTART, AI-ASSISTANCE, AI-DISCOVERY, MCP, RESEARCH-INFRA, this plan | done |
 | R30 | Independent product | — | keep |
 | R31 | Visual alternatives before adopting | Superseded by the owner's free redesign mandate | keep |
 | R32 | Stable dialogs | Components | keep |
 | R33 | EN/TR localization | All | keep |
-| R34 | Understandable filtering | Library | done |
-| R35 | Clear neutral design | Themes (neutral default) | done |
+| R34 | Understandable filtering | Library: category list, type tabs, location and project filters; full facet filtering stays in Sources | done |
+| R35 | Clear neutral design | Neutral default theme with optional dark mode and accents; no decorative chrome | done |
 | R36 | Preserve technical terms | Locales | keep |
 | R37 | Browse for directories | Inputs | keep |
-| R38 | Complete scoped AI inventory | Scan + coverage gaps | done |
+| R38 | Complete scoped AI inventory | Scan, plus Kiro, Grok, Antigravity, Claude Desktop, Copilot, VS Code, Cursor, XDG Skill homes and T3 Code profile homes | done |
 | R39 | Preserve inventory data | Engine | keep |
 | R40 | Accurate setup states | Set up | keep |
-| R41 | Guided first use | Inbox empty state | done |
+| R41 | Guided first use | Getting started in the sidebar; safe example inside Set up a project | done |
 | R42 | check/format scripts | Tooling | keep |
 | R43 | Low-friction daily setup | Set up | keep |
-| R44 | AI-assisted authoring | Assistant, Fix with AI | done |
+| R44 | AI-assisted authoring | Assistant (edit, new Skill, MCP server, Plugin proposals), Improve with AI, legacy drafting panels | done |
 | R45 | Collections and reliable layouts | Library (source filter/group) | keep |
 | R46 | Native Plugin inventory | Library (Plugins kind) | keep |
 | R47 | Explain discovery coverage | Inbox, Settings → Discovery | keep |
-| R48 | Independent daily experience | Redesign | done |
-| R49 | User-owned AI services | Settings → AI | done |
+| R48 | Independent daily experience | Inbox, Library, Kits, Assistant, Settings | done |
+| R49 | User-owned AI services | Settings → AI: keychain keys, saved Chat Completions connections listed as providers, per-task models | done |
 | R50 | Reviewed batch backup | Settings → Backups | keep |
 | G01 | All AI assets incl. agents, commands, hooks, rules, memories, settings | Library kinds | done |
 | G02 | Every tool's locations (T3, AIMS, Claude, Codex, Kiro, Grok, agy, OpenCode, Ollama), gitignored included | Scan | done |
