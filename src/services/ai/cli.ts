@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { redact } from '../../core/safety';
 
 export interface ChatMessage {
@@ -217,16 +220,53 @@ export function cliEnvironment(): Record<string, string> {
 
 const TIMEOUT_MS = 5 * 60_000;
 
+const AIMS_PROVIDERS: Record<string, { name: string; pin: string }> = {
+  claude: { name: 'claude', pin: 'CLAUDE_CONFIG_DIR' },
+  codex: { name: 'codex', pin: 'CODEX_HOME' },
+};
+
+/**
+ * The program and leading arguments that start a CLI. With AIMS installed and a profile for that
+ * CLI, it runs through `aims <cli>` so the active account is used, as in the owner's shell; an
+ * explicit CLAUDE_CONFIG_DIR or CODEX_HOME still pins the profile directly.
+ */
+export function cliLauncher(
+  command: string,
+  environment: NodeJS.ProcessEnv = process.env,
+  home = environment.HOME ?? homedir(),
+): string[] {
+  const aims = AIMS_PROVIDERS[command];
+  if (
+    aims &&
+    !environment[aims.pin] &&
+    Bun.which('aims', { PATH: environment.PATH ?? '' }) &&
+    existsSync(join(home, '.aims/profiles', aims.name))
+  )
+    return ['aims', aims.name];
+  return [command];
+}
+
+/** The message a CLI reported as a JSON event on stdout, such as Codex `error`/`turn.failed`. */
+function reportedError(line: string): string | undefined {
+  const event = json(line);
+  if (!event) return undefined;
+  if (event.type === 'error' && typeof event.message === 'string') return event.message;
+  const error = event.error as Record<string, unknown> | undefined;
+  if (typeof error?.message === 'string') return error.message;
+  if (event.is_error === true && typeof event.result === 'string') return event.result;
+  return undefined;
+}
+
 /** Streams the text a CLI produces; killing the process when the consumer stops. */
 export async function* runCli(
-  command: string,
+  launch: string[],
   invocation: CliInvocation,
   cwd: string,
   signal?: AbortSignal,
 ): AsyncGenerator<string> {
   for (const [name, content] of Object.entries(invocation.files ?? {}))
     await Bun.write(`${cwd}/${name}`, content);
-  const child = Bun.spawn([command, ...invocation.args], {
+  const child = Bun.spawn([...launch, ...invocation.args], {
     cwd,
     env: { ...cliEnvironment(), ...invocation.env },
     stdin: invocation.stdin === undefined ? 'ignore' : 'pipe',
@@ -237,6 +277,7 @@ export async function* runCli(
   const abort = () => child.kill();
   signal?.addEventListener('abort', abort);
   let produced = false;
+  let failure: string | undefined;
   try {
     if (invocation.stdin !== undefined && child.stdin) {
       child.stdin.write(invocation.stdin);
@@ -255,6 +296,7 @@ export async function* runCli(
       const lines = buffer.split('\n');
       buffer = lines.pop() ?? '';
       for (const line of lines) {
+        failure = reportedError(line.trim()) ?? failure;
         const delta = invocation.parse(line.trim());
         if (delta) {
           produced = true;
@@ -274,7 +316,9 @@ export async function* runCli(
       const stderr = redact(await new Response(child.stderr).text())
         .trim()
         .slice(-500);
-      throw new Error(stderr || `${command} exited with code ${code}.`);
+      throw new Error(
+        (failure && redact(failure)) || stderr || `${launch.join(' ')} exited with code ${code}.`,
+      );
     }
   } finally {
     clearTimeout(timer);

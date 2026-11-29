@@ -1606,5 +1606,6 @@
   "its description is longer than 1,024 characters": "açıklaması 1.024 karakterden uzun",
   "{{size}} KB is loaded into every session (about {{tokens}}k tokens). Move rarely needed parts into Skills.": "{{size}} KB her oturumda yükleniyor (yaklaşık {{tokens}}k token). Nadiren gereken kısımları Skill'lere taşıyın.",
   "{{count}} more not shown.": "{{count}} tane daha gösterilmiyor.",
-  "Already in this project ({{count}})": "Bu projede zaten var ({{count}})"
+  "Already in this project ({{count}})": "Bu projede zaten var ({{count}})",
+  "Runs through AIMS with its active account.": "AIMS üzerinden, etkin hesabıyla çalışır."
 }

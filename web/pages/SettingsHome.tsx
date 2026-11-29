@@ -311,6 +311,7 @@ function AiSettings(): ReactNode {
               <strong>{provider.label}</strong>
               <small>
                 {provider.available ? t(provider.note) : t(provider.reason ?? 'Not set up')}
+                {provider.via === 'aims' && ` ${t('Runs through AIMS with its active account.')}`}
               </small>
             </li>
           ))}

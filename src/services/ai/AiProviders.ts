@@ -8,7 +8,14 @@ import { FetchHttpClient } from 'effect/http';
 import { Catalog } from '../Catalog';
 import { type SecretName, Secrets } from '../Secrets';
 import { ollamaOrigin, type ProviderDefinition, providerCatalog, type Task } from './catalog';
-import { type ChatMessage, cliInvocation, modelListCommands, parseModelList, runCli } from './cli';
+import {
+  type ChatMessage,
+  cliInvocation,
+  cliLauncher,
+  modelListCommands,
+  parseModelList,
+  runCli,
+} from './cli';
 
 export class AiFailure extends Schema.TaggedError<AiFailure>()('AiFailure', {
   message: Schema.String,
@@ -17,6 +24,8 @@ export class AiFailure extends Schema.TaggedError<AiFailure>()('AiFailure', {
 export interface ProviderStatus extends ProviderDefinition {
   available: boolean;
   reason?: string;
+  /** Started through `aims` so the active AIMS account is used. */
+  via?: 'aims';
 }
 
 export interface TaskChoice {
@@ -105,6 +114,9 @@ export class AiProviders extends Context.Service<
               ...provider,
               available: Boolean(found),
               reason: found ? undefined : `${provider.command} is not installed`,
+              ...(found && provider.command && cliLauncher(provider.command)[0] === 'aims'
+                ? { via: 'aims' }
+                : {}),
             });
           } else if (provider.secret) {
             const status = yield* secrets.status(provider.secret as SecretName);
@@ -200,7 +212,7 @@ export class AiProviders extends Context.Service<
             Effect.map(Effect.all([workDirectory, aborter]), ([cwd, controller]) =>
               Stream.fromAsyncIterable(
                 runCli(
-                  provider.command!,
+                  cliLauncher(provider.command!),
                   cliInvocation(provider.id, input.model, input.messages, input.system),
                   cwd,
                   controller.signal,
@@ -250,7 +262,7 @@ export class AiProviders extends Context.Service<
               return provider.suggested;
             const output = yield* Effect.tryPromise({
               try: async () => {
-                const child = Bun.spawn([provider.command!, ...args], {
+                const child = Bun.spawn([...cliLauncher(provider.command!), ...args], {
                   stdout: 'pipe',
                   stderr: 'ignore',
                   stdin: 'ignore',
