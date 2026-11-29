@@ -1,6 +1,7 @@
 import { ArrowRight, BookOpen, FolderOpen, ScanLine } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { api, shortPath } from '../api';
+import { shortPath } from '../api';
+import { call } from '../app/client';
 import { Button, Notice, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
@@ -42,7 +43,7 @@ export function ProjectLaunchpad({
   async function discover() {
     setScanning(true);
     try {
-      await api('scan', 'POST', {});
+      await call('POST /api/v2/scan');
       await refresh();
       notify(t('Finding your projects and existing tools. Nothing is installed or changed.'));
     } catch (error) {

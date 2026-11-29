@@ -40,7 +40,7 @@ export async function call<R extends Route>(
       : [input: Input<R>, options?: CallOptions]
 ): Promise<Success<R>> {
   const [method, path] = String(route).split(' ') as [string, string];
-  const body = method === 'GET' ? undefined : input;
+  const body = method === 'GET' ? undefined : (input ?? {});
   const search = new URLSearchParams();
   if (method === 'GET' && input)
     for (const [key, value] of Object.entries(input))

@@ -121,7 +121,7 @@ try {
   });
   let scanStarted = false;
   let scanReleased = false;
-  await page.route('**/api/scan', async (request) => {
+  await page.route('**/api/v2/scan', async (request) => {
     const response = await request.fetch();
     scanStarted = true;
     await scanGate;
@@ -143,7 +143,7 @@ try {
   ).toBeVisible();
   await acquire.locator('.acquire-source-list button').click();
   await expect(detail).toBeVisible();
-  await page.unroute('**/api/scan');
+  await page.unroute('**/api/v2/scan');
   checks.push(
     'Inventory scanning retains the acquisition view and exposes completion. A delayed scan response cannot dismiss a different source inspector; returning to the kit remains explicit.',
   );

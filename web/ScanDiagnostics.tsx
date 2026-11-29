@@ -40,7 +40,7 @@ const labels: Record<ScanDiagnostic['code'], string> = {
   unreadable: 'This location could not be inspected.',
   excluded: 'Excluded by discovery rules',
 };
-export function ScanDiagnostics({ messages }: { messages: string[] }) {
+export function ScanDiagnostics({ messages }: { messages: readonly string[] }) {
   const diagnostics = scanDiagnostics(messages);
   if (!diagnostics.length) return null;
   const attention = diagnostics.filter(

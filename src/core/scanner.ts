@@ -2,6 +2,8 @@ import type { Dirent } from 'node:fs';
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join, relative, resolve, sep } from 'node:path';
+import type { Types } from 'effect';
+import type { ScanProgress, ScanResult } from '../api/schemas';
 import { userAiRoots } from './ai-config-roots';
 import { type AiFileInventory, globalAiFiles, inspectPortable, projectAiFiles } from './ai-files';
 import { detectProject, exists, ignoredDirectories, inferTags } from './detect';
@@ -38,21 +40,12 @@ import { hash, inside, now, scanText } from './safety';
 import { pinnedMcp, pinnedSkill } from './scan-pinned';
 import type { Store } from './store';
 
-export interface ScanResult {
-  projects: number;
-  skills: number;
-  mcps: number;
-  plugins: number;
-  skipped: string[];
-  completedAt: string;
-}
-export interface ScanProgress {
-  state: 'idle' | 'running' | 'complete' | 'error';
-  message: string;
-  scanned: number;
-  result?: ScanResult;
-}
-export let scanProgress: ScanProgress = { state: 'idle', message: 'No scan yet', scanned: 0 };
+export type { ScanProgress, ScanResult } from '../api/schemas';
+export let scanProgress: Types.DeepMutable<ScanProgress> = {
+  state: 'idle',
+  message: 'No scan yet',
+  scanned: 0,
+};
 const MAX_REFERENCED_PROJECTS = 512;
 const MAX_MCP_CONFIG_BYTES = 4 * 1024 * 1024;
 const mcpPaths: [string, string, string, 'json' | 'toml' | 'jsonc'][] = [
@@ -437,7 +430,7 @@ export async function scan(
   scanProgress = { state: 'running', message: 'Finding project manifests', scanned: 0 };
   const home = options.home || homedir();
   const includeGlobals = options.globals ?? store.settings().scanGlobals;
-  const result: ScanResult = {
+  const result: Types.DeepMutable<ScanResult> = {
     projects: 0,
     skills: 0,
     mcps: 0,

@@ -2,7 +2,6 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import { Plus, RefreshCw } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
-import { api } from '../api';
 import { call } from '../app/client';
 import { attachForAssistant } from '../assistant/attach';
 import { Button, Modal, SearchBox, Spinner } from '../components';
@@ -129,7 +128,7 @@ export function AssetLibrary(props: PageProps): ReactNode {
   const allCount = Object.values(first?.counts.kinds ?? {}).reduce((sum, value) => sum + value, 0);
   const scan = async () => {
     try {
-      await api('scan', 'POST', {});
+      await call('POST /api/v2/scan');
       notify('Scanning your projects and agent folders…');
       await refresh();
     } catch (error) {

@@ -64,7 +64,7 @@ test('the real CLI prints a usable private URL and gracefully drains its isolate
   const base = `http://127.0.0.1:${new URL(access).port}`;
   const token = new URLSearchParams(new URL(access).hash.slice(1)).get('access')!;
   expect((await fetch(`${base}/api/state`)).status).toBe(403);
-  const started = await fetch(`${base}/api/scan`, {
+  const started = await fetch(`${base}/api/v2/scan`, {
     method: 'POST',
     headers: { 'x-rigshelf-token': token, 'content-type': 'application/json' },
     body: '{}',

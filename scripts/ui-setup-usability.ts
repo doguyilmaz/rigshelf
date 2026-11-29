@@ -63,7 +63,7 @@ async function audit(name: string) {
 }
 const kit = page.locator('.workspace-kit');
 // Keep the current setup in memory while refreshing fixture state without a machine scan.
-await page.route('**/api/scan', (route) => route.fulfill({ json: { ok: true } }));
+await page.route('**/api/v2/scan', (route) => route.fulfill({ json: { ok: true } }));
 async function refreshSetup() {
   await navigateTo(page, 'Sources');
   const refreshed = page.waitForResponse(
@@ -172,9 +172,7 @@ try {
   await expect(page.getByLabel('What are you making?', { exact: false })).toHaveValue(
     'A focused Expo companion',
   );
-  await expect(page.getByLabel('Kit', { exact: true })).toHaveText(
-    'Expo + React Native',
-  );
+  await expect(page.getByLabel('Kit', { exact: true })).toHaveText('Expo + React Native');
   await page
     .getByLabel('What are you making?', { exact: false })
     .fill('Expo with Kotlin and zebra-android-review');

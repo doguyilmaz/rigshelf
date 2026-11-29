@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCheck, FolderPlus, Link2, MessageSquare, RefreshCw } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
-import { api, shortPath } from '../api';
+import { shortPath } from '../api';
 import { call, invalidateCatalog } from '../app/client';
 import { Button, Spinner } from '../components';
 import { t } from '../i18n';
@@ -69,7 +69,7 @@ export function Inbox(props: PageProps): ReactNode {
   });
   const scan = async () => {
     try {
-      await api('scan', 'POST', {});
+      await call('POST /api/v2/scan');
       notify('Scanning your projects and agent folders…');
       await refresh();
     } catch (error) {

@@ -398,6 +398,12 @@ test('routes from the shared API validate input, keep the error shape and stay b
       mcp: { transport: 'stdio', command: 'node', args: ['server.js'], env: {}, headers: {} },
     })
   ).json()) as { id: string };
+  expect(((await (await post('/api/v2/inbox/seen', {})).json()) as { ok: boolean }).ok).toBe(true);
+  const bare = await fetch(`${data.base}/api/v2/inbox/seen`, {
+    method: 'POST',
+    headers: { 'x-rigshelf-token': data.token },
+  });
+  expect(bare.status).toBe(415);
   const stale = await post('/api/v2/mcp/test', { id: created.id, digest: 'outdated' });
   expect(stale.status).toBe(409);
   expect(((await stale.json()) as { error: string }).error).toContain('changed');

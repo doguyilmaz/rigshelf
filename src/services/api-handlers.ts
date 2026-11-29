@@ -1,7 +1,10 @@
 import { Effect, Layer } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 import { Api, BadRequest, Conflict, NotFound } from '../api/Api';
+import { inventoryHistory } from '../core/inventory-baselines';
 import type { DocumentLocation } from '../core/model';
+import { inventoryScan } from '../core/scan-lifecycle';
+import { scanProgress } from '../core/scanner';
 import { Assets } from './Assets';
 import { AiProviders } from './ai/AiProviders';
 import { Assistant } from './ai/Assistant';
@@ -289,6 +292,25 @@ const AiHandlers = HttpApiBuilder.group(
   }),
 );
 
+const ScanHandlers = HttpApiBuilder.group(
+  Api,
+  'scan',
+  Effect.fn(function* (handlers) {
+    const { store } = yield* Catalog;
+    return handlers.handleAll({
+      progress: () => Effect.sync(() => scanProgress),
+      start: () =>
+        scanProgress.state === 'running'
+          ? Effect.fail(new Conflict({ error: 'A scan is already running.' }))
+          : Effect.sync(() => {
+              inventoryScan(store).start();
+              return { started: true };
+            }),
+      history: () => Effect.sync(() => inventoryHistory(store)),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -302,4 +324,5 @@ export const ApiHandlers = Layer.mergeAll(
   LinksHandlers,
   InstallHandlers,
   AiHandlers,
+  ScanHandlers,
 );

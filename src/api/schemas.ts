@@ -570,3 +570,28 @@ export const ChatInput = Schema.Struct({
   attached: Schema.optional(Schema.Array(Text(4096)).check(Schema.isMaxLength(8))),
   projectId: Schema.optional(Text(200)),
 });
+
+export const ScanResult = Schema.Struct({
+  projects: Schema.Number,
+  skills: Schema.Number,
+  mcps: Schema.Number,
+  plugins: Schema.Number,
+  skipped: Schema.Array(Schema.String),
+  completedAt: Schema.String,
+});
+export type ScanResult = typeof ScanResult.Type;
+
+export const ScanProgress = Schema.Struct({
+  state: Schema.Literals(['idle', 'running', 'complete', 'error']),
+  message: Schema.String,
+  scanned: Schema.Number,
+  result: Schema.optional(ScanResult),
+});
+export type ScanProgress = typeof ScanProgress.Type;
+
+export const ScanCheckpoint = Schema.Struct({
+  id: Schema.String,
+  createdAt: Schema.String,
+  projects: Schema.Number,
+  installations: Schema.Number,
+});

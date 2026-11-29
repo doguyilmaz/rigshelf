@@ -33,7 +33,7 @@ import { documentPlan, projectDocument } from './documents';
 import { entryView } from './entry-view';
 import { guidanceFindings } from './guidance';
 import { createCustomSkill, importSkillDirectory } from './ingest';
-import { inventoryHistory, readInventoryBaseline } from './inventory-baselines';
+import { readInventoryBaseline } from './inventory-baselines';
 import { machineRoute } from './machine-routes';
 import type { RemoteRunner } from './machine-ssh';
 import { checkedMcpDefinition } from './mcp-definition';
@@ -55,7 +55,6 @@ import { effectiveRules, presetChain, recommend } from './recommend';
 import { recoverPlan } from './recovery';
 import { readReviewResponse } from './review-response';
 import { checkedProject, hash, now, redact, scanText, slug } from './safety';
-import { inventoryScan } from './scan-lifecycle';
 import { sanitizeMcp, scanProgress } from './scanner';
 import { reviseSkill } from './skill-revisions';
 import { addSource, editSource, previewSource } from './source-library';
@@ -194,14 +193,8 @@ export async function route(
   if (method === 'GET' && resource === 'state' && id === 'catalog' && segments.length === 2)
     return catalogState(store);
   if (method === 'GET' && resource === 'state' && !id) return state(store);
-  if (method === 'GET' && resource === 'scan') return scanProgress;
-  if (method === 'GET' && resource === 'scan-history')
-    return id ? readInventoryBaseline(store, id) : inventoryHistory(store);
-  if (method === 'POST' && resource === 'scan') {
-    if (scanProgress.state === 'running') throw new Error('A scan is already running');
-    inventoryScan(store).start();
-    return { started: true };
-  }
+  if (method === 'GET' && resource === 'scan-history' && id)
+    return readInventoryBaseline(store, id);
   if (method === 'GET' && resource === 'entries' && id && action === 'files') {
     const index = z.coerce.number().int().min(0).parse(segments[3]);
     const file = store.fileAt(id, index);

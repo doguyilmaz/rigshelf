@@ -40,6 +40,8 @@ import {
   ResolveInput,
   RestoreDocument,
   SaveDocument,
+  ScanCheckpoint,
+  ScanProgress,
   SecretStatus,
   Shelf,
   TaskChoices,
@@ -281,6 +283,16 @@ export class AiGroup extends HttpApiGroup.make('ai').add(
   }),
 ) {}
 
+/** Machine scans: progress, starting one, and the inventory checkpoints each scan leaves. */
+export class ScanGroup extends HttpApiGroup.make('scan').add(
+  HttpApiEndpoint.get('progress', '/scan', { success: ScanProgress }),
+  HttpApiEndpoint.post('start', '/scan', {
+    success: Schema.Struct({ started: Schema.Boolean }),
+    error: Conflict,
+  }),
+  HttpApiEndpoint.get('history', '/scan-history', { success: Schema.Array(ScanCheckpoint) }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -293,4 +305,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(LinksGroup)
   .add(InstallGroup)
   .add(AiGroup)
+  .add(ScanGroup)
   .prefix('/api/v2') {}

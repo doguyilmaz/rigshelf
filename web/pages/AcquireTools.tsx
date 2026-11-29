@@ -2,7 +2,7 @@ import { ArrowRight, FolderSearch, Link2, Plus, Search } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import type { Entry, Source } from '../../src/core/model';
 import { classifyEntry, foldSearch } from '../../src/core/taxonomy';
-import { api } from '../api';
+import { call } from '../app/client';
 import { Badge, Button, Modal, Notice, SearchBox, Spinner } from '../components';
 import { t } from '../i18n';
 import type { PageProps } from '../main';
@@ -59,7 +59,7 @@ export function AcquireTools({
   async function scan() {
     setScanning(true);
     try {
-      await api('scan', 'POST', {});
+      await call('POST /api/v2/scan');
       setScanRequested(true);
       await refresh();
       notify(t('Finding your projects and existing tools. Nothing is installed or changed.'));

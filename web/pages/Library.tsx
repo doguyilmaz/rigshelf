@@ -23,6 +23,7 @@ import type { Entry, Source } from '../../src/core/model';
 import { foldSearch } from '../../src/core/taxonomy';
 import { AiAssist } from '../AiAssist';
 import { api } from '../api';
+import { call } from '../app/client';
 import { CurrentProjectBanner } from '../CurrentProjectBanner';
 import { Badge, Button, Empty, Modal, Notice, PageHeader, SearchBox, Spinner } from '../components';
 import { DirectoryPathInput } from '../DirectoryPathInput';
@@ -117,7 +118,7 @@ export function Library(props: PageProps): ReactNode {
   async function scan(): Promise<void> {
     setBusy(true);
     try {
-      await api('scan', 'POST', {});
+      await call('POST /api/v2/scan');
       await refresh();
       notify(t('Scanning actual project and global files. Existing installations stay in place.'));
     } catch (error) {

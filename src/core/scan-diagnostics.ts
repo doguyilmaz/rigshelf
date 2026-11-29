@@ -14,7 +14,7 @@ export interface ScanDiagnostic {
   line?: number;
   column?: number;
 }
-export function scanDiagnostics(messages: string[]): ScanDiagnostic[] {
+export function scanDiagnostics(messages: readonly string[]): ScanDiagnostic[] {
   return [...new Set(messages)].map((message) => {
     const index = message.lastIndexOf(': ');
     const hasPath = index > 0 && /^(?:\/|~[/\\]|[A-Z]:[/\\])/.test(message);
