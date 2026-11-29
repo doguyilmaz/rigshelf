@@ -388,3 +388,74 @@ export const CopyDocument = Schema.Struct({
   overwrite: Schema.optional(Schema.Boolean),
 });
 export const RestoreDocument = Schema.Struct({ backupId: Text(100) });
+
+const Repo = Text(201).check(Schema.isPattern(/^[\w.-]+\/[\w.-]+$/));
+
+export const Candidate = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal('repo'),
+    id: Text(4000),
+    repo: Repo,
+    skills: Schema.Array(Text(100)).check(Schema.isMaxLength(60)),
+    label: Text(4000),
+    reason: Text(2000),
+    known: Schema.Boolean,
+  }),
+  Schema.Struct({
+    type: Schema.Literal('mcp'),
+    id: Text(400),
+    name: Text(64),
+    label: Text(400),
+    reason: Text(2000),
+    mcp: Schema.Record(Schema.String, Schema.Unknown),
+    known: Schema.Boolean,
+  }),
+  Schema.Struct({
+    type: Schema.Literal('reference'),
+    id: Text(4200),
+    url: Text(4096),
+    label: Text(4096),
+    reason: Text(2000),
+    known: Schema.Boolean,
+  }),
+]);
+export type Candidate = typeof Candidate.Type;
+
+export const Resolution = Schema.Struct({
+  input: Schema.String,
+  candidates: Schema.Array(Candidate),
+  note: Schema.optional(Schema.String),
+});
+export type Resolution = typeof Resolution.Type;
+
+export const AddResult = Schema.Struct({
+  added: Schema.Array(Schema.Struct({ label: Schema.String, skills: Schema.Number })),
+  failed: Schema.Array(Schema.Struct({ label: Schema.String, error: Schema.String })),
+});
+export type AddResult = typeof AddResult.Type;
+
+export const ResolveInput = Schema.Struct({ input: Text(40_000) });
+export const AddLinks = Schema.Struct({
+  candidates: Schema.Array(Candidate).check(Schema.isMaxLength(120)),
+  importAll: Schema.optional(Schema.Boolean),
+});
+
+export const InstallTarget = Schema.Struct({
+  scope: Schema.Literals(['project', 'global']),
+  projectId: Schema.optional(Text(200)),
+  agents: Schema.Array(Text(40)).check(Schema.isMaxLength(8)),
+});
+export type InstallTarget = typeof InstallTarget.Type;
+
+export const InstallSkill = Schema.Struct({
+  entryId: Text(200),
+  target: InstallTarget,
+  overwrite: Schema.optional(Schema.Boolean),
+});
+
+export const InstallResult = Schema.Struct({
+  written: Schema.Array(Schema.String),
+  unchanged: Schema.Array(Schema.String),
+  conflicts: Schema.Array(Schema.String),
+});
+export type InstallResult = typeof InstallResult.Type;

@@ -13,7 +13,7 @@ import { ChangeFeed } from './ChangeFeed';
 import { Documents } from './Documents';
 import { Installer } from './Installer';
 import { Kits } from './Kits';
-import { type Candidate, LinkResolver } from './LinkResolver';
+import { LinkResolver } from './LinkResolver';
 import { processPendingReports } from './reports';
 import { isSecretName, Secrets, secretNames } from './Secrets';
 import { Updates } from './Updates';
@@ -64,11 +64,6 @@ const CreatePlugin = Schema.Struct({
   skills: Schema.Array(Text(64)).check(Schema.isMinLength(1), Schema.isMaxLength(60)),
   projectId: Text(200),
 });
-const InstallSkill = Schema.Struct({
-  entryId: Text(200),
-  target: Target,
-  overwrite: Schema.optional(Schema.Boolean),
-});
 export const ChatInput = Schema.Struct({
   conversationId: Schema.optional(Text(100)),
   provider: Schema.optional(Text(60)),
@@ -77,41 +72,7 @@ export const ChatInput = Schema.Struct({
   attached: Schema.optional(Schema.Array(Text(4096)).check(Schema.isMaxLength(8))),
   projectId: Schema.optional(Text(200)),
 });
-const Repo = Text(201).check(Schema.isPattern(/^[\w.-]+\/[\w.-]+$/));
-const CandidateInput = Schema.Union([
-  Schema.Struct({
-    type: Schema.Literal('repo'),
-    id: Text(4000),
-    repo: Repo,
-    skills: Schema.Array(Text(100)).check(Schema.isMaxLength(60)),
-    label: Text(4000),
-    reason: Text(2000),
-    known: Schema.Boolean,
-  }),
-  Schema.Struct({
-    type: Schema.Literal('mcp'),
-    id: Text(400),
-    name: Text(64),
-    label: Text(400),
-    reason: Text(2000),
-    mcp: Schema.Record(Schema.String, Schema.Unknown),
-    known: Schema.Boolean,
-  }),
-  Schema.Struct({
-    type: Schema.Literal('reference'),
-    id: Text(4200),
-    url: Text(4096),
-    label: Text(4096),
-    reason: Text(2000),
-    known: Schema.Boolean,
-  }),
-]);
 const EmbeddingChoiceInput = Schema.Struct({ provider: Text(40), model: Text(200) });
-const ResolveInput = Schema.Struct({ input: Text(40_000) });
-const AddLinks = Schema.Struct({
-  candidates: Schema.Array(CandidateInput).check(Schema.isMaxLength(120)),
-  importAll: Schema.optional(Schema.Boolean),
-});
 const decodeBody = <S extends Schema.Top>(schema: S, body: unknown) =>
   Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError((error) => invalid(error.message)));
 const requireId = (params: URLSearchParams) => {
@@ -167,7 +128,6 @@ export function createServices(
     const assistant = yield* Assistant;
     const installer = yield* Installer;
     const secrets = yield* Secrets;
-    const links = yield* LinkResolver;
     const embeddings = yield* Embeddings;
     const asRequest = Effect.mapError((error: { message: string }) => invalid(error.message));
     if (method === 'GET' && path === 'ai/providers') {
@@ -239,16 +199,6 @@ export function createServices(
         })
         .pipe(asRequest);
     }
-    if (method === 'POST' && path === 'install/skill') {
-      const input = yield* decodeBody(InstallSkill, body);
-      return yield* installer
-        .installSkill(
-          input.entryId,
-          { ...input.target, agents: [...input.target.agents] },
-          { overwrite: input.overwrite },
-        )
-        .pipe(asRequest);
-    }
     if (method === 'GET' && path === 'ai/embeddings') return yield* embeddings.status();
     if (method === 'POST' && path === 'ai/embeddings/choose') {
       const input = yield* decodeBody(EmbeddingChoiceInput, body);
@@ -256,14 +206,6 @@ export function createServices(
     }
     if (method === 'POST' && path === 'ai/embeddings/build')
       return { embedded: yield* embeddings.build().pipe(asRequest) };
-    if (method === 'POST' && path === 'link/resolve') {
-      const input = yield* decodeBody(ResolveInput, body);
-      return yield* links.resolve(input.input).pipe(asRequest);
-    }
-    if (method === 'POST' && path === 'link/add') {
-      const input = yield* decodeBody(AddLinks, body);
-      return yield* links.add(input.candidates as unknown as Candidate[], input.importAll ?? true);
-    }
     return yield* new RequestError({ message: 'Unknown route.', status: 404 });
   });
 

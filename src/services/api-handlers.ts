@@ -7,7 +7,9 @@ import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
 import { Documents } from './Documents';
 import { setupHealth } from './health';
+import { Installer } from './Installer';
 import { Kits } from './Kits';
+import { type Candidate as LinkCandidate, LinkResolver } from './LinkResolver';
 import { mcpTarget, probeMcp } from './mcp-probe';
 import { recentReports, recordReport } from './reports';
 import { shelves } from './shelves';
@@ -179,6 +181,37 @@ const DocumentsHandlers = HttpApiBuilder.group(
   }),
 );
 
+const LinksHandlers = HttpApiBuilder.group(
+  Api,
+  'links',
+  Effect.fn(function* (handlers) {
+    const links = yield* LinkResolver;
+    return handlers.handleAll({
+      resolve: ({ payload }) => links.resolve(payload.input).pipe(asBadRequest),
+      add: ({ payload }) =>
+        links.add(payload.candidates as unknown as LinkCandidate[], payload.importAll ?? true),
+    });
+  }),
+);
+
+const InstallHandlers = HttpApiBuilder.group(
+  Api,
+  'install',
+  Effect.fn(function* (handlers) {
+    const installer = yield* Installer;
+    return handlers.handleAll({
+      skill: ({ payload }) =>
+        installer
+          .installSkill(
+            payload.entryId,
+            { ...payload.target, agents: [...payload.target.agents] },
+            { overwrite: payload.overwrite },
+          )
+          .pipe(asBadRequest),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -189,4 +222,6 @@ export const ApiHandlers = Layer.mergeAll(
   KitsHandlers,
   UpdatesHandlers,
   DocumentsHandlers,
+  LinksHandlers,
+  InstallHandlers,
 );

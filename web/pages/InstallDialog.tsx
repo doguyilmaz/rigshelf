@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import type { Project } from '../../src/core/model';
 import type { AssetSummary } from '../../src/services/asset-model';
 import type { InstallResult } from '../../src/services/Installer';
-import { call, invalidateCatalog, v2 } from '../app/client';
+import { call, invalidateCatalog } from '../app/client';
 import { Button, Modal } from '../components';
 import { t } from '../i18n';
 import { Select } from '../Select';
@@ -43,18 +43,11 @@ export function InstallDialog({
   const [result, setResult] = useState<InstallResult>();
   const install = useMutation({
     mutationFn: (overwrite: boolean) =>
-      v2<InstallResult>(
-        'install/skill',
-        {},
-        {
-          method: 'POST',
-          body: {
-            entryId: asset.entryId,
-            target: { scope, projectId: scope === 'project' ? projectId : undefined, agents },
-            overwrite,
-          },
-        },
-      ),
+      call('POST /api/v2/install/skill', {
+        entryId: asset.entryId ?? '',
+        target: { scope, projectId: scope === 'project' ? projectId : undefined, agents },
+        overwrite,
+      }),
     onSuccess: async (value) => {
       setResult(value);
       await invalidateCatalog();

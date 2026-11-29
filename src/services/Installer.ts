@@ -1,8 +1,11 @@
+export type { InstallResult, InstallTarget } from '../api/schemas';
+
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Context, Effect, Layer, Schema } from 'effect';
+import { Context, Effect, Layer, Schema, type Types } from 'effect';
+import type { InstallResult, InstallTarget } from '../api/schemas';
 import type { Project } from '../core/model';
 import { adapters } from '../core/providers';
 import { assertWritePath, now, safeRelative, slug } from '../core/safety';
@@ -11,18 +14,6 @@ import { Catalog } from './Catalog';
 export class InstallError extends Schema.TaggedError<InstallError>()('InstallError', {
   message: Schema.String,
 }) {}
-
-export interface InstallTarget {
-  scope: 'project' | 'global';
-  projectId?: string;
-  agents: string[];
-}
-
-export interface InstallResult {
-  written: string[];
-  unchanged: string[];
-  conflicts: string[];
-}
 
 const globalSkillRoots: Record<string, string> = {
   claude: '.claude/skills',
@@ -141,7 +132,11 @@ export class Installer extends Context.Service<
             roots.add(join(relative, slug(entry.name)));
           }
           const files = store.files(entryId);
-          const result: InstallResult = { written: [], unchanged: [], conflicts: [] };
+          const result: Types.DeepMutable<InstallResult> = {
+            written: [],
+            unchanged: [],
+            conflicts: [],
+          };
           yield* Effect.tryPromise({
             try: async () => {
               for (const relativeDirectory of roots) {

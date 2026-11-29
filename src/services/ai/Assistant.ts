@@ -411,7 +411,7 @@ export class Assistant extends Context.Service<
                 .installSkill(entry.id, input.install)
                 .pipe(Effect.mapError((error) => fail(error.message)))
             : undefined;
-          return { entryId: entry.id, installed: installed?.written ?? [] };
+          return { entryId: entry.id, installed: [...(installed?.written ?? [])] };
         }),
         createMcp: Effect.fn('Assistant.createMcp')(function* (input) {
           const entry = yield* Effect.tryPromise({

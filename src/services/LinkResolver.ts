@@ -1,4 +1,7 @@
-import { Context, Effect, Layer, Schema } from 'effect';
+export type { AddResult, Resolution } from '../api/schemas';
+
+import { Context, Effect, Layer, Schema, type Types } from 'effect';
+import type { AddResult, Resolution } from '../api/schemas';
 import { readBounded } from '../core/bounded-read';
 import type { Mcp, Source } from '../core/model';
 import { route } from '../core/service';
@@ -29,17 +32,6 @@ export type Candidate =
       known: boolean;
     }
   | { type: 'reference'; id: string; url: string; label: string; reason: string; known: boolean };
-
-export interface Resolution {
-  input: string;
-  candidates: Candidate[];
-  note?: string;
-}
-
-export interface AddResult {
-  added: { label: string; skills: number }[];
-  failed: { label: string; error: string }[];
-}
 
 const MAX_LINES = 60;
 /** Pinned so a search never runs an unreviewed release; it receives no keys or tokens. */
@@ -352,7 +344,7 @@ export class LinkResolver extends Context.Service<
           return yield* Effect.forEach(lines, resolveLine, { concurrency: 4 });
         }),
         add: Effect.fn('LinkResolver.add')(function* (candidates: Candidate[], importAll: boolean) {
-          const result: AddResult = { added: [], failed: [] };
+          const result: Types.DeepMutable<AddResult> = { added: [], failed: [] };
           for (const candidate of candidates) {
             const outcome = yield* Effect.tryPromise({
               try: async () => {

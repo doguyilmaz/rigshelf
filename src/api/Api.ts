@@ -1,6 +1,8 @@
 import { Schema } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import {
+  AddLinks,
+  AddResult,
   ApplyUpdates,
   AssetPage,
   AssetQueryParams,
@@ -12,6 +14,8 @@ import {
   DocumentBackup,
   DocumentContent,
   HealthIssue,
+  InstallResult,
+  InstallSkill,
   KitCreate,
   KitItem,
   KitPin,
@@ -21,6 +25,8 @@ import {
   PolicyPatch,
   Report,
   ReportInput,
+  Resolution,
+  ResolveInput,
   RestoreDocument,
   SaveDocument,
   Shelf,
@@ -172,6 +178,23 @@ export class DocumentsGroup extends HttpApiGroup.make('documents').add(
   }),
 ) {}
 
+export class LinksGroup extends HttpApiGroup.make('links').add(
+  HttpApiEndpoint.post('resolve', '/link/resolve', {
+    payload: ResolveInput,
+    success: Schema.Array(Resolution),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('add', '/link/add', { payload: AddLinks, success: AddResult }),
+) {}
+
+export class InstallGroup extends HttpApiGroup.make('install').add(
+  HttpApiEndpoint.post('skill', '/install/skill', {
+    payload: InstallSkill,
+    success: InstallResult,
+    error: BadRequest,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -181,4 +204,6 @@ export class Api extends HttpApi.make('rigshelf')
   .add(KitsGroup)
   .add(UpdatesGroup)
   .add(DocumentsGroup)
+  .add(LinksGroup)
+  .add(InstallGroup)
   .prefix('/api/v2') {}

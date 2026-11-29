@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { Check, Link2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import type { AddResult, Candidate, Resolution } from '../../src/services/LinkResolver';
-import { invalidateCatalog, v2 } from '../app/client';
+import type { Candidate } from '../../src/api/schemas';
+import { call, invalidateCatalog } from '../app/client';
 import { Button, Modal, Spinner } from '../components';
 import { t } from '../i18n';
 
@@ -21,7 +21,7 @@ export function AddFromLink({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [importAll, setImportAll] = useState(true);
   const resolve = useMutation({
-    mutationFn: () => v2<Resolution[]>('link/resolve', {}, { method: 'POST', body: { input } }),
+    mutationFn: () => call('POST /api/v2/link/resolve', { input }),
     onSuccess: (resolutions) => {
       const initial = new Set<string>();
       for (const resolution of resolutions) {
@@ -33,8 +33,8 @@ export function AddFromLink({
     },
   });
   const add = useMutation({
-    mutationFn: (candidates: Candidate[]) =>
-      v2<AddResult>('link/add', {}, { method: 'POST', body: { candidates, importAll } }),
+    mutationFn: (candidates: readonly Candidate[]) =>
+      call('POST /api/v2/link/add', { candidates, importAll }),
     onSuccess: async (result) => {
       await invalidateCatalog();
       const skills = result.added.reduce((sum, item) => sum + item.skills, 0);
