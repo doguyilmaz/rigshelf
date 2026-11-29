@@ -125,7 +125,11 @@ export function AssetRow({
               <button
                 type="button"
                 className="rs-icon-button"
-                aria-label={t('Install {{name}}', { name: asset.name })}
+                aria-label={
+                  asset.kind === 'skill'
+                    ? t('Install {{name}}', { name: asset.name })
+                    : t('Copy {{name}} to a project', { name: asset.name })
+                }
                 title={
                   asset.kind === 'skill'
                     ? t('Install in a project or globally')

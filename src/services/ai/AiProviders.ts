@@ -191,13 +191,19 @@ export class AiProviders extends Context.Service<
         if (provider.kind === 'cli') {
           if (!provider.command || !Bun.which(provider.command))
             return Stream.fail(fail(`${provider.label} is not installed on this machine.`));
+          // Closing the stream (Stop, disconnect) aborts at once, even while the CLI is silent.
+          const aborter = Effect.acquireRelease(
+            Effect.sync(() => new AbortController()),
+            (controller) => Effect.sync(() => controller.abort()),
+          );
           return Stream.unwrap(
-            Effect.map(workDirectory, (cwd) =>
+            Effect.map(Effect.all([workDirectory, aborter]), ([cwd, controller]) =>
               Stream.fromAsyncIterable(
                 runCli(
                   provider.command!,
                   cliInvocation(provider.id, input.model, input.messages, input.system),
                   cwd,
+                  controller.signal,
                 ),
                 (error) =>
                   fail(error instanceof Error ? error.message : `${provider.label} failed.`),
