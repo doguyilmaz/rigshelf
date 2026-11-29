@@ -1,8 +1,8 @@
 # Rigshelf development
 
-Rigshelf sets up coding agents per project. The private library is separate from activation. Backup is secondary. Keep the primary flow simple: choose a project, review a focused kit, choose harnesses, inspect the plan, apply.
+Rigshelf is a local library of every AI asset a developer uses (Skills, MCP, Plugins, Agents, Commands, Hooks, Rules, Instructions, Memories, Settings) and installs focused kits per project. The Library leads; project setup is one action. Every write still goes through a reviewed plan with rollback. The current direction and superseded rules are in `docs/REDESIGN.md`.
 
-Keep the Rigshelf name, mark and visual identity (Instrument Sans, Newsreader, neutral surfaces) unless a change is requested.
+Keep the Rigshelf name and mark. Visual identity uses design tokens with light, dark and system themes; neutral is the default.
 
 ## Boundaries
 
@@ -10,16 +10,18 @@ Keep the Rigshelf name, mark and visual identity (Instrument Sans, Newsreader, n
 - Keep snapshots immutable. Preserve supporting resources, executable intent, historical receipts and custom lineage.
 - Repository manifests are data, not proof of ownership or automation permission. Private ownership records bind reviewed kits to directory identity.
 - Never execute an imported installation recipe, skill script or plugin hook merely to inspect it.
-- Keep credentials outside portable definitions. Do not inspect account token stores or collect conversations.
+- Keep credentials outside portable definitions. API keys live in the OS keychain or environment references, never in the catalog, exports or logs. Do not inspect account token stores or collect conversations.
 - Preserve unrelated configuration and authored guidance. Project writes use reviewed plans, preconditions, locking, journals and recovery.
 - Automatic additions need current project approval and exact clean snapshot approval. Revocation must stop and drain pending work. Automatic additions preserve existing guidance.
+- Silent updates are opt-in per asset or globally; a locally edited installed copy always asks with a diff.
+- AI (Assistant, Fix with AI, creator) may edit assets and configs only through the same validated save/plan paths a person uses.
 - Do not claim that source reachability, directory popularity, a content heuristic or a passing test establishes safety.
 
 ## Engineering
 
-Use strict TypeScript and validate untrusted input at boundaries. Prefer descriptive names, focused functions, named limits and explicit async error handling. Extract meaningful logic and UI components instead of introducing generic frameworks for one-off operations. Avoid explicit `any`, leftover debug logging and unrelated dependencies.
+Use strict TypeScript and validate untrusted input at boundaries. New backend services use Effect v4 (`src/services`); read `node_modules/effect/AGENTS.md` before writing Effect code. Web data fetching uses TanStack Query against per-resource endpoints. Prefer descriptive names, focused functions, named limits and explicit async error handling. Extract meaningful logic and UI components instead of introducing generic frameworks for one-off operations. Avoid explicit `any`, leftover debug logging and unrelated dependencies.
 
-UI copy and public documentation are English. Use neutral white/gray surfaces, readable local fonts, accessible controls and responsive lists. Keep labels concrete; avoid decorative green/purple themes, marketing slogans and ambiguous mixed filter dimensions. Keep editors practical and light. Private filesystem paths, project inventories, imported content and screenshots never belong in public source.
+UI copy and public documentation are English. Use theme tokens, readable local fonts, accessible controls and responsive lists. Keep labels concrete; avoid decorative green/purple themes, marketing slogans and ambiguous mixed filter dimensions. Keep editors practical and light. Private filesystem paths, project inventories, imported content and screenshots never belong in public source.
 
 Localized interfaces preserve technical vocabulary such as Skills, MCP, Plugins, Agent, Harness, Preset, Snapshot and Provider. Translate the surrounding interface copy; follow the terminology policy in `docs/LOCALIZATION.md`.
 
@@ -33,4 +35,4 @@ Localized interfaces preserve technical vocabulary such as Skills, MCP, Plugins,
 - Keep screenshots and reports in ignored `.local/qa`.
 - Update compatibility, data and agent-contract documentation when their contracts change. Do not promise support for an undocumented harness feature.
 
-Do not commit, publish, register services or delete global installations without authorization.
+Do not publish, register services or delete global installations without authorization.

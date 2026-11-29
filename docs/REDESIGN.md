@@ -1,0 +1,124 @@
+# Redesign plan
+
+Rigshelf already covers a long request ledger (R01–R50 below), but daily use is hard: the home screen leads with project setup instead of the Library, assets are grouped by source instead of purpose, guidance/memory files live in a different place than Skills, there is no update view, AI help is a form-filling side panel, and every screen loads a 2.9 MB state blob. This plan keeps the domain engine and its tests as the parity net and rebuilds the experience around it in vertical slices.
+
+## Principles
+
+- **Library first.** The Library is the product; projects are where a kit lands.
+- **One asset model in the UI.** Skills, MCP, Plugins, Agents, Commands, Hooks, Rules/Directives, Instructions, Memories and Settings files are all "assets" with a kind, category, source, versions and installations.
+- **Group by purpose.** Category (Web, Mobile, Backend, Design, Testing, DevOps, AI, Docs, General…) leads; source, project and tool are filters.
+- **Plans stay, ceremony goes.** Every write still goes through a reviewed plan with rollback, but the common path is one click with the diff a disclosure away.
+- **Effect v4 for new services**, bridged into the existing engine with `ManagedRuntime`. Existing modules move only where tests cover them.
+- **Per-resource API + TanStack Query** instead of one state blob.
+
+## Navigation
+
+| Area | Holds |
+| --- | --- |
+| Inbox (home) | New and changed assets since last visit, available updates, reported installs, scan notes, quick actions (Add from link, Scan, Set up project). |
+| Library | Every asset kind, grouped by category; detail drawer with content editor, versions, installations, AI actions, install-to-project. |
+| Kits | Presets grouped by category; contents; apply to a project. |
+| Projects | Per project: installed assets with status (current, update available, locally edited, untracked), guidance/memory files, kit, update all, set up. |
+| Assistant | Chat with any configured Provider/model; tools to search the Library, read and edit assets, recommend kits, draft new Skills/MCP/Plugins. |
+| Settings | Appearance (theme, language), Updates, AI providers and keys, Discovery roots, Backups, Machines, Activity, Advanced. |
+
+## Slices
+
+1. **Foundation** — plan/ledger, superseded decisions, Effect v4, theme tokens (light/dark/system), new shell and navigation, per-resource endpoints, TanStack Query.
+2. **Library v2 + Inbox** — category grouping across all asset kinds (including guidance and memory files), detail drawer, change feed.
+3. **Versions and updates** — per-installation digest and source pin, upstream checks (GitHub commit/tree, `skills-lock.json`), status per installation, update one/all installations via plans, update policy (ask, or silent per asset/globally; locally edited copies always ask).
+4. **Add from link** — resolver for GitHub repos/paths, skills.sh org/repo/skill pages, awesome lists, MCP registry names, social posts (AI-assisted extraction, never invented items).
+5. **AI** — Provider service for CLI (Claude, Codex, OpenCode, agy, Grok, Kiro, Gemini) and API (Anthropic, OpenAI-compatible, Gemini, Ollama), live model lists, per-task model defaults, Keychain-backed keys, embeddings for semantic search; Assistant chat, "Fix with AI" on text, conversational creator for Skills/MCP/Plugins at global, category or project scope.
+6. **Self-reporting** — Rigshelf skill/plugin/MCP tool and `rigshelf report` so agents report added or updated assets; Inbox shows them.
+7. **Settings and coverage** — settings with defaults, discovery gaps from the coverage audit (T3, AIMS, Kiro, Grok, agy, OpenCode, Ollama, others).
+8. **Polish** — UI test suites rewritten per screen, docs, README, site sync.
+
+## Later (not built now)
+
+Export/import improvements, optional database, offline-first sync with an open-source sync engine, a global overnight-run skill.
+
+## Superseded decisions
+
+The redesign deliberately changes these earlier rules; `DECISIONS.md` and `AGENTS.md` are updated to match.
+
+| Earlier rule | Now |
+| --- | --- |
+| AI never saves or applies; no chat surface | Assistant chat can edit assets and configs; writes still go through the same validated save/plan paths and are shown before they land. |
+| Library updates never change projects | One-click "update everywhere" and an opt-in silent update policy; locally edited copies always ask with a diff. |
+| API credentials only as `RIGSHELF_AI_*` environment references | Keys stored in the OS keychain (environment references still work). |
+| Kiro, OpenCode, agy run only through connected MCP | Direct CLI runners where a non-interactive mode exists. |
+| External, global, hook and config files are read-only | Editable through reviewed plans with backups. |
+| Neutral-only visual identity | Themed design tokens with light, dark and system modes; neutral stays the default. |
+| Prepare (project setup) leads navigation | Inbox and Library lead; setup is one action among others. |
+
+## Parity ledger
+
+Status: `keep` (engine unchanged, UI moved), `new` (added by the redesign), `todo`, `done`.
+
+| ID | Requirement | Lives in | Status |
+| --- | --- | --- | --- |
+| R01 | Skill library, dedupe, versions, locations | Library, asset detail | keep |
+| R02 | MCP library, scope, env requirements | Library (MCP kind) | keep |
+| R03 | Presets CRUD, inheritance, pins | Kits | keep |
+| R04 | Stack hierarchy presets | Kits, categories | keep |
+| R05 | Requirement-driven setup, detection, reasons | Projects → Set up | keep |
+| R06 | Agent selection, Provider ≠ Harness | Set up, Settings → AI | keep |
+| R07 | Provider adapters, explicit gaps | Engine | keep |
+| R08 | Install recipes as data | Engine, Add from link | keep |
+| R09 | Upstream tracking, digests, review before replace | Updates (slice 3) | todo |
+| R10 | Directives with precedence and provenance | Library (Rules kind) | keep |
+| R11 | Personal style defaults | Library (Rules kind) | keep |
+| R12 | Learning loop from memory | Library (Memories kind), Assistant | keep |
+| R13 | Dependency hooks, automation | Projects → Automation | keep |
+| R14 | Periodic discovery | Settings → Updates, Inbox | keep |
+| R15 | Web UI + CLI + MCP, one engine | All | keep |
+| R16 | Integrated editors | Asset detail | keep |
+| R17 | Local audit/import of projects and globals | Scan, Inbox | keep |
+| R18 | Public resources preserved and classified | Add from link | todo |
+| R19 | Custom content, forks, lineage | Library (custom filter) | keep |
+| R20 | Trust labels as evidence | Asset detail | keep |
+| R21 | Security scanning on import/update | Engine, asset detail | keep |
+| R22 | Portable data, export/import | Settings → Backups | keep |
+| R23 | Project-first migration | Projects | keep |
+| R24 | Relationships without duplicate cards | Library | keep |
+| R25 | Runtime efficiency | Per-resource API | todo |
+| R26 | MCP interface | Engine | keep |
+| R27 | Plan/apply/rollback reliability | Engine, review drawer | keep |
+| R28 | Pleasant, accessible setup | All | todo |
+| R29 | Documentation | docs | todo |
+| R30 | Independent product | — | keep |
+| R31 | Visual alternatives before adopting | Superseded by the owner's free redesign mandate | keep |
+| R32 | Stable dialogs | Components | keep |
+| R33 | EN/TR localization | All | keep |
+| R34 | Understandable filtering | Library | todo |
+| R35 | Clear neutral design | Themes (neutral default) | todo |
+| R36 | Preserve technical terms | Locales | keep |
+| R37 | Browse for directories | Inputs | keep |
+| R38 | Complete scoped AI inventory | Scan + coverage gaps | todo |
+| R39 | Preserve inventory data | Engine | keep |
+| R40 | Accurate setup states | Set up | keep |
+| R41 | Guided first use | Inbox empty state | todo |
+| R42 | check/format scripts | Tooling | keep |
+| R43 | Low-friction daily setup | Set up | keep |
+| R44 | AI-assisted authoring | Assistant, Fix with AI | todo |
+| R45 | Collections and reliable layouts | Library (source filter/group) | keep |
+| R46 | Native Plugin inventory | Library (Plugins kind) | keep |
+| R47 | Explain discovery coverage | Inbox, Settings → Discovery | keep |
+| R48 | Independent daily experience | Redesign | todo |
+| R49 | User-owned AI services | Settings → AI | todo |
+| R50 | Reviewed batch backup | Settings → Backups | keep |
+| G01 | All AI assets incl. agents, commands, hooks, rules, memories, settings | Library kinds | todo |
+| G02 | Every tool's locations (T3, AIMS, Claude, Codex, Kiro, Grok, agy, OpenCode, Ollama), gitignored included | Scan | todo |
+| G03 | Edit any asset in-app | Asset detail | todo |
+| G04 | Category grouping and category kits | Library, Kits | todo |
+| G05 | Add from link / name + source | Add from link | todo |
+| G06 | Install any asset (including edited) into another project | Asset detail → Install | todo |
+| G07 | Agents report new/changed assets to Rigshelf | Self-reporting, Inbox | todo |
+| G08 | Version/hash per installed copy, update checks, update everywhere | Updates | todo |
+| G09 | Silent update policy, diff for local edits | Settings → Updates | todo |
+| G10 | Settings with sensible defaults | Settings | todo |
+| G11 | CLI and API providers, live models, embeddings, keychain | Settings → AI | todo |
+| G12 | Assistant chat that edits, Fix with AI, creator | Assistant | todo |
+| G13 | Themes | Settings → Appearance | todo |
+| G14 | Effect v4 services | src/services | todo |
+| G15 | Registry/infra research summary | docs/RESEARCH-INFRA.md | todo |

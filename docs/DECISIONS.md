@@ -41,3 +41,7 @@ Instruction and memory documents are bounded files, viewed only on request. Reus
 ## Open-source boundary
 
 Public source contains generic presets and the supplied public reference URLs. Local project names, paths, private GitHub metadata, imported skill content, scan output, database files, and QA artifacts stay ignored and private. No repository, domain, package, or registry has been published or registered during development.
+
+## Redesign (2026-11)
+
+The owner's redesign supersedes several rules above; see [the redesign plan](REDESIGN.md#superseded-decisions). In short: the Library leads instead of setup, AI may edit through the normal save/plan paths, updates can reach every installation in one action (silent only when opted in, never over local edits), keys may live in the OS keychain, direct CLI runners cover more agents, and themes replace the neutral-only rule. New services use Effect v4 behind `ManagedRuntime`; the SQLite catalog stays local.
