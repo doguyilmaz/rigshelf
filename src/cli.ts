@@ -20,6 +20,7 @@ import { machineHelp, openRemoteWorkbench, runMachineCommand } from './machine-c
 import { serveMcp } from './mcp';
 import { serveProxy } from './mcp-proxy';
 import { openWorkbenchServer } from './platform/workbench-start';
+import { recordReport, reportFromHook } from './services/reports';
 import { VERSION } from './version';
 
 const help = `Rigshelf · Project setup for coding agents
@@ -28,6 +29,7 @@ const help = `Rigshelf · Project setup for coding agents
                                                 Open the workbench; with an SSH alias, that machine's
                                                 workbench here through an SSH tunnel
   rigshelf scan [--root /path] [--no-global]     Import actual local files; no project edits
+  rigshelf report <path> [--action added]        Tell the workbench an agent changed an AI asset
   rigshelf catalog [query]                      Search installed library metadata
   rigshelf detect /project [--requirements text] Suggest a focused kit
   rigshelf setup /project --preset expo [--agents claude,codex] [--apply]
@@ -104,6 +106,11 @@ async function main(): Promise<void> {
       'skip-memory': { type: 'boolean' },
       'skip-global': { type: 'boolean' },
       'with-hooks': { type: 'boolean' },
+      'from-hook': { type: 'boolean' },
+      action: { type: 'string' },
+      kind: { type: 'string' },
+      name: { type: 'string' },
+      agent: { type: 'string' },
     },
   });
   if (values.version) {
@@ -221,6 +228,26 @@ async function main(): Promise<void> {
       case 'scan':
         result = await scan(store, { roots: values.root, globals: !values['no-global'] });
         break;
+      case 'report': {
+        if (values['from-hook']) {
+          const input = reportFromHook(await new Response(Bun.stdin).json().catch(() => undefined));
+          if (input) recordReport(store, input);
+          return;
+        }
+        if (!subject)
+          throw new Error(
+            'Usage: rigshelf report <path> [--action added|updated|removed] [--kind skill] [--name x]',
+          );
+        result = recordReport(store, {
+          path: subject,
+          action:
+            (values.action as 'added' | 'updated' | 'removed' | 'changed' | undefined) ?? 'changed',
+          kind: values.kind,
+          name: values.name,
+          agent: values.agent ?? 'cli',
+        });
+        break;
+      }
       case 'catalog':
         result = store
           .entries()

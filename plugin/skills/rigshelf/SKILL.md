@@ -1,11 +1,15 @@
 ---
 name: rigshelf
-description: Prepares project kits from the Rigshelf private Skills/MCP library, maintains reusable Presets and directives, and answers pending workbench drafts. Use when the user requests Rigshelf setup, kit maintenance or a connected draft response.
+description: Prepares project kits from the Rigshelf private Skills/MCP library, maintains reusable Presets and directives, answers pending workbench drafts, and reports newly added or updated AI assets. Use when the user requests Rigshelf setup or kit maintenance, and whenever you add, update or remove a Skill, MCP server, Plugin, rule, instruction or memory file in any project.
 ---
 
 # Rigshelf integration
 
 Use the Rigshelf MCP tools in the current session, or the `rigshelf` CLI. Use the actual session Harness; a manager's model choice and Ollama are separate from project discovery formats.
+
+## Report what you change
+
+Whenever you add, update or remove a Skill, MCP server, Plugin, rule, AGENTS.md/CLAUDE.md guidance or memory file — including through `bunx skills add`, `/plugin install` or `claude mcp add` — call `rigshelf_report` with the path (or the project folder for an install command), the action and the item name. Without the MCP tools, run `rigshelf report <path> --action added --name <name>`. This only records the change for the owner's Inbox; it never installs or edits anything. The bundled hook already reports file writes under agent folders automatically, so an explicit report is for installs and removals the hook cannot see.
 
 ## Prepare a project
 

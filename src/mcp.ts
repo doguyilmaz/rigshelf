@@ -20,6 +20,7 @@ import { planChanges } from './core/plan-view';
 import { checkedProject, inside, redact } from './core/safety';
 import { route } from './core/service';
 import type { Store } from './core/store';
+import { recordReport } from './services/reports';
 
 export async function serveMcp(
   store: Store,
@@ -66,6 +67,19 @@ export async function serveMcp(
     { id: RecordIdSchema, proposal: z.unknown() },
     async ({ id, proposal }) =>
       output({ id: completeAiDraft(store, id, proposal).id, state: 'ready' }),
+  );
+  server.tool(
+    'rigshelf_report',
+    'Tell Rigshelf you added, updated or removed an AI asset (Skill, MCP server, Plugin, rule, instructions or memory file) so it shows up in the owner’s Inbox. Records the path only; the open workbench rescans that project.',
+    {
+      path: z.string().min(1).max(4096),
+      action: z.enum(['added', 'updated', 'removed', 'changed']).default('changed'),
+      kind: z.string().max(40).optional(),
+      name: z.string().max(200).optional(),
+      agent: z.string().max(60).optional(),
+      note: z.string().max(1000).optional(),
+    },
+    async (input) => output(recordReport(store, input)),
   );
   server.tool(
     'rigshelf_projects',

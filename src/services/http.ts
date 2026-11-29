@@ -9,6 +9,7 @@ import { ChangeFeed } from './ChangeFeed';
 import { Documents } from './Documents';
 import { Installer } from './Installer';
 import { type Candidate, LinkResolver } from './LinkResolver';
+import { processPendingReports, ReportSchema, recentReports, recordReport } from './reports';
 import { isSecretName, Secrets, secretNames } from './Secrets';
 import { shelves } from './shelves';
 import { Updates } from './Updates';
@@ -252,6 +253,14 @@ export function createServices(
         )
         .pipe(asRequest);
     }
+    if (method === 'GET' && path === 'reports') return recentReports(store);
+    if (method === 'POST' && path === 'reports') {
+      const input = yield* Effect.try({
+        try: () => ReportSchema.parse(body),
+        catch: () => invalid('A report needs at least a path.'),
+      });
+      return recordReport(store, input);
+    }
     if (method === 'POST' && path === 'link/resolve') {
       const input = yield* decodeBody(ResolveInput, body);
       return yield* links.resolve(input.input).pipe(asRequest);
@@ -305,6 +314,13 @@ export function createServices(
     return yield* new RequestError({ message: 'Unknown route.', status: 404 });
   });
 
+  const reportPass = options.backgroundChecks
+    ? runtime.runFork(
+        Effect.promise(() => processPendingReports(store).catch(() => 0)).pipe(
+          Effect.repeat(Schedule.spaced(Duration.seconds(20))),
+        ),
+      )
+    : undefined;
   const background = options.backgroundChecks
     ? runtime.runFork(
         Updates.use((updates) => updates.checkIfDue()).pipe(
@@ -369,6 +385,7 @@ export function createServices(
     runtime,
     dispose: async () => {
       if (background) await runtime.runPromise(Fiber.interrupt(background));
+      if (reportPass) await runtime.runPromise(Fiber.interrupt(reportPass));
       await runtime.dispose();
     },
   };

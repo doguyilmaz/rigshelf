@@ -3,7 +3,8 @@ import { CheckCheck, FolderPlus, Link2, MessageSquare, RefreshCw } from 'lucide-
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
 import type { ChangeSet } from '../../src/services/ChangeFeed';
-import { api } from '../api';
+import type { Report } from '../../src/services/reports';
+import { api, shortPath } from '../api';
 import { invalidateCatalog, v2 } from '../app/client';
 import { Button, Spinner } from '../components';
 import { t } from '../i18n';
@@ -57,6 +58,12 @@ export function Inbox(props: PageProps): ReactNode {
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(false);
   const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => v2<ChangeSet>('inbox') });
+  const reports = useQuery({
+    queryKey: ['reports'],
+    queryFn: () => v2<Report[]>('reports'),
+    refetchInterval: 30_000,
+  });
+  const projectName = (id?: string) => state.projects.find((project) => project.id === id)?.name;
   const seen = useMutation({
     mutationFn: () => v2('inbox/seen', {}, { method: 'POST', body: {} }),
     onSuccess: () => invalidateCatalog(),
@@ -132,6 +139,33 @@ export function Inbox(props: PageProps): ReactNode {
         </div>
       )}
       <UpdatesPanel projects={state.projects} notify={notify} />
+      {(reports.data?.length ?? 0) > 0 && (
+        <section className="rs-inbox-section">
+          <h2>
+            {t('Reported by your agents')} <small>{reports.data?.length}</small>
+          </h2>
+          <ul className="rs-report-list">
+            {reports.data?.slice(0, 8).map((report) => (
+              <li key={report.id}>
+                <span className="rs-report-action" data-action={report.action}>
+                  {t(report.action)}
+                </span>
+                <span className="rs-report-what">
+                  <strong>{report.name ?? shortPath(report.path)}</strong>
+                  <small>
+                    {[projectName(report.projectId), report.agent, report.note]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </small>
+                </span>
+                <time dateTime={report.createdAt}>
+                  {new Date(report.createdAt).toLocaleString()}
+                </time>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {inbox.isPending ? (
         <Spinner text={t('Checking for changes…')} />
       ) : inbox.isError ? (

@@ -1564,3 +1564,53 @@ body {
   padding-top: 10px;
   background: var(--surface);
 }
+.rs-report-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.rs-report-list li {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+}
+.rs-report-list li + li {
+  border-top: 1px solid var(--line);
+}
+.rs-report-action {
+  width: fit-content;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: 12px;
+}
+.rs-report-action[data-action="added"] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.rs-report-action[data-action="removed"] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.rs-report-what {
+  display: grid;
+  min-width: 0;
+}
+.rs-report-what strong,
+.rs-report-what small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rs-report-what small,
+.rs-report-list time {
+  color: var(--faint);
+  font-size: 12px;
+}

@@ -1,0 +1,121 @@
+import { randomUUID } from 'node:crypto';
+import { homedir } from 'node:os';
+import { isAbsolute, resolve } from 'node:path';
+import { z } from 'zod';
+import type { Project } from '../core/model';
+import { inside, now, redact } from '../core/safety';
+import { scan } from '../core/scanner';
+import type { Store } from '../core/store';
+
+/** Paths agents write when they add Skills, MCP servers, Plugins, rules or memory. */
+const AI_PATH =
+  /(?:^|\/)(?:\.claude|\.codex|\.agents|\.kiro|\.grok|\.gemini|\.opencode|\.cursor|\.github)\/|(?:^|\/)(?:AGENTS|CLAUDE|GEMINI|MEMORY)(?:\.local)?\.md$|(?:^|\/)\.mcp\.json$|(?:^|\/)skills-lock\.json$|(?:^|\/)SKILL\.md$/;
+const INSTALL_COMMAND =
+  /\b(?:skills\s+(?:add|update|remove)|add-skill|plugin\s+(?:install|add|update|remove|marketplace)|mcp\s+(?:add|remove))\b/;
+
+export const ReportSchema = z.object({
+  path: z.string().min(1).max(4096),
+  action: z.enum(['added', 'updated', 'removed', 'changed']).default('changed'),
+  kind: z.string().max(40).optional(),
+  name: z.string().max(200).optional(),
+  agent: z.string().max(60).optional(),
+  note: z.string().max(1000).optional(),
+});
+export type ReportInput = z.input<typeof ReportSchema>;
+
+export interface Report {
+  id: string;
+  path: string;
+  action: string;
+  kind?: string;
+  name?: string;
+  agent?: string;
+  note?: string;
+  projectId?: string;
+  createdAt: string;
+}
+
+const MAX_REPORTS = 200;
+
+export function isAiPath(path: string): boolean {
+  return AI_PATH.test(path);
+}
+
+function projectFor(store: Store, path: string): Project | undefined {
+  return store
+    .projects()
+    .filter((project) => inside(project.path, path))
+    .sort((left, right) => right.path.length - left.path.length)[0];
+}
+
+/** Records what an agent changed; the open workbench rescans reported projects shortly after. */
+export function recordReport(store: Store, raw: ReportInput): Report {
+  const input = ReportSchema.parse(raw);
+  const path = isAbsolute(input.path) ? resolve(input.path) : resolve(process.cwd(), input.path);
+  const project = projectFor(store, path);
+  const report: Report = {
+    id: randomUUID(),
+    path,
+    action: input.action,
+    kind: input.kind,
+    name: input.name,
+    agent: input.agent,
+    note: input.note && redact(input.note),
+    projectId: project?.id,
+    createdAt: now(),
+  };
+  store.put('report', report);
+  const old = store
+    .list<Report>('report')
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .slice(MAX_REPORTS);
+  for (const item of old) store.remove('report', item.id);
+  store.event('report', `${input.agent ?? 'agent'} ${input.action} ${input.name ?? path}`);
+  return report;
+}
+
+export function recentReports(store: Store, limit = 30): Report[] {
+  return store
+    .list<Report>('report')
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .slice(0, limit);
+}
+
+/** Turns a Claude Code / Codex hook payload into a report when it touched an AI asset. */
+export function reportFromHook(payload: unknown): ReportInput | undefined {
+  const value = payload as {
+    tool_name?: string;
+    tool_input?: { file_path?: string; path?: string; command?: string };
+    cwd?: string;
+  };
+  const input = value?.tool_input;
+  const file = input?.file_path ?? input?.path;
+  if (file && isAiPath(file))
+    return { path: file, action: 'changed', agent: 'hook', note: value.tool_name };
+  if (input?.command && INSTALL_COMMAND.test(input.command) && value.cwd)
+    return {
+      path: value.cwd,
+      action: 'changed',
+      agent: 'hook',
+      note: input.command.slice(0, 300),
+    };
+  return undefined;
+}
+
+/** Rescans the projects named by reports that arrived since the last pass. */
+export async function processPendingReports(store: Store): Promise<number> {
+  const cursor = store.get<{ id: string; at: string }>('report-cursor', 'main')?.at ?? '';
+  const pending = recentReports(store, MAX_REPORTS).filter((report) => report.createdAt > cursor);
+  if (!pending.length) return 0;
+  const roots = [
+    ...new Set(
+      pending.flatMap((report) =>
+        report.projectId ? (store.get<Project>('project', report.projectId)?.path ?? []) : [],
+      ),
+    ),
+  ];
+  const globals = pending.some((report) => !report.projectId && inside(homedir(), report.path));
+  if (roots.length || globals) await scan(store, { roots, globals });
+  store.put('report-cursor', { id: 'main', at: pending[0].createdAt });
+  return pending.length;
+}
