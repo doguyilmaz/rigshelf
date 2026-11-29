@@ -7,9 +7,10 @@ import { readLocalBytes } from '../core/local-files';
 import type { Project } from '../core/model';
 import { MAX_TEXT_BYTES, type Source } from '../core/model';
 import { assertWritePath, hash, inside, now, safeRelative } from '../core/safety';
-import { refreshSourceSkills, type SkillRefresh } from '../core/upstream';
+import { githubRepository, refreshSourceSkills, type SkillRefresh } from '../core/upstream';
 import { Catalog } from './Catalog';
 import { Secrets } from './Secrets';
+import { updatedSkillsLock } from './skills-lock';
 import {
   groupState,
   type InstallStatus,
@@ -60,7 +61,14 @@ interface FileChange {
 export interface UpdateReceipt {
   id: string;
   createdAt: string;
-  items: { path: string; entryBefore: string; entryAfter: string; changes: FileChange[] }[];
+  items: {
+    path: string;
+    entryBefore: string;
+    entryAfter: string;
+    changes: FileChange[];
+    /** The project's `skills-lock.json` before its entry for this Skill was brought up to date. */
+    lockBefore?: { path: string; text: string };
+  }[];
   /** Copies that could not be updated; the others in the batch are kept and can be undone. */
   failed?: { path: string; error: string }[];
   undone?: boolean;
@@ -124,6 +132,27 @@ export class Updates extends Context.Service<
       };
       const findInstall = (path: string) => installIndex().get(path);
 
+      /** Brings the project's skills-lock.json entry in step; returns its previous text. */
+      const syncLock = async (projectPath: string, folder: string, entryId: string) => {
+        const path = join(projectPath, 'skills-lock.json');
+        const text = await readFile(path, 'utf8').catch(() => undefined);
+        if (text === undefined) return undefined;
+        const entry = store.entry(entryId);
+        const source = entry && store.get<Source>('source', entry.sourceId);
+        let repository: string | undefined;
+        try {
+          repository = source ? githubRepository(source) : undefined;
+        } catch {}
+        const next = await updatedSkillsLock(
+          text,
+          folder.split('/').at(-1) ?? '',
+          folder,
+          repository ? { repository, commit: entry?.upstreamRef } : undefined,
+        ).catch(() => undefined);
+        if (next === undefined) return undefined;
+        await writeAtomic(path, Buffer.from(next), false);
+        return { path, text };
+      };
       const apply = Effect.fn('Updates.apply')(function* (
         paths: string[],
         options: { force?: boolean } = {},
@@ -159,6 +188,7 @@ export class Updates extends Context.Service<
             continue;
           }
           const changes: FileChange[] = [];
+          let lockBefore: { path: string; text: string } | undefined;
           const projectPath = install.projectId
             ? store.get<Project>('project', install.projectId)?.path
             : undefined;
@@ -199,6 +229,7 @@ export class Updates extends Context.Service<
                 await rm(target);
                 changes.push({ file, beforeHash: hash(content), afterHash: null });
               }
+              if (projectPath) lockBefore = await syncLock(projectPath, directory, group.latestId);
             },
             catch: (error) =>
               fail(
@@ -225,6 +256,7 @@ export class Updates extends Context.Service<
             entryBefore: install.entryId,
             entryAfter: group.latestId,
             changes,
+            ...(lockBefore ? { lockBefore } : {}),
           });
         }
         if (failed.length) receipt.failed = failed;
@@ -407,6 +439,9 @@ export class Updates extends Context.Service<
                   );
                 }
               }
+              for (const item of [...receipt.items].reverse())
+                if (item.lockBefore)
+                  await writeAtomic(item.lockBefore.path, Buffer.from(item.lockBefore.text), false);
             },
             catch: () => fail('Could not restore every file. Check the folder permissions.'),
           });

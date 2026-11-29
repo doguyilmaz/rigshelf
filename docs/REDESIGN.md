@@ -139,6 +139,5 @@ Open items:
 - Fold the older AI runner and connection settings (Settings → Discovery and data) into Settings → AI providers; both work today.
 - Grok, Kiro and Gemini CLI runners have not answered a live prompt on the development machine: Grok returned 402 (no credits), Kiro reported its monthly quota as used up, and Gemini CLI is not installed. Grok and Kiro accepted the runner's flags and reached their services; their tool-denial flags are documented behavior only.
 - The first upstream check imports every tracked Skill folder once (about two minutes and 17 MB for 41 sources on the owner's catalog); later checks skip unchanged folders.
-- After Rigshelf updates a Skill that `bunx skills add` installed, that project's `skills-lock.json` still records the old commit and hash until `bunx skills update` runs there.
 - Skill names follow the Agent Skills rule (lowercase ASCII with hyphens), so non-Latin names are transliterated or become `untitled`.
 - The items under **Later**.

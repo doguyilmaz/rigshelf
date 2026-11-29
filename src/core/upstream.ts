@@ -23,7 +23,7 @@ const allowedResourceHosts = new Set([
   'x.com',
 ]);
 
-function githubRepository(source: Source): string {
+export function githubRepository(source: Source): string {
   const match = source.url.match(/^https:\/\/(?:github\.com|skills\.sh)\/([\w.-]+\/[^/?#]+)/);
   if (
     !match ||

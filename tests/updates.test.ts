@@ -3,9 +3,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Layer, ManagedRuntime } from 'effect';
 import { saveSkill } from '../src/core/ingest';
-import type { Source } from '../src/core/model';
+import type { Project, Source } from '../src/core/model';
 import { Catalog } from '../src/services/Catalog';
 import { Secrets } from '../src/services/Secrets';
+import { skillFolderHash, updatedSkillsLock } from '../src/services/skills-lock';
 import { Updates } from '../src/services/Updates';
 import { updateGroups } from '../src/services/update-status';
 import { fixture, setUpdatedAt } from './helpers';
@@ -124,4 +125,65 @@ test('saves the update policy and counts installed copies per state', async () =
   expect(policy.mode).toBe('auto');
   const list = await runtime.runPromise(Updates.use((updates) => updates.list()));
   expect(list.counts).toEqual({ update: 1, edited: 1, current: 0 });
+});
+
+test('keeps a skills CLI lock entry in step with the update and restores it on undo', async () => {
+  const { runtime, outdatedPath, data } = await setup();
+  const project: Project = {
+    id: 'app',
+    name: 'app',
+    path: data.project,
+    stacks: [],
+    dependencies: [],
+    providers: [],
+    documents: [],
+    detectedAt: '',
+    requirements: '',
+  };
+  data.store.put('project', project);
+  const installation = data.store.installations().find((item) => item.path === outdatedPath)!;
+  data.store.installation({ ...installation, projectId: 'app' });
+  const lockPath = join(data.project, 'skills-lock.json');
+  const lock = `${JSON.stringify(
+    {
+      version: 2,
+      skills: {
+        'demo-a': {
+          source: 'Example/Demo',
+          commit: 'old',
+          sourceType: 'github',
+          skillPath: 'skills/demo/SKILL.md',
+          computedHash: await skillFolderHash(outdatedPath),
+        },
+      },
+    },
+    null,
+    2,
+  )}\n`;
+  await writeFile(lockPath, lock);
+  const receipt = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
+  const updated = JSON.parse(await readFile(lockPath, 'utf8'));
+  expect(updated.skills['demo-a'].computedHash).toBe(await skillFolderHash(outdatedPath));
+  expect(updated.skills['demo-a'].computedHash).not.toBe(
+    JSON.parse(lock).skills['demo-a'].computedHash,
+  );
+  expect(updated.skills['demo-a'].skillPath).toBe('skills/demo/SKILL.md');
+  await runtime.runPromise(Updates.use((updates) => updates.undo(receipt.id)));
+  expect(await readFile(lockPath, 'utf8')).toBe(lock);
+});
+
+test('the lock hash matches the skills CLI algorithm', async () => {
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  const folder = join(data.project, 'skill');
+  await mkdir(join(folder, 'nested'), { recursive: true });
+  await writeFile(join(folder, 'SKILL.md'), 'a\r\nb\n');
+  await writeFile(join(folder, 'nested', 'x.md'), 'x');
+  await writeFile(join(folder, 'metadata.json'), '{}');
+  expect(await skillFolderHash(folder)).toBe(
+    new Bun.CryptoHasher('sha256')
+      .update('SKILL.md\u00004\u0000a\nb\nnested/x.md\u00001\u0000x')
+      .digest('hex'),
+  );
+  expect(await updatedSkillsLock(JSON.stringify({ skills: {} }), 'skill', folder)).toBeUndefined();
 });
