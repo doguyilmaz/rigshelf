@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { FilePreview, PlanView } from '../../src/core/plan-view';
 import { api, apiId, shortPath } from '../api';
 import { Badge, Button, Modal, Notice, Spinner } from '../components';
+import { DiffHunks } from '../DiffHunks';
 import { useDraftGuard } from '../drafts';
 import { t } from '../i18n';
 import type { PageProps } from '../main';
@@ -27,7 +28,7 @@ export function PlanReview({
   const [file, setFile] = useState(0);
   const [busy, setBusy] = useState(false);
   useDraftGuard(busy, t('Applying project changes'));
-  const [before, setBefore] = useState(false);
+  const [view, setView] = useState<'changes' | 'before' | 'after'>('changes');
   const change = plan.changes[file];
   const [preview, setPreview] = useState<FilePreview>();
   useEffect(() => {
@@ -49,9 +50,11 @@ export function PlanReview({
     ? t('Your project already matches this kit.')
     : !preview
       ? t('Loading file preview…')
-      : before
+      : view === 'before'
         ? preview.before
         : preview.after;
+  const diffable = Boolean(preview?.hunks);
+  const shown = view === 'changes' && !diffable ? 'after' : view;
   async function apply(): Promise<void> {
     setBusy(true);
     try {
@@ -125,20 +128,20 @@ export function PlanReview({
             <div className="code-toolbar">
               <span>{change?.reason || t('No file selected')}</span>
               <div className="segmented">
-                <button
-                  type="button"
-                  className={before ? 'active' : ''}
-                  onClick={() => setBefore(true)}
-                >
-                  {t('Before')}
-                </button>
-                <button
-                  type="button"
-                  className={!before ? 'active' : ''}
-                  onClick={() => setBefore(false)}
-                >
-                  {t('After')}
-                </button>
+                {(['changes', 'before', 'after'] as const)
+                  .filter((option) => option !== 'changes' || diffable)
+                  .map((option) => (
+                    <button
+                      type="button"
+                      key={option}
+                      className={shown === option ? 'active' : ''}
+                      onClick={() => setView(option)}
+                    >
+                      {t(
+                        option === 'changes' ? 'Changes' : option === 'before' ? 'Before' : 'After',
+                      )}
+                    </button>
+                  ))}
               </div>
             </div>
             {preview && (preview.redacted || preview.truncated) && (
@@ -149,7 +152,15 @@ export function PlanReview({
                   : ''}
               </Notice>
             )}
-            <pre>{content}</pre>
+            {shown === 'changes' && preview?.hunks ? (
+              preview.hunks.length ? (
+                <DiffHunks hunks={preview.hunks} />
+              ) : (
+                <pre>{t('Only line endings or whitespace differ.')}</pre>
+              )
+            ) : (
+              <pre>{content}</pre>
+            )}
           </div>
         </div>
         <details className="warnings">

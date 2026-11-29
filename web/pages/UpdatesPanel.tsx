@@ -11,6 +11,7 @@ import type {
 import { shortPath } from '../api';
 import { invalidateCatalog, v2 } from '../app/client';
 import { Button, Modal, Spinner } from '../components';
+import { DiffHunks } from '../DiffHunks';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 
@@ -63,23 +64,7 @@ function DiffView({
           {diff.data.hunks.length === 0 ? (
             <p className="rs-muted">{t('SKILL.md is the same; only supporting files differ.')}</p>
           ) : (
-            <pre className="rs-diff-body">
-              {diff.data.hunks.map((hunk) => (
-                <span key={`${hunk.beforeStart}-${hunk.afterStart}`} className="rs-hunk">
-                  <span className="rs-hunk-head">
-                    @@ −{hunk.beforeStart},{hunk.beforeLines} +{hunk.afterStart},{hunk.afterLines}{' '}
-                    @@
-                  </span>
-                  {hunk.lines.map((line, index) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: diff lines are static and never reorder
-                    <span key={`${hunk.beforeStart}-${index}`} data-op={line._tag}>
-                      {line._tag === 'Insert' ? '+ ' : line._tag === 'Delete' ? '− ' : '  '}
-                      {line.text}
-                    </span>
-                  ))}
-                </span>
-              ))}
-            </pre>
+            <DiffHunks hunks={diff.data.hunks} />
           )}
           <p className="rs-muted">
             {t(
