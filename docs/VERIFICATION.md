@@ -17,10 +17,11 @@ Last run (2026-11-29, the owner's catalog after a scan, 42 projects):
 | Grouped by purpose | backend 720, mobile 666, workflow 404, web 305, release 288, design 185, quality 185 … |
 | Kits per category | Android · Kotlin, API / Backend, Astro, Bun + Hono, CLI / Developer tools, Essentials … |
 | Versions of installed copies | 157 tracked families: 1,138 current, 499 with an update, 178 edited locally |
-| Add from link | GitHub repo, skills.sh org, X post, `bunx skills add` command and a plain name all resolve to candidates |
+| Add from link | GitHub repo, skills.sh org, X post (3 candidates), `bunx skills add` command, a plain name (`figma mcp`, 9 registry matches) and an awesome list (33 repositories) all resolve |
 | Providers and live model lists | Claude, Codex, OpenCode, Antigravity, Grok and Kiro CLIs ready; model lists read live (Claude 3, Codex 3, OpenCode 102) |
 | Fix with AI (Claude CLI, Haiku) | "this skill help you to writing better commit message" → "This skill helps you write better commit messages." |
 | Chat creates a Skill | The Assistant answered with a `rigshelf-create` proposal; nothing is written until it is applied |
+| Chat edits an attached asset | With a library Skill attached, the Assistant answered with a `rigshelf-edit` proposal; the library was unchanged until applied |
 | Change reporting | `rigshelf report` from another process reaches the workbench's report list |
 
 Not verifiable on the development machine: Grok (no credits, HTTP 402), Kiro (monthly quota used) and Gemini CLI (not installed) never answered a live prompt; Ollama was not running.

@@ -161,6 +161,7 @@ try {
           'https://x.com/emilkowalski/status/2119406396160540738',
           'bunx skills add vercel-labs/agent-skills',
           'figma mcp',
+          'https://github.com/travisvn/awesome-claude-skills',
         ].join('\n'),
       },
     );
@@ -168,7 +169,7 @@ try {
       (item) => `${item.input.slice(0, 40)} → ${item.candidates.length}`,
     );
     assert(
-      resolutions.slice(0, 2).every((item) => item.candidates.length),
+      resolutions.every((item) => item.candidates.length),
       summary.join('; '),
     );
     return summary.join('; ');
@@ -243,6 +244,34 @@ try {
       const reply = deltas.map((event) => event.text ?? '').join('');
       assert(/rigshelf-create/.test(reply), 'no rigshelf-create proposal in the reply');
       return `${reply.length} characters with a rigshelf-create proposal`;
+    });
+    await check('Chat proposes an edit to an attached asset without saving it', async () => {
+      const target = (
+        await call<Page & { items: { id: string; name: string }[] }>(
+          'assets?kind=skill&scope=library&limit=1',
+        )
+      ).items[0];
+      assert(target, 'no library Skill to attach');
+      const before = store.entries(true).length;
+      const response = await fetch(`${base}/ai/chat`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          provider: 'claude-cli',
+          model: 'haiku',
+          attached: [target?.id],
+          message:
+            'Rewrite the attached Skill description to be one short sentence. Reply with the edit proposal only.',
+        }),
+      });
+      const reply = (await response.text())
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => (JSON.parse(line) as { text?: string }).text ?? '')
+        .join('');
+      assert(/rigshelf-edit/.test(reply), 'no rigshelf-edit proposal in the reply');
+      assert(store.entries(true).length === before, 'the library changed before applying');
+      return `edit proposal for ${target?.name}; library unchanged until applied`;
     });
   }
 } finally {
