@@ -8,12 +8,11 @@ import { Automation } from './core/automation';
 import { closeBackupJobs } from './core/backup-jobs';
 import type { BackupTransportFactory } from './core/backup-transport';
 import { readBounded } from './core/bounded-read';
-import { DefinitionConflict } from './core/definitions';
 import type { RemoteRunner } from './core/machine-ssh';
 import { inside } from './core/safety';
 import { inventoryScan } from './core/scan-lifecycle';
-import { catalogState, catalogStateTag, route } from './core/service';
 import type { Store } from './core/store';
+import { catalogState, catalogStateTag, state } from './core/workbench-state';
 import type { AiDriver } from './platform/ai-runner';
 import { devBuild } from './platform/dev-build';
 import { createDirectoryPicker, type DirectoryPickerDriver } from './platform/folder-picker';
@@ -212,31 +211,27 @@ export function startServer(
           return new Response(null, { status: 304, headers: { ...headers, ETag: tag } });
         return Response.json(catalogState(store), { headers: { ...headers, ETag: tag } });
       }
+      if (url.pathname === '/api/state' && request.method === 'GET')
+        return Response.json(
+          {
+            ...state(store),
+            ...(options.remoteName ? { machine: { remote: options.remoteName } } : {}),
+          },
+          { headers },
+        );
       try {
-        const input: unknown = hasBody ? await readJson(request) : undefined;
-        if (url.pathname === '/api/pick-directory') server.timeout(request, 0);
-        let result: unknown =
-          url.pathname === '/api/dev-build' && request.method === 'GET'
-            ? await devBuild(root)
-            : url.pathname === '/api/pick-directory'
-              ? await directoryPicker.pick(input, request.signal)
-              : await route(store, request.method, url.pathname.slice(5), input, {
-                  aiDriver: options.aiDriver,
-                  signal: request.signal,
-                  backupTransport: options.backupTransport,
-                  machineRunner: options.machineRunner,
-                  machineHome: options.machineHome,
-                });
-        if (options.remoteName && url.pathname === '/api/state' && request.method === 'GET')
-          result = { ...(result as object), machine: { remote: options.remoteName } };
-        return Response.json(result ?? { error: 'Not found' }, {
-          status: result === undefined ? 404 : 200,
-          headers,
-        });
+        if (url.pathname === '/api/dev-build' && request.method === 'GET')
+          return Response.json(await devBuild(root), { headers });
+        if (url.pathname === '/api/pick-directory') {
+          server.timeout(request, 0);
+          const input: unknown = await readJson(request);
+          return Response.json(await directoryPicker.pick(input, request.signal), { headers });
+        }
+        return Response.json({ error: 'Unknown route.' }, { status: 404, headers });
       } catch (error) {
         return Response.json(
           { error: error instanceof Error ? error.message : 'Operation failed' },
-          { status: error instanceof DefinitionConflict ? 409 : 400, headers },
+          { status: 400, headers },
         );
       }
     }

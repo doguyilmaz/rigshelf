@@ -7,14 +7,14 @@ import { detectProject } from '../src/core/detect';
 import { createCustom, createMcpEntry, entryDetail, trustEntry } from '../src/core/entries';
 import { importSkillDirectory } from '../src/core/ingest';
 import { resolveDefinition } from '../src/core/mcp-compat';
-import type { Entry, Mcp, SetupRequest } from '../src/core/model';
+import type { Entry, Mcp, Preset, SetupRequest } from '../src/core/model';
 import { approveProject } from '../src/core/ownership';
 import { createPlan, executePlan, managedBlock } from '../src/core/planner';
 import { effectiveRules, recommend } from '../src/core/recommend';
 import { checkedProject, hash, safeRelative } from '../src/core/safety';
 import { sanitizeMcp, scan } from '../src/core/scanner';
-import { catalogState, type route, state } from '../src/core/service';
 import { checkProject } from '../src/core/watch';
+import { catalogState, state } from '../src/core/workbench-state';
 import { definitions, fixture, sampleSkill } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -470,7 +470,7 @@ describe('direct local inventory and scoped recommendations', () => {
     expect(recommend(store, detected).recommendations.map((value) => value.entry.id)).not.toContain(
       backend.id,
     );
-    const base = store.get<Parameters<typeof route>[3] & { id: string }>('preset', 'base')!;
+    const base = store.get<Preset>('preset', 'base')!;
     await expect(
       definitions.putPreset(store, { ...(base as object), parentId: 'expo' }),
     ).rejects.toThrow('cycle');

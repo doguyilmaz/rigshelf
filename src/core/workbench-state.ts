@@ -1,9 +1,6 @@
-import type { AiDriver } from '../platform/ai-runner';
 import type { AiFileInventory } from './ai-files';
-import type { BackupTransportFactory } from './backup-transport';
 import { guidanceFindings } from './guidance';
-import type { RemoteRunner } from './machine-ssh';
-import { RecordIdSchema, type Rule } from './model';
+import type { Rule } from './model';
 import { adapters } from './providers';
 import { hash } from './safety';
 import { scanProgress } from './scanner';
@@ -25,7 +22,8 @@ export function catalogStateTag(store: Store): string {
   return `"${hash(store.fingerprint(['global-ai-inventory']))}"`;
 }
 
-export function state(store: Store): unknown {
+/** Everything else the workbench shell loads at start. */
+export function state(store: Store) {
   const rules = store.list<Rule>('rule');
   return {
     sources: store.sources(),
@@ -50,32 +48,4 @@ export function state(store: Store): unknown {
     discoveries: store.list('discovery'),
     plans: store.planSummaries(),
   };
-}
-
-export async function route(
-  store: Store,
-  method: string,
-  path: string,
-  _input: unknown,
-  _options: {
-    aiDriver?: AiDriver;
-    signal?: AbortSignal;
-    backupTransport?: BackupTransportFactory;
-    machineRunner?: RemoteRunner;
-    machineHome?: string;
-  } = {},
-): Promise<unknown> {
-  const segments = path.split('/').map((segment) => decodeURIComponent(segment));
-  if (
-    segments.some((segment) => !segment || segment === '.' || segment === '..') ||
-    segments.length > 4
-  )
-    throw new Error('Invalid API route.');
-  const [resource, id, _action] = segments;
-  if (id) RecordIdSchema.parse(id);
-  if (segments[3]) throw new Error('Invalid API route.');
-  if (method === 'GET' && resource === 'state' && id === 'catalog' && segments.length === 2)
-    return catalogState(store);
-  if (method === 'GET' && resource === 'state' && !id) return state(store);
-  throw new Error('Unknown operation');
 }
