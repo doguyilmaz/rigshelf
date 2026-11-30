@@ -321,6 +321,28 @@ test('catalog MCP exposes read/plan tools by default and no hidden write tools',
     arguments: { projectId: project.id, documentId: files.files[0]!.documentId },
   });
   expect(JSON.stringify(document)).toContain('unique fixture memory body');
+  const connection = await client.callTool({
+    name: 'rigshelf_connection',
+    arguments: { provider: 'codex' },
+  });
+  expect(connection.isError).not.toBe(true);
+  const recommended = await client.callTool({
+    name: 'rigshelf_recommend',
+    arguments: { projectPath: data.project },
+  });
+  expect(recommended.isError).not.toBe(true);
+  const planned = await client.callTool({
+    name: 'rigshelf_plan',
+    arguments: { projectPath: data.project, providers: ['codex'], entryIds: [] },
+  });
+  expect(planned.isError).not.toBe(true);
+  const plan = JSON.parse((planned.content as { text: string }[])[0]!.text) as { id: string };
+  const file = await client.callTool({
+    name: 'rigshelf_plan_file',
+    arguments: { planId: plan.id, index: 0 },
+  });
+  expect(file.isError).not.toBe(true);
+  expect(data.store.list('approval')).toEqual([]);
 });
 
 test('writable MCP supports create-only definitions and checked edits without granting project permission', async () => {

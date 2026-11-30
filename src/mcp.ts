@@ -22,9 +22,14 @@ import {
 } from './core/model';
 import { approveProject } from './core/ownership';
 import { planChanges } from './core/plan-view';
-import { detectSetup, planChange, recoverPlanView, runPlan } from './core/project-setup';
+import {
+  detectSetup,
+  planChange,
+  preparePlan,
+  recoverPlanView,
+  runPlan,
+} from './core/project-setup';
 import { checkedProject, inside, redact } from './core/safety';
-import { route } from './core/service';
 import { addSource } from './core/source-library';
 import type { Store } from './core/store';
 import { discoverSourceSkills, importUpstreamSkill } from './core/upstream';
@@ -441,12 +446,7 @@ export async function serveMcp(
     'Prepare a reviewable project setup plan. No project files are written. Inspect changes before applying.',
     SetupSchema.shape,
     async (input) => {
-      const plan = (await route(
-        store,
-        'POST',
-        'plans',
-        input,
-      )) as import('./core/plan-view').PlanView;
+      const plan = await preparePlan(store, input);
       return output({
         ...plan,
         changes: plan.changes.slice(0, 50),
