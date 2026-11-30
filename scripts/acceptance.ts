@@ -326,5 +326,5 @@ try {
   store.close();
 }
 for (const result of results)
-  console.log(`${result.ok ? 'PASS' : 'FAIL'}  ${result.check}: ${result.detail}`);
-process.exit(results.every((result) => result.ok) ? 0 : 1);
+  process.stdout.write(`${result.ok ? 'PASS' : 'FAIL'}  ${result.check}: ${result.detail}\n`);
+process.exitCode = results.every((result) => result.ok) ? 0 : 1;

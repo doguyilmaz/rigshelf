@@ -587,7 +587,7 @@ test('entry routes read a snapshot and its files, archive it and refuse malforme
   expect(store.entry(created.id)?.archived).toBe(true);
 });
 
-test('setup routes refuse unknown plans, projects and snapshots and keep a manual check option-free', async () => {
+test('setup routes refuse unknown IDs and grant project automation only after applying a kit', async () => {
   const { base, token, store, project, home } = await serverFixture();
   const headers = { 'x-rigshelf-token': token, 'content-type': 'application/json' };
   const send = (method: string, path: string, body?: unknown) =>
@@ -606,7 +606,23 @@ test('setup routes refuse unknown plans, projects and snapshots and keep a manua
   await Bun.write(`${project}/package.json`, '{}');
   await scan(store, { roots: [project], globals: false, home });
   const known = store.projects()[0]!;
-  const disabled = await send('PUT', `/automation/${known.id}`, { enabled: false });
+  const automation = `/automation/${known.id}`;
+  const prepared = await send('POST', '/plans', {
+    projectPath: project,
+    providers: ['codex'],
+    entryIds: [],
+  });
+  expect(prepared.status).toBe(200);
+  const plan = (await prepared.json()) as { id: string };
+  expect((await send('PUT', automation, { enabled: true })).status).toBe(400);
+  expect(store.list('approval')).toEqual([]);
+  expect((await send('POST', `/plans/${plan.id}/apply`)).status).toBe(200);
+  const enabled = await send('PUT', automation, { enabled: true });
+  expect(enabled.status).toBe(200);
+  expect(await enabled.json()).toEqual({ enabled: true });
+  expect(store.list('approval')).toMatchObject([{ enabled: true }]);
+  expect(store.list('trust')).toEqual([]);
+  const disabled = await send('PUT', automation, { enabled: false });
   expect(disabled.status).toBe(200);
   expect(await disabled.json()).toEqual({ enabled: false });
   expect(store.list('approval').some((value) => (value as { enabled: boolean }).enabled)).toBe(

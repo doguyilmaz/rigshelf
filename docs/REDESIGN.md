@@ -43,6 +43,11 @@ The interface was checked against these skills: `frontend-design` (direction and
 
 Export/import improvements, optional database, offline-first sync with an open-source sync engine, a global overnight-run skill.
 
+Two proposals from the mobile project brief are open for future work:
+
+- A Mobile Preset could group relevant Skills and MCP definitions for Expo/EAS, Firebase, Instana, App Store Connect and Google Play Console. A separate project report could use owner-selected, read-only connections to show update adoption, release status and runtime health. Saving a Preset would grant no access to those services. Each integration still needs its available metrics and read permissions verified.
+- Feedback on an Assistant review could produce a proposed change to a specific review directive. Show the originating feedback, affected scope and text diff. The owner would accept or dismiss the proposal, with the previous revision available for recovery. A silent upstream asset update preference would grant no permission to change review criteria.
+
 Built beyond the first slices: embedding-based semantic search (Settings → AI providers), Plugin packages from the Assistant, T3 Code provider homes in discovery, project-scoped “Update this project”, “Add to a kit” from Library rows.
 
 ## Superseded decisions
