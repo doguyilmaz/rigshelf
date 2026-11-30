@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { randomInt } from 'node:crypto';
 import type { Preset, Source } from '../src/core/model';
+import { scan } from '../src/core/scanner';
 import type { Store } from '../src/core/store';
 import type { AiDriver } from '../src/platform/ai-runner';
 import type { DirectoryPickerDriver } from '../src/platform/folder-picker';
@@ -587,7 +588,7 @@ test('entry routes read a snapshot and its files, archive it and refuse malforme
 });
 
 test('setup routes refuse unknown plans, projects and snapshots and keep a manual check option-free', async () => {
-  const { base, token, store } = await serverFixture();
+  const { base, token, store, project, home } = await serverFixture();
   const headers = { 'x-rigshelf-token': token, 'content-type': 'application/json' };
   const send = (method: string, path: string, body?: unknown) =>
     fetch(`${base}/api/v2${path}`, {
@@ -602,4 +603,13 @@ test('setup routes refuse unknown plans, projects and snapshots and keep a manua
   expect((await send('POST', '/projects/missing-project/check', { auto: true })).status).toBe(400);
   expect(store.list('approval')).toEqual([]);
   expect(store.list('trust')).toEqual([]);
+  await Bun.write(`${project}/package.json`, '{}');
+  await scan(store, { roots: [project], globals: false, home });
+  const known = store.projects()[0]!;
+  const disabled = await send('PUT', `/automation/${known.id}`, { enabled: false });
+  expect(disabled.status).toBe(200);
+  expect(await disabled.json()).toEqual({ enabled: false });
+  expect(store.list('approval').some((value) => (value as { enabled: boolean }).enabled)).toBe(
+    false,
+  );
 });

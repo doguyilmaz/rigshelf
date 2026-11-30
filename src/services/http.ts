@@ -145,7 +145,7 @@ export function createServices(
 
   return {
     chat,
-    /** Routes defined in `src/api/Api.ts`; everything else still goes through `handle`. */
+    /** Routes defined in `src/api/Api.ts`. */
     api: {
       handles: (method: string, pathname: string) =>
         apiRoutes.some((route) => route.method === method && route.pattern.test(pathname)),
