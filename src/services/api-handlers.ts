@@ -11,6 +11,28 @@ import {
   startAiDraft,
 } from '../core/ai-assistance';
 import { observedAiRoots } from '../core/ai-config-roots';
+import {
+  applyMerge,
+  applyRestore,
+  backupDestinations,
+  backupOperation,
+  backupOperations,
+  backupReview,
+  cancelOperation,
+  closePullRequest,
+  destinationHistory,
+  inspectChange,
+  operationStatus,
+  removeDestination,
+  retryOperation,
+  reviewDestination,
+  reviewMerge,
+  reviewRestore,
+  saveDestination,
+  syncReview,
+  testDestination,
+} from '../core/backup-commands';
+import { reviewBackup } from '../core/backup-review';
 import { connection } from '../core/connection';
 import {
   DefinitionConflict,
@@ -68,6 +90,7 @@ import { AiProviders } from './ai/AiProviders';
 import { Assistant } from './ai/Assistant';
 import { DraftDriver } from './ai/DraftDriver';
 import { Embeddings } from './ai/Embeddings';
+import { BackupTransport } from './BackupTransport';
 import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
 import { Documents } from './Documents';
@@ -555,6 +578,56 @@ const MachinesHandlers = HttpApiBuilder.group(
   }),
 );
 
+/** Runs a core operation that reads the network; a client disconnect aborts it (400 on failure). */
+const cancellable = <T>(run: (signal: AbortSignal) => Promise<T>) =>
+  Effect.tryPromise({
+    try: run,
+    catch: (error) => new BadRequest({ error: coreMessage(error) }),
+  });
+
+const BackupsHandlers = HttpApiBuilder.group(
+  Api,
+  'backups',
+  Effect.fn(function* (handlers) {
+    const { store } = yield* Catalog;
+    const transport = yield* BackupTransport;
+    const context = (signal?: AbortSignal) => ({ transport, signal });
+    return handlers.handleAll({
+      reviewLocal: () => attempt(() => reviewBackup(store)),
+      destinations: () => Effect.sync(() => backupDestinations(store)),
+      saveDestination: ({ payload }) => core(() => saveDestination(store, payload)),
+      removeDestination: ({ params, payload }) =>
+        core(() => removeDestination(store, params.id, payload)),
+      testDestination: ({ params }) =>
+        cancellable((signal) => testDestination(store, params.id, context(signal))),
+      reviewDestination: ({ params }) =>
+        cancellable((signal) => reviewDestination(store, params.id, context(signal))),
+      history: ({ params, payload }) =>
+        cancellable((signal) => destinationHistory(store, params.id, payload, context(signal))),
+      reviewRestore: ({ params, payload }) =>
+        cancellable((signal) => reviewRestore(store, params.id, payload, context(signal))),
+      inspect: ({ params, payload }) =>
+        cancellable((signal) => inspectChange(store, params.id, payload, context(signal))),
+      review: ({ params }) => attempt(() => backupReview(store, params.id)),
+      sync: ({ params }) => attempt(() => syncReview(store, params.id, context())),
+      operations: () => Effect.sync(() => backupOperations(store)),
+      operation: ({ params }) => attempt(() => backupOperation(store, params.id, context())),
+      retry: ({ params, payload }) =>
+        attempt(() => retryOperation(store, params.id, payload, context())),
+      status: ({ params }) =>
+        cancellable((signal) => operationStatus(store, params.id, context(signal))),
+      cancel: ({ params }) => attempt(() => cancelOperation(store, params.id, context())),
+      reviewMerge: ({ params }) =>
+        cancellable((signal) => reviewMerge(store, params.id, context(signal))),
+      closePullRequest: ({ params }) =>
+        attempt(() => closePullRequest(store, params.id, context())),
+      applyMerge: ({ params }) => attempt(() => applyMerge(store, params.id, context())),
+      applyRestore: ({ params }) =>
+        cancellable((signal) => applyRestore(store, params.id, context(signal))),
+    });
+  }),
+);
+
 /** Every implemented group; the router layer needs each one. */
 export const ApiHandlers = Layer.mergeAll(
   SystemHandlers,
@@ -576,4 +649,5 @@ export const ApiHandlers = Layer.mergeAll(
   SetupHandlers,
   AiDraftsHandlers,
   MachinesHandlers,
+  BackupsHandlers,
 );

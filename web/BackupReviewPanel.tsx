@@ -1,7 +1,8 @@
 import { Download } from 'lucide-react';
 import { useState } from 'react';
 import type { BackupReview } from '../src/core/backup-review';
-import { accessToken, api } from './api';
+import { accessToken } from './api';
+import { call } from './app/client';
 import { Button, Modal, Notice, Spinner } from './components';
 import { t } from './i18n';
 import { ModalPresence } from './ModalPresence';
@@ -34,7 +35,7 @@ export function BackupReviewPanel({
         const result = await response.json();
         if (!response.ok) throw new Error(result.error);
         next = result;
-      } else next = await api('backup-review', 'POST', {});
+      } else next = await call('POST /api/v2/backup-review');
       setPage(0);
       setReview(next);
     } catch (error) {

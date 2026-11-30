@@ -1,7 +1,23 @@
 import { z } from 'zod';
+import {
+  applyMerge,
+  applyRestore,
+  backupDestinations,
+  cancelOperation,
+  closePullRequest,
+  destinationHistory,
+  operationStatus,
+  removeDestination,
+  retryOperation,
+  reviewDestination,
+  reviewMerge,
+  reviewRestore,
+  saveDestination,
+  syncReview,
+  testDestination,
+} from './core/backup-commands';
 import { backupJobs, closeBackupJobs } from './core/backup-jobs';
 import { readRecord } from './core/local-files';
-import { route } from './core/service';
 import type { Store } from './core/store';
 
 export const backupHelp = `
@@ -36,50 +52,48 @@ export async function runBackupCommand(
       throw new Error(`backup ${action} requires an identifier or file. Run rigshelf --help.`);
     return id;
   };
-  const call = (resource: string, operation: string) =>
-    route(store, 'POST', `${resource}/${required()}/${operation}`, {});
+  const context = {};
   try {
-    if (action === 'list') return route(store, 'GET', 'backup-destinations', undefined);
+    if (action === 'list') return backupDestinations(store);
     if (action === 'save')
-      return route(store, 'POST', 'backup-destinations', {
+      return saveDestination(store, {
         value: await readRecord(required()),
         expected: options.expect ? await readRecord(options.expect) : undefined,
       });
     if (action === 'remove') {
       if (!options.expect)
         throw new Error('Provide --expect previous.json to remove this exact saved connection.');
-      return route(store, 'DELETE', `backup-destinations/${required()}`, {
-        expected: await readRecord(options.expect),
-      });
+      return removeDestination(store, required(), { expected: await readRecord(options.expect) });
     }
-    if (action === 'test' || action === 'review') return call('backup-destinations', action);
+    if (action === 'test') return testDestination(store, required(), context);
+    if (action === 'review') return reviewDestination(store, required(), context);
     if (action === 'history')
-      return route(store, 'POST', `backup-destinations/${required()}/history`, {
-        cursor: options.cursor,
-      });
+      return destinationHistory(store, required(), { cursor: options.cursor }, context);
     if (action === 'restore-review') {
       if (!argument) throw new Error('Choose a manifest digest from backup history.');
-      return route(store, 'POST', `backup-destinations/${required()}/restore-review`, {
-        digest: argument,
-        mode: options.mode || 'missing',
-      });
+      return reviewRestore(
+        store,
+        required(),
+        { digest: argument, mode: options.mode || 'missing' },
+        context,
+      );
     }
-    if (action === 'restore') return call('backup-restore-reviews', 'apply');
-    if (action === 'merge') return call('backup-merge-reviews', 'apply');
-    if (
-      action === 'status' ||
-      action === 'cancel' ||
-      action === 'merge-review' ||
-      action === 'close-pr'
-    )
-      return call('backup-operations', action);
+    if (action === 'restore') return applyRestore(store, required(), context);
+    if (action === 'merge') return applyMerge(store, required(), context);
+    if (action === 'status') return operationStatus(store, required(), context);
+    if (action === 'cancel') return cancelOperation(store, required(), context);
+    if (action === 'merge-review') return reviewMerge(store, required(), context);
+    if (action === 'close-pr') return closePullRequest(store, required(), context);
     if (action === 'sync' || action === 'retry') {
       z.string().uuid().parse(required());
-      if (action === 'sync') await call('backup-reviews', 'sync');
+      if (action === 'sync') syncReview(store, required(), context);
       else
-        await route(store, 'POST', `backup-operations/${required()}/retry`, {
-          acknowledgeFrozen: options['acknowledge-frozen'] || false,
-        });
+        retryOperation(
+          store,
+          required(),
+          { acknowledgeFrozen: options['acknowledge-frozen'] || false },
+          context,
+        );
       const { ownerPid, ownerSession, ...operation } = await backupJobs(store).wait(required());
       return operation;
     }

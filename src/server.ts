@@ -62,6 +62,7 @@ export function startServer(
   const services = createServices(store, {
     backgroundChecks: options.backgroundChecks,
     aiDriver: options.aiDriver,
+    backupTransport: options.backupTransport,
     machineAccess:
       options.machineRunner || options.machineHome
         ? { run: options.machineRunner, home: options.machineHome ?? homedir() }

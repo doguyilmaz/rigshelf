@@ -5,7 +5,8 @@ import type { BackupDestination } from '../../src/core/backup-destinations';
 import type { listBackupDestinations } from '../../src/core/backup-manager';
 import type { backupHistory, prepareBackupRestore } from '../../src/core/backup-restore';
 import type { SavedBackupReview } from '../../src/core/backup-state';
-import { api, formatDate } from '../api';
+import { formatDate } from '../api';
+import { call } from '../app/client';
 import { BackupChangeReview } from '../BackupChangeReview';
 import { BackupDestinationEditor } from '../BackupDestinationEditor';
 import {
@@ -52,7 +53,7 @@ export function Backups({ notify, navigate, refresh }: PageProps) {
     destinations.find((value) => value.destination.id === selectedId) || destinations[0];
   const operation = selected?.pending || selected?.latest;
   const reload = useCallback(async (signal?: AbortSignal) => {
-    const values = await api<DestinationRow[]>('backup-destinations', 'GET', undefined, signal);
+    const values = await call('GET /api/v2/backup-destinations', undefined, { signal });
     if (mounted.current) setDestinations(values);
   }, []);
   useEffect(() => {
@@ -106,29 +107,41 @@ export function Backups({ notify, navigate, refresh }: PageProps) {
     if (action === 'merge-review') {
       setReview({
         kind: 'merge',
-        value: await api(`backup-operations/${operation.id}/merge-review`, 'POST', {}, signal),
+        value: await call('POST /api/v2/backup-operations/:id/merge-review', undefined, {
+          params: { id: operation.id },
+          signal,
+        }),
       });
       return;
     }
-    await api(
-      `backup-operations/${operation.id}/${action}`,
-      'POST',
-      action === 'retry' ? { acknowledgeFrozen: true } : {},
-      signal,
-    );
+    const options = { params: { id: operation.id }, signal };
+    if (action === 'retry')
+      await call('POST /api/v2/backup-operations/:id/retry', { acknowledgeFrozen: true }, options);
+    else if (action === 'status')
+      await call('POST /api/v2/backup-operations/:id/status', undefined, options);
+    else await call('POST /api/v2/backup-operations/:id/cancel', undefined, options);
     await reload(signal);
   }
   async function applyReview(signal: AbortSignal) {
     if (!review) return;
     if (review.kind === 'sync')
-      await api(`backup-reviews/${review.value.id}/sync`, 'POST', {}, signal);
+      await call('POST /api/v2/backup-reviews/:id/sync', undefined, {
+        params: { id: review.value.id },
+        signal,
+      });
     if (review.kind === 'restore') {
-      await api(`backup-restore-reviews/${review.value.id}/apply`, 'POST', {}, signal);
+      await call('POST /api/v2/backup-restore-reviews/:id/apply', undefined, {
+        params: { id: review.value.id },
+        signal,
+      });
       await refresh();
       notify(t('Backup restored to your library. No project files or permissions were changed.'));
     }
     if (review.kind === 'merge')
-      await api(`backup-merge-reviews/${review.value.id}/apply`, 'POST', {}, signal);
+      await call('POST /api/v2/backup-merge-reviews/:id/apply', undefined, {
+        params: { id: review.value.id },
+        signal,
+      });
     setReview(undefined);
     setInspection(undefined);
     await reload(signal);
@@ -140,16 +153,15 @@ export function Backups({ notify, navigate, refresh }: PageProps) {
       review.kind === 'sync'
         ? review.value.remote.pointer?.manifestDigest
         : review.value.manifestDigest;
-    const comparison = await api<{ before: string; after: string; truncated: boolean }>(
-      `backup-destinations/${selected.destination.id}/inspect`,
-      'POST',
+    const comparison = await call(
+      'POST /api/v2/backup-destinations/:id/inspect',
       {
         recordId,
         manifestDigest: digest,
         localFingerprint:
           review.kind === 'sync' ? value.fingerprint : review.value.localFingerprint,
       },
-      signal,
+      { params: { id: selected.destination.id }, signal },
     );
     setInspection(
       review.kind === 'restore'
@@ -267,11 +279,10 @@ export function Backups({ notify, navigate, refresh }: PageProps) {
                     void run(async (signal) => {
                       setReview({
                         kind: 'sync',
-                        value: await api(
-                          `backup-destinations/${selected.destination.id}/review`,
-                          'POST',
-                          {},
-                          signal,
+                        value: await call(
+                          'POST /api/v2/backup-destinations/:id/review',
+                          undefined,
+                          { params: { id: selected.destination.id }, signal },
                         ),
                       });
                     })
@@ -284,12 +295,10 @@ export function Backups({ notify, navigate, refresh }: PageProps) {
                   disabled={busy || !ready}
                   onClick={() =>
                     void run(async (signal) => {
-                      await api(
-                        `backup-destinations/${selected.destination.id}/test`,
-                        'POST',
-                        {},
+                      await call('POST /api/v2/backup-destinations/:id/test', undefined, {
+                        params: { id: selected.destination.id },
                         signal,
-                      );
+                      });
                       notify(t('Connection test passed. No library archive was sent.'));
                     })
                   }
@@ -302,11 +311,10 @@ export function Backups({ notify, navigate, refresh }: PageProps) {
                   onClick={() =>
                     void run(async (signal) => {
                       setHistory(
-                        await api(
-                          `backup-destinations/${selected.destination.id}/history`,
-                          'POST',
+                        await call(
+                          'POST /api/v2/backup-destinations/:id/history',
                           {},
-                          signal,
+                          { params: { id: selected.destination.id }, signal },
                         ),
                       );
                     })
@@ -372,14 +380,13 @@ export function Backups({ notify, navigate, refresh }: PageProps) {
                           void run(async (signal) => {
                             setReview({
                               kind: 'restore',
-                              value: await api(
-                                `backup-destinations/${selected.destination.id}/restore-review`,
-                                'POST',
+                              value: await call(
+                                'POST /api/v2/backup-destinations/:id/restore-review',
                                 {
                                   digest: snapshot.digest,
                                   mode: restoreDefinitions ? 'definitions' : 'missing',
                                 },
-                                signal,
+                                { params: { id: selected.destination.id }, signal },
                               ),
                             });
                           })
@@ -395,11 +402,10 @@ export function Backups({ notify, navigate, refresh }: PageProps) {
                       disabled={busy}
                       onClick={() =>
                         void run(async (signal) => {
-                          const next = await api<History>(
-                            `backup-destinations/${selected.destination.id}/history`,
-                            'POST',
-                            { cursor: history.nextCursor },
-                            signal,
+                          const next = await call(
+                            'POST /api/v2/backup-destinations/:id/history',
+                            { cursor: history.nextCursor ?? undefined },
+                            { params: { id: selected.destination.id }, signal },
                           );
                           setHistory({
                             ...next,
@@ -604,14 +610,16 @@ export function Backups({ notify, navigate, refresh }: PageProps) {
                 onClick={() =>
                   void run(async (signal) => {
                     if (confirmation === 'remove')
-                      await api(
-                        `backup-destinations/${selected.destination.id}`,
-                        'DELETE',
+                      await call(
+                        'DELETE /api/v2/backup-destinations/:id',
                         { expected: selected.destination },
-                        signal,
+                        { params: { id: selected.destination.id }, signal },
                       );
                     else if (operation)
-                      await api(`backup-operations/${operation.id}/close-pr`, 'POST', {}, signal);
+                      await call('POST /api/v2/backup-operations/:id/close-pr', undefined, {
+                        params: { id: operation.id },
+                        signal,
+                      });
                     setConfirmation(undefined);
                     setHistory(undefined);
                     await reload(signal);

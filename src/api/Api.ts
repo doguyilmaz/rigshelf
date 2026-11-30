@@ -2,6 +2,30 @@ import { Schema, SchemaTransformation } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from 'effect/http-api';
 import type { AiDraftView } from '../core/ai-assistance';
 import type { ObservedAiRoots } from '../core/ai-config-roots';
+import type {
+  applyMerge,
+  applyRestore,
+  BackupHistoryInput,
+  BackupInspectInput,
+  BackupRestoreReviewInput,
+  backupDestinations,
+  backupOperation,
+  backupOperations,
+  backupReview,
+  cancelOperation,
+  closePullRequest,
+  destinationHistory,
+  inspectChange,
+  operationStatus,
+  retryOperation,
+  reviewDestination,
+  reviewMerge,
+  reviewRestore,
+  saveDestination,
+  syncReview,
+  testDestination,
+} from '../core/backup-commands';
+import type { BackupReview } from '../core/backup-review';
 import type { ConnectionInput, ConnectionSettings } from '../core/connection';
 import type { Discovery } from '../core/discovery';
 import type {
@@ -670,6 +694,116 @@ export class MachinesGroup extends HttpApiGroup.make('machines').add(
   }),
 ) {}
 
+const DestinationParams = { id: RecordId };
+const ReviewParams = { id: Schema.String.check(Schema.isMaxLength(64)) };
+
+/**
+ * Remote backups: destinations, reviewed uploads, restores and merges. Every write follows a
+ * review the person saw.
+ */
+export class BackupsGroup extends HttpApiGroup.make('backups').add(
+  HttpApiEndpoint.post('reviewLocal', '/backup-review', {
+    success: Validated<BackupReview>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('destinations', '/backup-destinations', {
+    success: Validated<Awaited<ReturnType<typeof backupDestinations>>>(),
+  }),
+  HttpApiEndpoint.post('saveDestination', '/backup-destinations', {
+    payload: Validated<{ value: unknown; expected?: unknown }>(),
+    success: Validated<Awaited<ReturnType<typeof saveDestination>>>(),
+    error: [BadRequest, Conflict],
+  }),
+  HttpApiEndpoint.delete('removeDestination', '/backup-destinations/:id', {
+    params: DestinationParams,
+    payload: Validated<{ expected: unknown }>(),
+    success: Removed,
+    error: [BadRequest, Conflict],
+  }),
+  HttpApiEndpoint.post('testDestination', '/backup-destinations/:id/test', {
+    params: DestinationParams,
+    success: Validated<Awaited<ReturnType<typeof testDestination>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('reviewDestination', '/backup-destinations/:id/review', {
+    params: DestinationParams,
+    success: Validated<Awaited<ReturnType<typeof reviewDestination>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('history', '/backup-destinations/:id/history', {
+    params: DestinationParams,
+    payload: Validated<BackupHistoryInput>(),
+    success: Validated<Awaited<ReturnType<typeof destinationHistory>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('reviewRestore', '/backup-destinations/:id/restore-review', {
+    params: DestinationParams,
+    payload: Validated<BackupRestoreReviewInput>(),
+    success: Validated<Awaited<ReturnType<typeof reviewRestore>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('inspect', '/backup-destinations/:id/inspect', {
+    params: DestinationParams,
+    payload: Validated<BackupInspectInput>(),
+    success: Validated<Awaited<ReturnType<typeof inspectChange>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('review', '/backup-reviews/:id', {
+    params: ReviewParams,
+    success: Validated<Awaited<ReturnType<typeof backupReview>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('sync', '/backup-reviews/:id/sync', {
+    params: ReviewParams,
+    success: Validated<Awaited<ReturnType<typeof syncReview>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('operations', '/backup-operations', {
+    success: Validated<Awaited<ReturnType<typeof backupOperations>>>(),
+  }),
+  HttpApiEndpoint.get('operation', '/backup-operations/:id', {
+    params: ReviewParams,
+    success: Validated<Awaited<ReturnType<typeof backupOperation>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('retry', '/backup-operations/:id/retry', {
+    params: ReviewParams,
+    payload: Validated<{ acknowledgeFrozen: true }>(),
+    success: Validated<Awaited<ReturnType<typeof retryOperation>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('status', '/backup-operations/:id/status', {
+    params: ReviewParams,
+    success: Validated<Awaited<ReturnType<typeof operationStatus>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('cancel', '/backup-operations/:id/cancel', {
+    params: ReviewParams,
+    success: Validated<Awaited<ReturnType<typeof cancelOperation>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('reviewMerge', '/backup-operations/:id/merge-review', {
+    params: ReviewParams,
+    success: Validated<Awaited<ReturnType<typeof reviewMerge>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('closePullRequest', '/backup-operations/:id/close-pr', {
+    params: ReviewParams,
+    success: Validated<Awaited<ReturnType<typeof closePullRequest>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('applyMerge', '/backup-merge-reviews/:id/apply', {
+    params: ReviewParams,
+    success: Validated<Awaited<ReturnType<typeof applyMerge>>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.post('applyRestore', '/backup-restore-reviews/:id/apply', {
+    params: ReviewParams,
+    success: Validated<Awaited<ReturnType<typeof applyRestore>>>(),
+    error: BadRequest,
+  }),
+) {}
+
 export class Api extends HttpApi.make('rigshelf')
   .add(SystemGroup)
   .add(ReportsGroup)
@@ -690,4 +824,5 @@ export class Api extends HttpApi.make('rigshelf')
   .add(SetupGroup)
   .add(AiDraftsGroup)
   .add(MachinesGroup)
+  .add(BackupsGroup)
   .prefix('/api/v2') {}

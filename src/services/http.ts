@@ -3,6 +3,7 @@ import { HttpRouter, HttpServer } from 'effect/http';
 import { HttpApi, HttpApiBuilder } from 'effect/http-api';
 import { Api } from '../api/Api';
 import { ChatInput } from '../api/schemas';
+import type { BackupTransportFactory } from '../core/backup-transport';
 import type { MachineAccess as MachineAccessOptions } from '../core/machine-routes';
 import type { Store } from '../core/store';
 import type { AiDriver } from '../platform/ai-runner';
@@ -12,6 +13,7 @@ import { Assistant, type ChatRequest } from './ai/Assistant';
 import { DraftDriver } from './ai/DraftDriver';
 import { Embeddings } from './ai/Embeddings';
 import { ApiHandlers } from './api-handlers';
+import { BackupTransport } from './BackupTransport';
 import { Catalog } from './Catalog';
 import { ChangeFeed } from './ChangeFeed';
 import { Documents } from './Documents';
@@ -41,6 +43,7 @@ export function createServices(
     secrets?: Layer.Layer<Secrets>;
     aiDriver?: AiDriver;
     machineAccess?: MachineAccessOptions;
+    backupTransport?: BackupTransportFactory;
   } = {},
 ) {
   const layer = Assistant.layer.pipe(
@@ -63,6 +66,11 @@ export function createServices(
     ),
     Layer.provideMerge(
       options.machineAccess ? Layer.succeed(MachineAccess, options.machineAccess) : Layer.empty,
+    ),
+    Layer.provideMerge(
+      options.backupTransport
+        ? Layer.succeed(BackupTransport, options.backupTransport)
+        : Layer.empty,
     ),
   );
   const runtime = ManagedRuntime.make(layer);

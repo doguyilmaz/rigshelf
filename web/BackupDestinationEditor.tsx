@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { BackupDestination } from '../src/core/backup-destinations';
-import { api } from './api';
+import { call } from './app/client';
 import { Button, CopyButton, Modal, Notice, Spinner } from './components';
 import { useDraftGuard } from './drafts';
 import { t } from './i18n';
@@ -93,7 +93,7 @@ export function BackupDestinationEditor({
               sessionTokenEnv,
               privateBucketConfirmed: confirmed,
             };
-      const saved = await api<BackupDestination>('backup-destinations', 'POST', {
+      const saved = await call('POST /api/v2/backup-destinations', {
         value,
         expected: initial,
       });

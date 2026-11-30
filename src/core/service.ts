@@ -1,8 +1,5 @@
-import { z } from 'zod';
 import type { AiDriver } from '../platform/ai-runner';
 import type { AiFileInventory } from './ai-files';
-import { reviewBackup } from './backup-review';
-import { backupRoute } from './backup-routes';
 import type { BackupTransportFactory } from './backup-transport';
 import { guidanceFindings } from './guidance';
 import type { RemoteRunner } from './machine-ssh';
@@ -59,8 +56,8 @@ export async function route(
   store: Store,
   method: string,
   path: string,
-  input: unknown,
-  options: {
+  _input: unknown,
+  _options: {
     aiDriver?: AiDriver;
     signal?: AbortSignal;
     backupTransport?: BackupTransportFactory;
@@ -76,23 +73,9 @@ export async function route(
     throw new Error('Invalid API route.');
   const [resource, id, _action] = segments;
   if (id) RecordIdSchema.parse(id);
-  if (
-    [
-      'backup-destinations',
-      'backup-reviews',
-      'backup-operations',
-      'backup-merge-reviews',
-      'backup-restore-reviews',
-    ].includes(resource)
-  )
-    return backupRoute(store, method, segments, input, options);
   if (segments[3]) throw new Error('Invalid API route.');
   if (method === 'GET' && resource === 'state' && id === 'catalog' && segments.length === 2)
     return catalogState(store);
   if (method === 'GET' && resource === 'state' && !id) return state(store);
-  if (method === 'POST' && resource === 'backup-review' && !id) {
-    z.object({}).strict().parse(input);
-    return reviewBackup(store);
-  }
   throw new Error('Unknown operation');
 }
