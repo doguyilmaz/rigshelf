@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Types } from 'effect';
 import type { Entry, Installation, Project, Source } from '../core/model';
@@ -134,29 +134,54 @@ export function groupState(group: UpdateGroup): InstallState {
   return 'unknown';
 }
 
+const MAX_LOCK_BYTES = 1024 * 1024;
+
 /** `skills-lock.json` in a project names the repository each installed Skill came from. */
 export function lockEvidence(
   projects: Project[],
   installations: Installation[],
 ): Map<string, string> {
-  const lockByProject = new Map<string, Record<string, string>>();
-  for (const project of projects) {
-    try {
-      const raw = readFileSync(join(project.path, 'skills-lock.json'), 'utf8');
-      if (raw.length > 1024 * 1024) continue;
-      const skills =
-        (JSON.parse(raw) as { skills?: Record<string, { source?: unknown }> }).skills ?? {};
-      const map: Record<string, string> = {};
-      for (const [name, value] of Object.entries(skills))
-        if (typeof value?.source === 'string') map[name] = value.source.toLowerCase();
-      lockByProject.set(project.id, map);
-    } catch {}
+  const byProject = new Map<string, Installation[]>();
+  for (const installation of installations) {
+    if (!installation.projectId || installation.plugin || installation.storage === 'plugin-cache')
+      continue;
+    const group = byProject.get(installation.projectId) ?? [];
+    group.push(installation);
+    byProject.set(installation.projectId, group);
   }
   const repos = new Map<string, string>();
-  for (const installation of installations) {
-    const map = installation.projectId ? lockByProject.get(installation.projectId) : undefined;
-    const name = installation.path.split('/').at(-1);
-    if (map && name && map[name]) repos.set(installation.path, map[name]);
+  for (const project of projects) {
+    const copies = byProject.get(project.id);
+    if (!copies) continue;
+    let fd: number | undefined;
+    try {
+      fd = openSync(
+        join(project.path, 'skills-lock.json'),
+        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+      );
+      const info = fstatSync(fd);
+      if (!info.isFile() || info.nlink !== 1 || info.size > MAX_LOCK_BYTES) continue;
+      const bytes = Buffer.alloc(info.size + 1);
+      let length = 0;
+      while (length < bytes.length) {
+        const count = readSync(fd, bytes, length, bytes.length - length, null);
+        if (!count) break;
+        length += count;
+      }
+      if (length !== info.size) continue;
+      const skills = JSON.parse(bytes.toString('utf8', 0, length))?.skills;
+      if (!skills || typeof skills !== 'object' || Array.isArray(skills)) continue;
+      for (const copy of copies) {
+        const name = copy.path.split('/').at(-1);
+        if (!name || !Object.hasOwn(skills, name)) continue;
+        const source = skills[name]?.source;
+        if (typeof source === 'string') repos.set(copy.path, source.toLowerCase());
+      }
+    } catch {
+      // Missing or unreadable locks supply no upstream evidence.
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
   }
   return repos;
 }

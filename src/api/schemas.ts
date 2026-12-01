@@ -179,6 +179,7 @@ export const AssetQueryParams = Schema.Struct({
   state: Schema.optional(Schema.Literals(['all', 'current', 'update', 'edited', 'unknown'])),
   archived: Schema.optional(Flag),
   bundled: Schema.optional(Flag),
+  kitEligible: Schema.optional(Flag),
   offset: Schema.optional(Schema.NumberFromString),
   limit: Schema.optional(Schema.NumberFromString),
 });
@@ -302,11 +303,18 @@ export const UpdateReceipt = Schema.Struct({
   items: Schema.Array(
     Schema.Struct({
       path: Schema.String,
+      directoryIdentity: Schema.optional(Schema.String),
       entryBefore: Schema.String,
       entryAfter: Schema.String,
       changes: Schema.Array(FileChange),
       /** The project's `skills-lock.json` before its entry for this Skill was brought up to date. */
-      lockBefore: Schema.optional(Schema.Struct({ path: Schema.String, text: Schema.String })),
+      lockBefore: Schema.optional(
+        Schema.Struct({
+          path: Schema.String,
+          text: Schema.String,
+          afterHash: Schema.optional(Schema.String),
+        }),
+      ),
     }),
   ),
   /** Copies that could not be updated; the others in the batch are kept and can be undone. */
@@ -336,7 +344,10 @@ export const UpdateDiff = Schema.Struct({
   name: Schema.String,
   state: InstallState,
   files: Schema.Array(
-    Schema.Struct({ file: Schema.String, status: Schema.Literals(['added', 'changed', 'same']) }),
+    Schema.Struct({
+      file: Schema.String,
+      status: Schema.Literals(['added', 'changed', 'removed', 'same']),
+    }),
   ),
   hunks: Schema.Array(DiffHunk),
 });

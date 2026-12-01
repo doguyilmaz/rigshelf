@@ -33,6 +33,14 @@ A package command such as `bunx package@latest` is not an immutable release pin.
 
 A source path can move or disappear. Keep the historical Snapshot and report the missing path. A matching name alone is not enough to attribute different upstream content to it. The source editor supports correcting relationships after review.
 
+## Check a package version
+
+Open the Overview of an MCP definition using a direct `npx` or `bunx` npm package, or an npm-backed OpenCode Plugin. **Check … on npm** sends the displayed package name to the public npm registry. The result shows the saved definition's requested version and the version currently tagged `latest`. This lookup runs on demand for unversioned packages, exact versions and the `latest` tag. A remote MCP endpoint, a local command or a private registry needs its own version evidence. See the [npm registry API](https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md).
+
+## Review and undo a Skill update
+
+Before replacing files, Rigshelf compares the installed bundle with its scanned Snapshot, including executable flags. If it changed since the scan, scan again and review the local edits. The file list in the diff includes removals. Undo checks the installation, updated files and project lock before restoring a receipt. A conflicting later edit stops undo and preserves the working copy.
+
 ## Preserve your catalog
 
 Before broad maintenance, stop all workbenches and copy the `library` folder. Keep the backup private and outside public source. Portable library exports intentionally omit project state and rollback preimages; see [data ownership](DATA.md).

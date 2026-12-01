@@ -140,7 +140,7 @@ Status: `keep` (engine unchanged, UI moved), `new` (added by the redesign), `tod
 
 Open items:
 
-- `/api/state` is split: the catalog part (entries, installations, global AI files) comes from `/api/state/catalog` with an ETag, so a refresh re-downloads it only after a change (2.8 MB / 526 ms → 488 KB / 32 ms plus a 304 on the owner's catalog). Moving the remaining legacy pages (Setup, Projects, Sources, Directives) to per-resource queries would remove the rest.
+- Inbox and Library lists use resource queries and fetch the full catalog only when opening a reader or editor that requires it. Setup loads on the first visit and keeps its draft across navigation. During scans the shell polls the progress endpoint. Setup, Projects, Sources and Directives still consume shared workbench state. Moving these readers to dedicated queries remains open.
 - Grok, Kiro and Gemini CLI runners have not answered a live prompt on the development machine: Grok returned 402 (no credits), Kiro reported its monthly quota as used up, and Gemini CLI is not installed. Grok and Kiro accepted the runner's flags and reached their services; their tool-denial flags are documented behavior only.
 - The first upstream check imports every tracked Skill folder once (about two minutes and 17 MB for 41 sources on the owner's catalog); later checks skip unchanged folders.
 - Skill names follow the Agent Skills rule (lowercase ASCII with hyphens), so non-Latin names are transliterated or become `untitled`.

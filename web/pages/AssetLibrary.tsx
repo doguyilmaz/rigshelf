@@ -2,13 +2,13 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import { Plus, RefreshCw } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
+import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { attachForAssistant } from '../assistant/attach';
 import { Button, Modal, SearchBox, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
-import type { PageProps } from '../main';
 import { Select } from '../Select';
 import { AddToKitDialog } from './AddToKitDialog';
 import { AssetRow, kindLabels } from './AssetRow';
@@ -52,7 +52,15 @@ const PAGE = 60;
 
 function storedFilters(): Filters {
   try {
-    return { ...initialFilters, ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') };
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    return {
+      kind: kindOrder.includes(raw.kind) ? raw.kind : 'all',
+      scope: ['global', 'project', 'library'].includes(raw.scope) ? raw.scope : 'all',
+      shelf: typeof raw.shelf === 'string' && raw.shelf ? raw.shelf : 'all',
+      q: typeof raw.q === 'string' ? raw.q : '',
+      project: typeof raw.project === 'string' ? raw.project : '',
+      bundled: raw.bundled === true,
+    };
   } catch {
     return initialFilters;
   }
@@ -72,7 +80,7 @@ const kindOrder: AssetKind[] = [
   'resource',
 ];
 
-export function AssetLibrary(props: PageProps): ReactNode {
+export function AssetLibrary(props: ShellProps): ReactNode {
   const { state, refresh, notify } = props;
   const [filters, setFilters] = useState<Filters>(storedFilters);
   const [query, setQuery] = useState(filters.q);
@@ -94,6 +102,17 @@ export function AssetLibrary(props: PageProps): ReactNode {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(filters));
     } catch {}
   }, [filters]);
+  const filtered = Boolean(
+    query ||
+      filters.project ||
+      filters.scope !== 'all' ||
+      filters.shelf !== 'all' ||
+      filters.kind !== 'all',
+  );
+  const clearFilters = () => {
+    setQuery('');
+    setFilters(initialFilters);
+  };
   const update = (patch: Partial<Filters>) => setFilters((value) => ({ ...value, ...patch }));
   const shelvesQuery = useQuery({
     queryKey: ['shelves'],
@@ -233,6 +252,24 @@ export function AssetLibrary(props: PageProps): ReactNode {
           {filters.project && (
             <UpdatesPanel projects={state.projects} notify={notify} projectId={filters.project} />
           )}
+          {assets.isSuccess && (
+            <div className="rs-result-bar">
+              <p className="rs-result-count">{countText(first?.total ?? 0, 'item')}</p>
+              <label className="rs-check">
+                <input
+                  type="checkbox"
+                  checked={filters.bundled}
+                  onChange={(event) => update({ bundled: event.target.checked })}
+                />
+                {t('Include files inside Plugins')}
+              </label>
+              {filtered && (
+                <Button variant="ghost" onClick={clearFilters}>
+                  {t('Clear filters')}
+                </Button>
+              )}
+            </div>
+          )}
           {assets.isPending ? (
             <Spinner text={t('Loading your library…')} />
           ) : assets.isError ? (
@@ -245,27 +282,13 @@ export function AssetLibrary(props: PageProps): ReactNode {
           ) : items.length === 0 ? (
             <div className="rs-empty">
               <p>
-                {filters.q || filters.kind !== 'all' || filters.shelf !== 'all'
+                {filtered
                   ? t('Nothing matches these filters.')
                   : t('Your library is empty. Scan your projects or add something from a link.')}
               </p>
-              <Button variant="secondary" onClick={() => setFilters({ ...initialFilters })}>
-                {t('Clear filters')}
-              </Button>
             </div>
           ) : (
             <>
-              <div className="rs-result-bar">
-                <p className="rs-result-count">{countText(first?.total ?? 0, 'item')}</p>
-                <label className="rs-check">
-                  <input
-                    type="checkbox"
-                    checked={filters.bundled}
-                    onChange={(event) => update({ bundled: event.target.checked })}
-                  />
-                  {t('Include files inside Plugins')}
-                </label>
-              </div>
               <ul className="rs-asset-list">
                 {items.map((asset) => (
                   <AssetRow
@@ -296,7 +319,11 @@ export function AssetLibrary(props: PageProps): ReactNode {
       <ModalPresence>
         {open?.entryId && (
           <Suspense fallback={null}>
-            <EntryDetail {...props} id={open.entryId} onClose={() => setOpen(undefined)} />
+            <CatalogPage shell={props}>
+              {(full) => (
+                <EntryDetail {...full} id={open.entryId!} onClose={() => setOpen(undefined)} />
+              )}
+            </CatalogPage>
           </Suspense>
         )}
       </ModalPresence>
@@ -366,15 +393,19 @@ export function AssetLibrary(props: PageProps): ReactNode {
       <ModalPresence>
         {adding && (
           <Suspense fallback={null}>
-            <AddToLibrary
-              {...props}
-              onClose={() => setAdding(false)}
-              onSourceAdded={() => {
-                setAdding(false);
-                props.navigate('sources');
-              }}
-              onEntryAdded={() => setAdding(false)}
-            />
+            <CatalogPage shell={props}>
+              {(full) => (
+                <AddToLibrary
+                  {...full}
+                  onClose={() => setAdding(false)}
+                  onSourceAdded={() => {
+                    setAdding(false);
+                    props.navigate('sources');
+                  }}
+                  onEntryAdded={() => setAdding(false)}
+                />
+              )}
+            </CatalogPage>
           </Suspense>
         )}
       </ModalPresence>

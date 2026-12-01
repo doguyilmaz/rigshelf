@@ -117,6 +117,28 @@ test('refuses to overwrite a locally edited copy unless confirmed, and shows the
   expect(await readFile(join(editedPath, 'SKILL.md'), 'utf8')).toBe(skill('2'));
 });
 
+test('applying a stale scan and undoing over a later edit preserve the working files', async () => {
+  const { runtime, outdatedPath, data, older } = await setup();
+  const path = join(outdatedPath, 'SKILL.md');
+  await writeFile(path, 'new local draft');
+  const failed = await runtime.runPromise(
+    Updates.use((updates) => updates.apply([outdatedPath], { force: true })),
+  );
+  expect(failed.failed?.[0]?.error).toContain('changed since the scan');
+  expect(failed.items).toHaveLength(0);
+  expect(await readFile(path, 'utf8')).toBe('new local draft');
+  expect(data.store.installations().find((install) => install.path === outdatedPath)?.entryId).toBe(
+    older.id,
+  );
+  await writeFile(path, skill('1'));
+  const receipt = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
+  await writeFile(path, 'later local draft');
+  await expect(
+    runtime.runPromise(Updates.use((updates) => updates.undo(receipt.id))),
+  ).rejects.toThrow('since been edited');
+  expect(await readFile(path, 'utf8')).toBe('later local draft');
+});
+
 test('saves the update policy and counts installed copies per state', async () => {
   const { runtime } = await setup();
   const policy = await runtime.runPromise(
@@ -168,6 +190,18 @@ test('keeps a skills CLI lock entry in step with the update and restores it on u
     JSON.parse(lock).skills['demo-a'].computedHash,
   );
   expect(updated.skills['demo-a'].skillPath).toBe('skills/demo/SKILL.md');
+  const updatedText = await readFile(lockPath, 'utf8');
+  await writeFile(lockPath, `${updatedText} `);
+  await expect(
+    runtime.runPromise(Updates.use((updates) => updates.undo(receipt.id))),
+  ).rejects.toThrow('project lock changed');
+  expect(await readFile(join(outdatedPath, 'SKILL.md'), 'utf8')).toBe(skill('2'));
+  await writeFile(lockPath, updatedText);
+  // Receipts from earlier releases predate lock hashes.
+  const legacy = structuredClone(receipt);
+  const legacyLock = legacy.items[0]?.lockBefore;
+  if (legacyLock) Reflect.deleteProperty(legacyLock, 'afterHash');
+  data.store.put('update-receipt', legacy);
   await runtime.runPromise(Updates.use((updates) => updates.undo(receipt.id)));
   expect(await readFile(lockPath, 'utf8')).toBe(lock);
 });

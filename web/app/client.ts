@@ -79,6 +79,7 @@ export async function call<R extends Route>(
 
 /** Queries that read catalog contents; provider, model and settings queries are left alone. */
 const catalogKeys = new Set([
+  'workbench-catalog',
   'assets',
   'asset',
   'inbox',
@@ -86,6 +87,7 @@ const catalogKeys = new Set([
   'update-diff',
   'kits',
   'kit-items',
+  'kit-add-search',
   'reports',
   'health',
   'document',

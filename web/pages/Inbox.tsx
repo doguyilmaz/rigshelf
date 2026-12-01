@@ -3,11 +3,11 @@ import { CheckCheck, FolderPlus, Link2, MessageSquare, RefreshCw } from 'lucide-
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
 import { shortPath } from '../api';
+import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call, invalidateCatalog } from '../app/client';
-import { Button, Spinner } from '../components';
+import { Button, Modal, Spinner } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
-import type { PageProps } from '../main';
 import { AssetRow, kindNames } from './AssetRow';
 import { HealthPanel } from './HealthPanel';
 import { UpdatesPanel } from './UpdatesPanel';
@@ -25,6 +25,10 @@ const AddToLibrary = lazy(() =>
   import('./Library').then((module) => ({ default: module.AddToLibrary })),
 );
 
+const RuleEditor = lazy(() =>
+  import('./Directives').then((module) => ({ default: module.RuleEditor })),
+);
+
 function Section({
   title,
   items,
@@ -33,7 +37,7 @@ function Section({
 }: {
   title: string;
   items: readonly AssetSummary[];
-  projects: PageProps['state']['projects'];
+  projects: ShellProps['state']['projects'];
   onOpen: (asset: AssetSummary) => void;
 }): ReactNode {
   if (!items.length) return null;
@@ -51,7 +55,7 @@ function Section({
   );
 }
 
-export function Inbox(props: PageProps): ReactNode {
+export function Inbox(props: ShellProps): ReactNode {
   const { state, notify, navigate, refresh } = props;
   const [open, setOpen] = useState<AssetSummary>();
   const [adding, setAdding] = useState(false);
@@ -66,6 +70,7 @@ export function Inbox(props: PageProps): ReactNode {
   const seen = useMutation({
     mutationFn: () => call('POST /api/v2/inbox/seen'),
     onSuccess: () => invalidateCatalog(),
+    onError: (error) => notify(error.message, true),
   });
   const scan = async () => {
     try {
@@ -76,6 +81,7 @@ export function Inbox(props: PageProps): ReactNode {
       notify(error instanceof Error ? error.message : 'Scan failed', true);
     }
   };
+  const openRule = open?.ruleId ? state.rules.find((rule) => rule.id === open.ruleId) : undefined;
   const data = inbox.data;
   const total = data ? data.counts.added + data.counts.changed + data.counts.removed : 0;
   return (
@@ -203,9 +209,22 @@ export function Inbox(props: PageProps): ReactNode {
         </>
       )}
       <ModalPresence>
+        {openRule && (
+          <Modal title={openRule.name} wide onClose={() => setOpen(undefined)}>
+            <Suspense fallback={<Spinner />}>
+              <RuleEditor {...props} rule={openRule} onRemove={() => setOpen(undefined)} />
+            </Suspense>
+          </Modal>
+        )}
+      </ModalPresence>
+      <ModalPresence>
         {open?.entryId && (
           <Suspense fallback={null}>
-            <EntryDetail {...props} id={open.entryId} onClose={() => setOpen(undefined)} />
+            <CatalogPage shell={props}>
+              {(full) => (
+                <EntryDetail {...full} id={open.entryId!} onClose={() => setOpen(undefined)} />
+              )}
+            </CatalogPage>
           </Suspense>
         )}
       </ModalPresence>
@@ -233,15 +252,19 @@ export function Inbox(props: PageProps): ReactNode {
       <ModalPresence>
         {adding && (
           <Suspense fallback={null}>
-            <AddToLibrary
-              {...props}
-              onClose={() => setAdding(false)}
-              onSourceAdded={() => {
-                setAdding(false);
-                navigate('sources');
-              }}
-              onEntryAdded={() => setAdding(false)}
-            />
+            <CatalogPage shell={props}>
+              {(full) => (
+                <AddToLibrary
+                  {...full}
+                  onClose={() => setAdding(false)}
+                  onSourceAdded={() => {
+                    setAdding(false);
+                    navigate('sources');
+                  }}
+                  onEntryAdded={() => setAdding(false)}
+                />
+              )}
+            </CatalogPage>
           </Suspense>
         )}
       </ModalPresence>

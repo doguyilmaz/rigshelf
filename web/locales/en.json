@@ -1,4 +1,6 @@
 {
+  "Check {{name}} on npm": "Check {{name}} on npm",
+  "Definition requests {{requested}}. npm latest is {{latest}}.": "Definition requests {{requested}}. npm latest is {{latest}}.",
   ", and": ", and",
   ". Cycles are rejected.": ". Cycles are rejected.",
   ". Other skills from the same source are available below.": ". Other skills from the same source are available below.",

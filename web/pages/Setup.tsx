@@ -43,7 +43,12 @@ export function Setup(props: SetupProps): ReactNode {
     if (!requested || requested.sequence === consumedEntry.current) return;
     consumedEntry.current = requested.sequence;
     const entry = state.entries.find((item) => item.id === requested.entryId);
-    if (!current || projectId !== requested.projectId || !entry) {
+    if (
+      !current ||
+      projectId !== requested.projectId ||
+      !entry ||
+      !['skill', 'mcp'].includes(entry.kind)
+    ) {
       props.notify(
         t('The project or Snapshot changed. Inspect the current kit before adding this item.'),
         true,

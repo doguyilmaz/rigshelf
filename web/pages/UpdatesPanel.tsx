@@ -52,7 +52,15 @@ function DiffView({
               .map((file) => (
                 <li key={file.file}>
                   <code>{file.file}</code>{' '}
-                  <small>{t(file.status === 'added' ? 'new file' : 'changed')}</small>
+                  <small>
+                    {t(
+                      file.status === 'added'
+                        ? 'new file'
+                        : file.status === 'removed'
+                          ? 'Removed'
+                          : 'changed',
+                    )}
+                  </small>
                 </li>
               ))}
           </ul>

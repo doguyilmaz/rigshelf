@@ -87,9 +87,11 @@ export function libraryItems(state: LibraryInput, status: LibraryFilters['status
         (Date.parse(right.updatedAt) || 0) - (Date.parse(left.updatedAt) || 0) ||
         left.id.localeCompare(right.id),
     );
-    const entry = versions.find(
-      (value) => status === 'all' || (status === 'archived' ? value.archived : !value.archived),
-    );
+    const entry =
+      status === 'archived'
+        ? versions.find((value) => value.archived)
+        : (versions.find((value) => !value.archived) ??
+          (status === 'all' ? versions[0] : undefined));
     if (!entry) continue;
     const source = sources.get(entry.sourceId);
     const classification = classifyEntry(entry);

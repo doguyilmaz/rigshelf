@@ -20,6 +20,7 @@ export interface AssetQuery {
   state?: InstallState | 'all';
   archived?: boolean;
   bundled?: boolean;
+  kitEligible?: boolean;
   offset?: number;
   limit?: number;
 }

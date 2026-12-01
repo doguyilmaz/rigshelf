@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, symlink, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Layer, ManagedRuntime } from 'effect';
 import { saveSkill, snapshotDigest } from '../src/core/ingest';
@@ -7,7 +7,7 @@ import type { Project, Source } from '../src/core/model';
 import { Catalog } from '../src/services/Catalog';
 import { Secrets } from '../src/services/Secrets';
 import { Updates } from '../src/services/Updates';
-import { updateGroups } from '../src/services/update-status';
+import { lockEvidence, updateGroups } from '../src/services/update-status';
 import { fixture, setUpdatedAt } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -223,4 +223,31 @@ test('after an update a fresh scan sees the copy as current', async () => {
   expect(
     all.flatMap((group) => group.installs).find((install) => install.path === folder)?.state,
   ).toBe('current');
+});
+
+test('only a bounded regular project lock supplies upstream evidence', async () => {
+  const { data, fromAlice } = await setup();
+  const project: Project = {
+    id: 'app',
+    path: data.project,
+    name: 'App',
+    stacks: [],
+    dependencies: [],
+    providers: [],
+    documents: [],
+    detectedAt: '',
+    requirements: '',
+  };
+  const lockPath = join(data.project, 'skills-lock.json');
+  const raw = JSON.stringify({ skills: { 'shared-name': { source: 'Alice/Skills' } } });
+  const evidence = () => lockEvidence([project], data.store.installations()).get(fromAlice);
+  await writeFile(lockPath, raw);
+  expect(evidence()).toBe('alice/skills');
+  await writeFile(lockPath, raw + ' '.repeat(1024 * 1024));
+  expect(evidence()).toBeUndefined();
+  const otherPath = join(data.root, 'other-lock');
+  await writeFile(otherPath, raw);
+  await unlink(lockPath);
+  await symlink(otherPath, lockPath);
+  expect(evidence()).toBeUndefined();
 });

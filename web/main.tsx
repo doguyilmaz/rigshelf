@@ -3,8 +3,9 @@ import { ArrowUpRight, Check, FolderOpen, Settings2, X } from 'lucide-react';
 import React, { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { brand } from '../src/core/brand';
-import { type AppState, api, catalogState } from './api';
-import { invalidateCatalog, queryClient } from './app/client';
+import { type AppState, api } from './api';
+import { CatalogPage, type ShellProps, type ShellState } from './app/CatalogPage';
+import { call, invalidateCatalog, queryClient } from './app/client';
 import { navigation, Sidebar } from './app/Sidebar';
 import { applyAppearance } from './app/theme';
 import { BrandMark } from './BrandMark';
@@ -50,7 +51,8 @@ const Machines = lazy(() =>
   import('./pages/Machines').then((module) => ({ default: module.Machines })),
 );
 
-import { Setup } from './pages/Setup';
+const Setup = lazy(() => import('./pages/Setup').then((module) => ({ default: module.Setup })));
+
 import './styles.css';
 import './neutral.css';
 import './experience.css';
@@ -125,8 +127,12 @@ function App(): ReactNode {
     document.documentElement.lang = locale;
     document.title = `${brand.name} — ${t('Project workbench')}`;
   }, [locale]);
-  const [state, setState] = useState<AppState>();
+  const [state, setState] = useState<ShellState>();
   const [page, setPage] = useState<Page>(initialPage);
+  const [visitedSetup, setVisitedSetup] = useState(page === 'setup');
+  useEffect(() => {
+    if (page === 'setup') setVisitedSetup(true);
+  }, [page]);
   const [error, setError] = useState('');
   const [toast, setToast] = useState<{ text: string; error: boolean }>();
   const [palette, setPalette] = useState(false);
@@ -150,15 +156,11 @@ function App(): ReactNode {
     return () => window.removeEventListener('rigshelf-discard', handle);
   }, []);
   const refresh = useCallback(async () => {
-    const [core, catalog] = await Promise.all([
-      api<Omit<AppState, keyof Awaited<ReturnType<typeof catalogState>>>>('state'),
-      catalogState(),
-    ]);
-    const data: AppState = { ...core, ...catalog };
+    const data = await api<ShellState>('state');
     setState(data);
     setError('');
     // While a scan runs, state is polled every 1.5s; refresh the catalog views once it ends.
-    if (data.scan.state !== 'running') void invalidateCatalog();
+    if (data.scan.state !== 'running') await invalidateCatalog();
   }, []);
   const notify = useCallback(
     (text: string, isError = false) => setToast({ text, error: isError }),
@@ -203,11 +205,29 @@ function App(): ReactNode {
   }, []);
   useEffect(() => {
     if (state?.scan.state !== 'running') return;
-    const timer = setInterval(
-      () => void refresh().catch((failure) => notify(failure.message, true)),
-      1500,
-    );
-    return () => clearInterval(timer);
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const scan = await call('GET /api/v2/scan', undefined, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (scan.state === 'running') {
+          setState((current) => current && { ...current, scan });
+        } else {
+          await refresh();
+          return;
+        }
+      } catch (failure) {
+        if (controller.signal.aborted) return;
+        notify(failure instanceof Error ? failure.message : String(failure), true);
+      }
+      if (!controller.signal.aborted) timer = setTimeout(poll, 1500);
+    };
+    timer = setTimeout(poll, 1500);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [state?.scan.state, refresh, notify]);
   const showPage = (next: Page) => {
     history.pushState(null, '', `#${next}`);
@@ -250,8 +270,7 @@ function App(): ReactNode {
       </div>
     );
   const addToKit = (entryId: string) => {
-    const entry = state.entries.find((item) => item.id === entryId);
-    if (!currentProject || !entry || !['skill', 'mcp'].includes(entry.kind)) return;
+    if (!currentProject) return;
     requestDiscard(() => {
       setEntryRequest((previous) => ({
         sequence: (previous?.sequence || 0) + 1,
@@ -261,7 +280,7 @@ function App(): ReactNode {
       showPage('setup');
     });
   };
-  const props: PageProps = {
+  const props: ShellProps = {
     state,
     refresh,
     notify,
@@ -288,27 +307,44 @@ function App(): ReactNode {
         )}
         <main>
           <div hidden={page !== 'setup'}>
-            <Setup
-              {...props}
-              initialPath={projectPath}
-              initialRequest={projectRequest}
-              active={page === 'setup'}
-              onCurrentProjectChange={setCurrentProject}
-              entryRequest={entryRequest}
-            />
+            {(page === 'setup' || visitedSetup) && (
+              <Suspense fallback={<Spinner text={t('Loading page…')} />}>
+                <CatalogPage shell={props}>
+                  {(full) => (
+                    <Setup
+                      {...full}
+                      initialPath={projectPath}
+                      initialRequest={projectRequest}
+                      active={page === 'setup'}
+                      onCurrentProjectChange={setCurrentProject}
+                      entryRequest={entryRequest}
+                    />
+                  )}
+                </CatalogPage>
+              </Suspense>
+            )}
           </div>
           <Suspense fallback={<Spinner text={t('Loading page…')} />}>
             {page === 'inbox' && <Inbox {...props} />}
             {page === 'library' && <AssetLibrary {...props} />}
-            {page === 'sources' && <Library {...props} />}
-            {page === 'assistant' && <Assistant {...props} />}
-            {page === 'projects' && <Projects {...props} />}{' '}
-            {page === 'presets' && <KitsHome {...props} />}{' '}
-            {page === 'directives' && <Directives {...props} />}{' '}
-            {page === 'settings' && <SettingsHome {...props} />}
-            {page === 'backups' && <Backups {...props} />}{' '}
-            {page === 'machines' && <Machines {...props} />}
-            {page === 'activity' && <Activity {...props} />}
+            {page !== 'inbox' && page !== 'library' && page !== 'setup' && (
+              <CatalogPage shell={props}>
+                {(full) => {
+                  const ActivePage = {
+                    sources: Library,
+                    assistant: Assistant,
+                    projects: Projects,
+                    presets: KitsHome,
+                    directives: Directives,
+                    settings: SettingsHome,
+                    backups: Backups,
+                    machines: Machines,
+                    activity: Activity,
+                  }[page];
+                  return <ActivePage {...full} />;
+                }}
+              </CatalogPage>
+            )}
           </Suspense>
         </main>
       </div>

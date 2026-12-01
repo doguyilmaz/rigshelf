@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { basename } from 'node:path';
 import { libraryItems } from '../core/library';
 import type { DocumentLocation, Entry, Installation, Project, Rule, Source } from '../core/model';
+import { usageLocations } from '../core/plugin-evidence';
 import { classifyEntry, foldSearch, technologies } from '../core/taxonomy';
 import type { AssetKind, AssetPage, AssetQuery, AssetScope, AssetSummary } from './asset-model';
 import { shelvesFor } from './shelves';
@@ -20,6 +21,7 @@ export interface IndexedAsset {
   summary: AssetSummary;
   search: string;
   location?: DocumentLocation;
+  installations?: Installation[];
 }
 
 const techLabels = new Map(technologies.map((item) => [item.id, item.label]));
@@ -70,7 +72,8 @@ function entryAssets(input: AssetIndexInput): IndexedAsset[] {
   return libraryItems(input, 'all').map((item) => {
     const { entry } = item;
     const described = classify(`${entry.name} ${entry.description}`, entry.tags);
-    const projectIds = [...new Set(item.locations.flatMap((location) => location.projectId ?? []))];
+    const installs = usageLocations(item.locations);
+    const projectIds = [...new Set(installs.flatMap((location) => location.projectId ?? []))];
     const summary: AssetSummary = {
       id: `entry:${item.key}`,
       kind: entry.kind as AssetKind,
@@ -84,13 +87,13 @@ function entryAssets(input: AssetIndexInput): IndexedAsset[] {
         url: item.source.url || undefined,
         type: item.source.type,
       },
-      scope: item.locations.some((location) => location.scope === 'global')
+      scope: installs.some((location) => location.scope === 'global')
         ? 'global'
         : projectIds.length
           ? 'project'
           : 'library',
       projectIds,
-      installCount: item.locations.length,
+      installCount: installs.length,
       versionCount: item.versions.length,
       entryId: entry.id,
       custom: entry.custom,
@@ -109,7 +112,12 @@ function entryAssets(input: AssetIndexInput): IndexedAsset[] {
           undefined,
         ),
     };
-    return { summary, search: searchText(summary) };
+    const paths = item.locations.map((location) => location.path).join(' ');
+    return {
+      summary,
+      installations: installs,
+      search: [searchText(summary), item.search, foldSearch(paths)].join(' '),
+    };
   });
 }
 
@@ -225,22 +233,32 @@ export function buildAssetIndex(input: AssetIndexInput): IndexedAsset[] {
 
 const MAX_PAGE = 200;
 
-function matches(asset: IndexedAsset, query: AssetQuery, terms: string[], skip?: 'kind' | 'shelf') {
+function matches(asset: IndexedAsset, query: AssetQuery, terms: string[]) {
   const item = asset.summary;
-  if (skip !== 'kind' && query.kind && query.kind !== 'all' && item.kind !== query.kind)
-    return false;
-  if (
-    skip !== 'shelf' &&
-    query.shelf &&
-    query.shelf !== 'all' &&
-    !item.shelves.includes(query.shelf)
-  )
+  if (query.kitEligible && (!item.entryId || (item.kind !== 'skill' && item.kind !== 'mcp')))
     return false;
   if (!query.archived && item.archived) return false;
   if (!query.bundled && item.bundled) return false;
-  if (query.project && !item.projectIds.includes(query.project)) return false;
-  if (query.provider && item.provider !== query.provider) return false;
-  if (query.scope && query.scope !== 'all' && item.scope !== query.scope) return false;
+  if (
+    asset.installations &&
+    (query.project || query.provider || (query.scope && query.scope !== 'all'))
+  ) {
+    if (query.scope === 'library') {
+      if (asset.installations.length || query.project || query.provider) return false;
+    } else if (
+      !asset.installations.some(
+        (location) =>
+          (!query.project || location.projectId === query.project) &&
+          (!query.provider || location.provider === query.provider) &&
+          (!query.scope || query.scope === 'all' || location.scope === query.scope),
+      )
+    )
+      return false;
+  } else {
+    if (query.project && !item.projectIds.includes(query.project)) return false;
+    if (query.provider && item.provider !== query.provider) return false;
+    if (query.scope && query.scope !== 'all' && item.scope !== query.scope) return false;
+  }
   if (query.state && query.state !== 'all' && item.state !== query.state) return false;
   return terms.every((term) => asset.search.includes(term));
 }
@@ -255,16 +273,22 @@ export function queryAssets(index: IndexedAsset[], query: AssetQuery): AssetPage
   const kinds: Record<string, number> = {};
   const shelfCounts: Record<string, number> = {};
   const items: AssetSummary[] = [];
+  let total = 0;
   for (const asset of index) {
-    if (matches(asset, query, terms, 'kind'))
-      kinds[asset.summary.kind] = (kinds[asset.summary.kind] ?? 0) + 1;
-    if (matches(asset, query, terms, 'shelf'))
-      for (const shelf of asset.summary.shelves) shelfCounts[shelf] = (shelfCounts[shelf] ?? 0) + 1;
-    if (matches(asset, query, terms)) items.push(asset.summary);
+    if (!matches(asset, query, terms)) continue;
+    const { kind, shelves } = asset.summary;
+    const matchKind = !query.kind || query.kind === 'all' || query.kind === kind;
+    const matchShelf = !query.shelf || query.shelf === 'all' || shelves.includes(query.shelf);
+    if (matchShelf) kinds[kind] = (kinds[kind] ?? 0) + 1;
+    if (matchKind) for (const shelf of shelves) shelfCounts[shelf] = (shelfCounts[shelf] ?? 0) + 1;
+    if (matchKind && matchShelf) {
+      if (total >= offset && items.length < limit) items.push(asset.summary);
+      total++;
+    }
   }
   return {
-    items: items.slice(offset, offset + limit),
-    total: items.length,
+    items,
+    total,
     offset,
     limit,
     counts: { kinds, shelves: shelfCounts },

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderPlus, Plus, X } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import type { KitSummary } from '../../src/services/Kits';
@@ -14,21 +14,39 @@ import { kindNames } from './AssetRow';
 
 const Presets = lazy(() => import('./Presets').then((module) => ({ default: module.Presets })));
 
-function AddItems({ kit, onClose }: { kit: KitSummary; onClose: () => void }): ReactNode {
+function AddItems({
+  kit,
+  pinned,
+  onClose,
+}: {
+  kit: KitSummary;
+  pinned: string[];
+  onClose: () => void;
+}): ReactNode {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
-  const results = useQuery({
-    queryKey: ['kit-add-search', query],
-    queryFn: ({ signal }) => call('GET /api/v2/assets', { q: query, limit: 20 }, { signal }),
-    enabled: query.trim().length > 1,
+  const results = useInfiniteQuery({
+    queryKey: ['kit-add-search', query.trim()],
+    queryFn: ({ signal, pageParam }) =>
+      call(
+        'GET /api/v2/assets',
+        { q: query.trim(), kitEligible: 'true', offset: pageParam, limit: 20 },
+        { signal },
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (last) =>
+      last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined,
   });
   const pin = useMutation({
     mutationFn: (entryId: string) => call('POST /api/v2/kit/pin', { id: kit.id, add: [entryId] }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['kit-items', kit.id] }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['kits'] }),
+        queryClient.invalidateQueries({ queryKey: ['kit-items'] }),
+      ]);
+    },
   });
-  const items = results.data?.items.filter(
-    (item) => item.entryId && (item.kind === 'skill' || item.kind === 'mcp'),
-  );
+  const items = results.data?.pages.flatMap((page) => page.items);
   return (
     <Modal title={t('Add to {{name}}', { name: kit.name })} onClose={onClose}>
       <SearchBox
@@ -45,14 +63,33 @@ function AddItems({ kit, onClose }: { kit: KitSummary; onClose: () => void }): R
             </span>
             <Button
               variant="secondary"
-              disabled={pin.isPending}
+              disabled={pin.isPending || pinned.includes(item.entryId ?? '')}
               onClick={() => item.entryId && pin.mutate(item.entryId)}
             >
-              {t('Add')}
+              {pinned.includes(item.entryId ?? '') ? t('Added') : t('Add')}
             </Button>
           </li>
         ))}
       </ul>
+      {results.isPending && <Spinner />}
+      {results.isError && (
+        <div role="alert">
+          <p>{results.error.message}</p>
+          <Button variant="secondary" onClick={() => void results.refetch()}>
+            {t('Try again')}
+          </Button>
+        </div>
+      )}
+      {results.isSuccess && !items?.length && <p>{t('No matching Skills or MCP servers.')}</p>}
+      {results.hasNextPage && (
+        <Button
+          variant="secondary"
+          disabled={results.isFetchingNextPage}
+          onClick={() => void results.fetchNextPage()}
+        >
+          {t('Show more')}
+        </Button>
+      )}
       {pin.isError && <p role="alert">{pin.error.message}</p>}
     </Modal>
   );
@@ -195,7 +232,13 @@ function KitDetail({ kit, onUse }: { kit: KitSummary; onUse: () => void }): Reac
         </ul>
       )}
       <ModalPresence>
-        {adding && <AddItems kit={kit} onClose={() => setAdding(false)} />}
+        {adding && (
+          <AddItems
+            kit={kit}
+            pinned={(items.data ?? []).filter((item) => item.pinned).map((item) => item.entryId)}
+            onClose={() => setAdding(false)}
+          />
+        )}
       </ModalPresence>
     </section>
   );
@@ -213,7 +256,7 @@ export function KitsHome(props: PageProps): ReactNode {
     staleTime: Infinity,
   });
   const list = (kits.data ?? []).filter((kit) => shelf === 'all' || kit.shelf === shelf);
-  const current = kits.data?.find((kit) => kit.id === selected) ?? list[0];
+  const current = list.find((kit) => kit.id === selected) ?? list[0];
   const counts = new Map<string, number>();
   for (const kit of kits.data ?? []) counts.set(kit.shelf, (counts.get(kit.shelf) ?? 0) + 1);
   return (

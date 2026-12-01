@@ -104,7 +104,7 @@ export function accessToken(): string {
   const incoming = parameters.get('access');
   if (incoming && /^[a-f0-9]{64}$/.test(incoming)) {
     sessionStorage.setItem('rigshelf-access', incoming);
-    history.replaceState(null, '', `${location.pathname}#setup`);
+    history.replaceState(null, '', `${location.pathname}#inbox`);
   }
   return sessionStorage.getItem('rigshelf-access') || '';
 }

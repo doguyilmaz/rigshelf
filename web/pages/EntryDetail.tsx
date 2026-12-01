@@ -1,6 +1,8 @@
+import { useMutation } from '@tanstack/react-query';
 import { Check, Copy, FileText, FolderOpen, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { Entry } from '../../src/core/model';
+import type { NpmReference } from '../../src/core/npm-release';
 import { pluginEvidenceLabels } from '../../src/core/plugin-evidence';
 import { isClassificationTag } from '../../src/core/taxonomy';
 import { AiAssist } from '../AiAssist';
@@ -27,9 +29,34 @@ import type { PageProps } from '../main';
 import { Select } from '../Select';
 
 interface Detail {
+  npm?: NpmReference;
   entry: Entry;
   files: { path: string; bytes: number; executable: boolean }[];
 }
+function PackageVersion({ id, reference }: { id: string; reference: NpmReference }): ReactNode {
+  const check = useMutation({
+    mutationFn: () =>
+      call('POST /api/v2/entries/:id/npm-version', { name: reference.name }, { params: { id } }),
+  });
+  return (
+    <div>
+      <Button variant="secondary" onClick={() => check.mutate()} disabled={check.isPending}>
+        {check.isPending ? <Spinner /> : <RefreshCw size={14} />}
+        {t('Check {{name}} on npm', { name: reference.name })}
+      </Button>
+      {check.data && (
+        <p role="status">
+          {t('Definition requests {{requested}}. npm latest is {{latest}}.', {
+            requested: reference.requested,
+            latest: check.data.latest,
+          })}
+        </p>
+      )}
+      {check.isError && <p role="alert">{check.error.message}</p>}
+    </div>
+  );
+}
+
 interface FileContent {
   path: string;
   text: string;
@@ -336,6 +363,7 @@ function EntryInspector({
       {tab === 'overview' && (
         <div className="detail-overview">
           <div className="editor-form">
+            {detail?.npm && <PackageVersion key={id} id={id} reference={detail.npm} />}
             {entry.plugin && (
               <Notice>
                 {t(

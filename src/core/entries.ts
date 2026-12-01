@@ -5,6 +5,7 @@ import { entryView } from './entry-view';
 import { createCustomSkill, importSkillDirectory } from './ingest';
 import { checkedMcpDefinition } from './mcp-definition';
 import { type Entry, McpSchema, RecordIdSchema, type Source } from './model';
+import { type NpmReference, npmReference } from './npm-release';
 import { hash, now, scanText, slug } from './safety';
 import { sanitizeMcp } from './scanner';
 import { reviseSkill } from './skill-revisions';
@@ -49,6 +50,7 @@ const FileRemoveSchema = z.object({ path: z.string().min(1).max(4096) });
 export type EntryView = ReturnType<typeof entryView>;
 export interface EntryDetail {
   entry: EntryView;
+  npm?: NpmReference;
   files: ReturnType<Store['fileMetadata']>;
 }
 
@@ -65,7 +67,8 @@ function editable(store: Store, id: string): void {
 
 export function entryDetail(store: Store, id: string): EntryDetail {
   const entry = existing(store, id, 'Snapshot no longer exists. Refresh the library.');
-  return { entry: entryView(entry), files: store.fileMetadata(entry.id) };
+  const npm = npmReference(entry);
+  return { entry: entryView(entry), files: store.fileMetadata(entry.id), ...(npm ? { npm } : {}) };
 }
 
 export function entryFile(store: Store, id: string, index: number) {

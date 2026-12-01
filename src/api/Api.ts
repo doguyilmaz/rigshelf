@@ -515,6 +515,12 @@ export class EntriesGroup extends HttpApiGroup.make('entries').add(
     success: Validated<EntryDetail>(),
     error: BadRequest,
   }),
+  HttpApiEndpoint.post('npmVersion', '/entries/:id/npm-version', {
+    params: EntryParams,
+    payload: Schema.Struct({ name: Schema.String.check(Schema.isMaxLength(214)) }),
+    success: Schema.Struct({ latest: Schema.String }),
+    error: BadRequest,
+  }),
   HttpApiEndpoint.patch('edit', '/entries/:id', {
     params: EntryParams,
     payload: Validated<EntryEdit>(),

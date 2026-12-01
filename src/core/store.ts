@@ -89,6 +89,7 @@ export class Store {
   private levelMark = 0;
   private seen = '';
   private revisionValue = 0;
+  private fingerprints = new Map<string, { revision: number; digest: string }>();
   private records = new Map<string, Map<string, string>>();
   private entryCache?: Map<string, string>;
   private installationCache?: Map<string, string>;
@@ -174,22 +175,31 @@ export class Store {
     return this.revisionValue;
   }
 
-  /** Count and size of entries, installations and the given record types; unrelated writes leave it alone. */
+  /** Content identity for the catalog views. Unrelated writes keep the same fingerprint. */
   fingerprint(types: readonly string[]): string {
-    const measure = (values: Iterable<string>) => {
-      let count = 0;
-      let bytes = 0;
-      for (const value of values) {
-        count++;
-        bytes += value.length;
+    this.open();
+    const revision = this.revision();
+    const key = JSON.stringify(types);
+    const cached = this.fingerprints.get(key);
+    if (!this.depth && cached?.revision === revision) return cached.digest;
+    const hash = createHash('sha256');
+    for (const group of [
+      this.entriesMap(),
+      this.installationsMap(),
+      ...types.map((type) => this.recordsOf(type)),
+    ]) {
+      hash.update(String(group.size)).update(':');
+      for (const id of [...group.keys()].sort()) {
+        const raw = group.get(id)!;
+        hash
+          .update(String(Buffer.byteLength(raw)))
+          .update(':')
+          .update(raw);
       }
-      return `${count}:${bytes}`;
-    };
-    return [
-      measure(this.entriesMap().values()),
-      measure(this.installationsMap().values()),
-      ...types.map((type) => measure(this.recordsOf(type).values())),
-    ].join('|');
+    }
+    const digest = hash.digest('hex');
+    if (!this.depth) this.fingerprints.set(key, { revision, digest });
+    return digest;
   }
 
   get<T>(type: string, id: string): T | undefined {
@@ -565,6 +575,7 @@ export class Store {
     this.seen = stamp;
   }
   private dropCaches(): void {
+    this.fingerprints.clear();
     this.records = new Map();
     this.entryCache = undefined;
     this.installationCache = undefined;

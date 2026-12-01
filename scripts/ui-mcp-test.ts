@@ -28,6 +28,10 @@ createMcpEntry(data.store, {
   name: 'fixture-tools',
   mcp: { transport: 'stdio', command: process.execPath, args: [script], env: {}, headers: {} },
 });
+const pkg = createMcpEntry(data.store, {
+  name: 'registry-fixture',
+  mcp: { transport: 'stdio', command: 'npx', args: ['-y', 'fixture-mcp@1.0.0'] },
+});
 const server = startServer(data.store, freePort(), { backgroundChecks: false });
 const browser = await chromium.launch();
 const errors: string[] = [];
@@ -56,6 +60,23 @@ try {
       .withTags(['wcag2a', 'wcag2aa'])
       .analyze();
     expect(audit.violations.map((item) => item.id)).toEqual([]);
+    await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+    let queries = 0;
+    await page.route('**/api/v2/entries/*/npm-version', async (route) => {
+      expect(new URL(route.request().url()).pathname).toBe(`/api/v2/entries/${pkg.id}/npm-version`);
+      expect(route.request().postDataJSON()).toEqual({ name: 'fixture-mcp' });
+      queries++;
+      await route.fulfill({ json: { latest: '2.1.0' } });
+    });
+    await page.locator('.rs-asset').filter({ hasText: 'registry-fixture' }).click();
+    const check = dialog.getByRole('button', { name: 'Check fixture-mcp on npm' });
+    await expect(check).toBeVisible();
+    expect(queries).toBe(0);
+    await check.click();
+    await expect(dialog.getByRole('status')).toContainText(
+      'Definition requests 1.0.0. npm latest is 2.1.0.',
+    );
+    expect(queries).toBe(1);
     await context.close();
   }
   expect(errors).toEqual([]);

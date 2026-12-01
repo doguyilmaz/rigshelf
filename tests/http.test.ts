@@ -1,12 +1,14 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { randomInt } from 'node:crypto';
+import { createMcpEntry } from '../src/core/entries';
 import type { Preset, Source } from '../src/core/model';
+import { savePluginReference } from '../src/core/plugin-records';
 import { scan } from '../src/core/scanner';
 import type { Store } from '../src/core/store';
 import type { AiDriver } from '../src/platform/ai-runner';
 import type { DirectoryPickerDriver } from '../src/platform/folder-picker';
 import { startServer } from '../src/server';
-import { fixture, freePort } from './helpers';
+import { fixture, freePort, sampleSkill } from './helpers';
 
 const cleanup: (() => Promise<void>)[] = [];
 const MAX_PORT_ATTEMPTS = 5;
@@ -212,6 +214,22 @@ test('local HTTP rejects foreign origins and missing tokens, while the app sessi
     headers: { 'x-rigshelf-token': token, 'if-none-match': tag },
   });
   expect(unchanged.status).toBe(304);
+});
+
+test('catalog revalidation returns a same-length edit and skips unrelated records', async () => {
+  const { base, token, store } = await serverFixture();
+  const entry = sampleSkill(store);
+  const request = (tag: string) =>
+    fetch(`${base}/api/state/catalog`, {
+      headers: { 'x-rigshelf-token': token, 'if-none-match': tag },
+    });
+  const original = (await request('')).headers.get('etag')!;
+  store.put('test-note', { id: 'only', value: 'unrelated' });
+  expect((await request(original)).status).toBe(304);
+  store.saveEntry({ ...entry, description: entry.description.toUpperCase() });
+  const changed = await request(original);
+  expect(changed.status).toBe(200);
+  expect((await changed.json()).entries[0].description).toBe(entry.description.toUpperCase());
 });
 
 test('mutations require JSON and malformed input leaves the private store unchanged', async () => {
@@ -628,4 +646,61 @@ test('setup routes refuse unknown IDs and grant project automation only after ap
   expect(store.list('approval').some((value) => (value as { enabled: boolean }).enabled)).toBe(
     false,
   );
+});
+
+test('package checks use only the reviewed npm name for an MCP or an npm Plugin', async () => {
+  const { base, token, store } = await serverFixture();
+  const entry = createMcpEntry(store, {
+    name: 'package-guide',
+    mcp: {
+      transport: 'stdio',
+      command: 'npx',
+      args: ['-y', '@example/tool@1.2.3', '--local', 'fixture'],
+    },
+  });
+  const plugin = savePluginReference(store, {
+    format: 'rigshelf-native-plugin-reference',
+    provider: 'opencode',
+    nativeId: '@example/tool@2.0.0',
+    manifest: 'npm',
+    components: [],
+  });
+  const custom = createMcpEntry(store, {
+    name: 'local-tool',
+    mcp: { transport: 'stdio', command: 'bun', args: ['./local.ts'] },
+  });
+  const headers = { 'x-rigshelf-token': token, 'content-type': 'application/json' };
+  const realFetch = globalThis.fetch;
+  let checks = 0;
+  const mockFetch = spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(
+      async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+        if (String(input) !== 'https://registry.npmjs.org/%40example%2Ftool/latest')
+          throw new Error('Unexpected registry URL');
+        expect(init?.credentials).toBe('omit');
+        checks++;
+        return Response.json({ name: '@example/tool', version: '2.0.0' });
+      },
+      { preconnect: realFetch.preconnect },
+    ),
+  );
+  try {
+    const check = (id: string, name: string) =>
+      realFetch(`${base}/api/v2/entries/${id}/npm-version`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name }),
+      });
+    expect((await check(entry.id, 'different-package')).status).toBe(400);
+    expect((await check(custom.id, '@example/tool')).status).toBe(400);
+    expect(checks).toBe(0);
+    for (const snapshot of [entry, plugin]) {
+      const response = await check(snapshot.id, '@example/tool');
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ latest: '2.0.0' });
+    }
+    expect(checks).toBe(2);
+  } finally {
+    mockFetch.mockRestore();
+  }
 });

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Context, Effect, Layer, Schema, TextDiff, type Types } from 'effect';
@@ -11,9 +11,10 @@ import type {
   UpdatePolicy,
   UpdateReceipt,
 } from '../api/schemas';
+import { packDirectory, snapshotDigest } from '../core/ingest';
 import { readLocalBytes } from '../core/local-files';
 import type { Project } from '../core/model';
-import { MAX_TEXT_BYTES, type Source } from '../core/model';
+import { MAX_BUNDLE_BYTES, MAX_TEXT_BYTES, type Source } from '../core/model';
 import { assertWritePath, hash, inside, now, safeRelative } from '../core/safety';
 import {
   githubRepository,
@@ -55,6 +56,20 @@ async function writeAtomic(target: string, bytes: Buffer, executable: boolean): 
   await rename(temporary, target);
 }
 
+async function bytesIfPresent(path: string, limit = MAX_BUNDLE_BYTES) {
+  try {
+    return await readLocalBytes(path, limit);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+async function directoryIdentity(path: string) {
+  const info = await stat(path);
+  return `${info.dev}:${info.ino}`;
+}
+
 export class Updates extends Context.Service<
   Updates,
   {
@@ -94,26 +109,32 @@ export class Updates extends Context.Service<
       };
       const findInstall = (path: string) => installIndex().get(path);
 
-      /** Brings the project's skills-lock.json entry in step; returns its previous text. */
-      const syncLock = async (projectPath: string, folder: string, entryId: string) => {
-        const path = join(projectPath, 'skills-lock.json');
-        const text = await readFile(path, 'utf8').catch(() => undefined);
-        if (text === undefined) return undefined;
+      const lockWithUpdate = (text: string, folder: string, entryId: string) => {
         const entry = store.entry(entryId);
         const source = entry && store.get<Source>('source', entry.sourceId);
         let repository: string | undefined;
         try {
           repository = source ? githubRepository(source) : undefined;
         } catch {}
-        const next = await updatedSkillsLock(
+        return updatedSkillsLock(
           text,
           folder.split('/').at(-1) ?? '',
           folder,
           repository ? { repository, commit: entry?.upstreamRef } : undefined,
         ).catch(() => undefined);
+      };
+
+      /** Brings the project's skills-lock.json entry in step; returns its previous text. */
+      const syncLock = async (projectPath: string, folder: string, entryId: string) => {
+        const path = await assertWritePath(projectPath, 'skills-lock.json');
+        const text = (await bytesIfPresent(path, 1024 * 1024))?.toString('utf8');
+        if (text === undefined) return undefined;
+        const next = await lockWithUpdate(text, folder, entryId);
         if (next === undefined) return undefined;
+        if ((await bytesIfPresent(path, 1024 * 1024))?.toString('utf8') !== text)
+          throw new Error('The project lock changed during the update.');
         await writeAtomic(path, Buffer.from(next), false);
-        return { path, text };
+        return { path, text, afterHash: hash(next) };
       };
       const apply = Effect.fn('Updates.apply')(function* (
         paths: string[],
@@ -154,7 +175,8 @@ export class Updates extends Context.Service<
             continue;
           }
           const changes: FileChange[] = [];
-          let lockBefore: { path: string; text: string } | undefined;
+          let lockBefore: Awaited<ReturnType<typeof syncLock>>;
+          let identity: string | undefined;
           const projectPath = install.projectId
             ? store.get<Project>('project', install.projectId)?.path
             : undefined;
@@ -164,34 +186,36 @@ export class Updates extends Context.Service<
               const directory = await realpath(install.path);
               if (!inside(homedir(), directory) && !(projectPath && inside(projectPath, directory)))
                 throw new Error('the folder resolves outside your home and project');
-              const previous = new Map(
-                store.files(install.entryId).map((file) => [file.path, file.content]),
-              );
+              identity = await directoryIdentity(directory);
+              const previousFiles = store.files(install.entryId);
+              const live = await packDirectory(directory);
+              if (snapshotDigest(live.files) !== snapshotDigest(previousFiles))
+                throw new Error(
+                  'The installed copy changed since the scan. Scan again and review the diff.',
+                );
+              const previous = new Map(previousFiles.map((file) => [file.path, file]));
               const latestPaths = new Set(files.map((file) => file.path));
               for (const file of files) {
                 const target = await assertWritePath(directory, safeRelative(file.path));
-                const before = await readFile(target)
-                  .then((bytes) => bytes.toString('base64'))
-                  .catch(() => null);
-                if (before === file.content) continue;
+                const before = (await bytesIfPresent(target))?.toString('base64') ?? null;
+                const prior = previous.get(file.path);
+                if (before !== (prior?.content ?? null))
+                  throw new Error('A target changed. Scan again and review the diff.');
+                if (before === file.content && prior?.executable === file.executable) continue;
                 await writeAtomic(target, Buffer.from(file.content, 'base64'), file.executable);
                 changes.push({
                   file: file.path,
                   beforeHash: before === null ? null : hash(before),
                   afterHash: hash(file.content),
-                  ...(before !== null && before !== previous.get(file.path)
-                    ? { preimage: before }
-                    : {}),
                 });
               }
               // Files the previous revision shipped and upstream dropped; untouched copies only.
-              for (const [file, content] of previous) {
+              for (const [file, { content }] of previous) {
                 if (latestPaths.has(file)) continue;
                 const target = await assertWritePath(directory, safeRelative(file));
-                const current = await readFile(target)
-                  .then((bytes) => bytes.toString('base64'))
-                  .catch(() => null);
-                if (current !== content) continue;
+                const current = (await bytesIfPresent(target))?.toString('base64');
+                if (current !== content)
+                  throw new Error('A target changed. Scan again and review the diff.');
                 await rm(target);
                 changes.push({ file, beforeHash: hash(content), afterHash: null });
               }
@@ -208,6 +232,7 @@ export class Updates extends Context.Service<
             if (changes.length)
               receipt.items.push({
                 path: install.path,
+                directoryIdentity: identity,
                 entryBefore: install.entryId,
                 entryAfter: install.entryId,
                 changes,
@@ -220,6 +245,7 @@ export class Updates extends Context.Service<
           receipt.items.push({
             path: install.path,
             entryBefore: install.entryId,
+            directoryIdentity: identity,
             entryAfter: group.latestId,
             changes,
             ...(lockBefore ? { lockBefore } : {}),
@@ -347,24 +373,34 @@ export class Updates extends Context.Service<
           const latestText = latestSkill
             ? Buffer.from(latestSkill.content, 'base64').toString('utf8')
             : '';
-          const files = yield* Effect.promise(() =>
-            Promise.all(
-              latest.map(async (file) => {
-                const current = await readFile(join(install.path, safeRelative(file.path)))
-                  .then((bytes) => bytes.toString('base64'))
-                  .catch(() => null);
-                return {
-                  file: file.path,
-                  status:
-                    current === null
-                      ? ('added' as const)
-                      : current === file.content
-                        ? ('same' as const)
-                        : ('changed' as const),
-                };
-              }),
-            ),
-          );
+          const files = yield* Effect.tryPromise({
+            try: async () => {
+              const directory = await realpath(install.path);
+              const targets = new Map(latest.map((file) => [file.path, file]));
+              const names = new Set([
+                ...targets.keys(),
+                ...store.files(install.entryId).map((file) => file.path),
+              ]);
+              const result: Types.DeepMutable<UpdateDiff>['files'] = [];
+              for (const file of names) {
+                const target = await assertWritePath(directory, safeRelative(file));
+                const current = await bytesIfPresent(target);
+                const next = targets.get(file);
+                if (!next && !current) continue;
+                const status = !next
+                  ? 'removed'
+                  : !current
+                    ? 'added'
+                    : current.toString('base64') === next.content &&
+                        Boolean((await stat(target)).mode & 0o111) === next.executable
+                      ? 'same'
+                      : 'changed';
+                result.push({ file, status });
+              }
+              return result;
+            },
+            catch: () => fail('Could not read every file for this diff. Scan again.'),
+          });
           return {
             path: install.path,
             name: group.name,
@@ -381,6 +417,65 @@ export class Updates extends Context.Service<
           if (!receipt || receipt.undone) return yield* fail('Nothing to undo for this update.');
           yield* Effect.tryPromise({
             try: async () => {
+              // Check the entire receipt before restoring any one copy.
+              const locks = new Map<string, string>();
+              const installs = new Map(store.installations().map((item) => [item.path, item]));
+              for (const item of [...receipt.items].reverse()) {
+                const directory = await realpath(item.path);
+                const installation = installs.get(item.path);
+                const project = installation?.projectId
+                  ? store.get<Project>('project', installation.projectId)
+                  : undefined;
+                if (
+                  !installation ||
+                  installation.entryId !== item.entryAfter ||
+                  (!inside(homedir(), directory) &&
+                    !(project && inside(project.path, directory))) ||
+                  (item.directoryIdentity &&
+                    item.directoryIdentity !== (await directoryIdentity(directory)))
+                )
+                  throw new Error('The installation changed since this update.');
+                const after = new Map(
+                  store.files(item.entryAfter).map((file) => [file.path, file]),
+                );
+                for (const change of item.changes) {
+                  const target = await assertWritePath(directory, safeRelative(change.file));
+                  const current = await bytesIfPresent(target);
+                  if (
+                    (current === null ? null : hash(current.toString('base64'))) !==
+                    change.afterHash
+                  )
+                    throw new Error('An updated file has since been edited.');
+                  const expected = after.get(change.file);
+                  if (
+                    current &&
+                    expected &&
+                    item.entryBefore !== item.entryAfter &&
+                    Boolean((await stat(target)).mode & 0o111) !== expected.executable
+                  )
+                    throw new Error('The executable mode of an updated file changed.');
+                }
+                const lock = item.lockBefore;
+                if (lock) {
+                  if (
+                    !project ||
+                    lock.path !== (await assertWritePath(project.path, 'skills-lock.json'))
+                  )
+                    throw new Error('The project lock location changed.');
+                  const current =
+                    locks.get(lock.path) ??
+                    (await bytesIfPresent(lock.path, 1024 * 1024))?.toString('utf8');
+                  const legacyText = lock.afterHash
+                    ? undefined
+                    : await lockWithUpdate(lock.text, directory, item.entryAfter);
+                  if (
+                    current === undefined ||
+                    (lock.afterHash ? hash(current) !== lock.afterHash : current !== legacyText)
+                  )
+                    throw new Error('The project lock changed since this update.');
+                  locks.set(lock.path, lock.text);
+                }
+              }
               for (const item of receipt.items) {
                 const directory = await realpath(item.path);
                 const previous = new Map(
@@ -406,7 +501,8 @@ export class Updates extends Context.Service<
                 if (item.lockBefore)
                   await writeAtomic(item.lockBefore.path, Buffer.from(item.lockBefore.text), false);
             },
-            catch: () => fail('Could not restore every file. Check the folder permissions.'),
+            catch: (error) =>
+              fail(error instanceof Error ? error.message : 'Could not restore every file.'),
           });
           const installations = new Map(store.installations().map((value) => [value.path, value]));
           for (const item of receipt.items) {

@@ -2,6 +2,7 @@ import { Layers2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import type { Rule } from '../../src/core/model';
 import { AiAssist } from '../AiAssist';
+import type { ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { Badge, Button, CopyButton, Empty, Notice, PageHeader, Spinner } from '../components';
 import { definitionId } from '../definition-id';
@@ -113,7 +114,7 @@ export function RuleEditor({
   notify,
   onRemove,
   onDirtyChange,
-}: PageProps & {
+}: ShellProps & {
   rule: Rule;
   onRemove: () => void;
   onDirtyChange?: (dirty: boolean) => void;

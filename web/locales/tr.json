@@ -1,4 +1,6 @@
 {
+  "Check {{name}} on npm": "{{name}} paketini npm üzerinde kontrol et",
+  "Definition requests {{requested}}. npm latest is {{latest}}.": "Tanım {{requested}} sürümünü istiyor. npm latest sürümü {{latest}}.",
   ", and": "ve",
   ". Cycles are rejected.": ". Döngüsel bağlantılara izin verilmez.",
   ". Other skills from the same source are available below.": ". Aynı kaynaktaki diğer skill’ler aşağıda listelenir.",

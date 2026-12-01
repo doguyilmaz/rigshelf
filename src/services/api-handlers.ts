@@ -63,6 +63,7 @@ import {
 import { inventoryHistory, readInventoryBaseline } from '../core/inventory-baselines';
 import { applyOnMachine, compareMachine, machineHosts, syncMachine } from '../core/machine-routes';
 import { type DocumentLocation, SettingsSchema } from '../core/model';
+import { checkPublishedVersion } from '../core/npm-release';
 import {
   checkProjectNow,
   detectSetup,
@@ -179,6 +180,7 @@ const AssetsHandlers = HttpApiBuilder.group(
           ...query,
           archived: query.archived === 'true',
           bundled: query.bundled === 'true',
+          kitEligible: query.kitEligible === 'true',
         }),
       get: Effect.fn(function* ({ query }) {
         const asset = yield* assets.get(query.id);
@@ -502,6 +504,11 @@ const EntriesHandlers = HttpApiBuilder.group(
     const { store } = yield* Catalog;
     return handlers.handleAll({
       detail: ({ params }) => attempt(() => entryDetail(store, params.id)),
+      npmVersion: ({ params, payload }) =>
+        Effect.tryPromise({
+          try: (signal) => checkPublishedVersion(store.entry(params.id), payload.name, signal),
+          catch: (error) => new BadRequest({ error: coreMessage(error) }),
+        }),
       edit: ({ params, payload }) => attempt(() => editEntry(store, params.id, payload)),
       archive: ({ params }) => attempt(() => archiveEntry(store, params.id)),
       purge: ({ params }) => attempt(() => purgeEntry(store, params.id)),

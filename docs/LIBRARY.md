@@ -19,3 +19,5 @@ Manual values use existing versioned tag storage: `platform:<id>`, `technology:<
 ## Browser views
 
 Filters persist across navigation/reload in browser storage. Save up to 12 named views. Saving with an existing name updates it; deletion only removes that browser view. These are browser preferences, separate from project presets and portable library content. Invalid or oversized preference data falls back to bounded defaults. When browser storage fails, views are kept only for the current visit and the interface says so.
+
+In the Library, free-text search includes installation paths and custom tags. Combined project, scope and Provider filters match the same installed copy. Local marketplace listings and cache files can identify a Plugin without establishing project or global installation. The kit picker requests eligible Skills and MCP definitions before pagination and can show additional result pages.
