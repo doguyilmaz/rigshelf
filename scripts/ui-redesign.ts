@@ -144,6 +144,18 @@ try {
   await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await expect(familyDialog.locator('.rs-variant')).toHaveCount(2);
   await familyDialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  const projectFilter = page.getByRole('combobox', { name: 'Project', exact: true });
+  await projectFilter.click();
+  await page.getByRole('option', { name: 'fixture-app-0', exact: true }).click();
+  await expect(familyRow).toHaveCount(1);
+  await expect(familyRow).toContainText('3 locations');
+  await familyRow.click();
+  await expect(familyDialog.locator('.rs-variant')).toHaveCount(1);
+  await expect(familyDialog.locator('.rs-asset')).toHaveCount(3);
+  await familyDialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await projectFilter.click();
+  await page.getByRole('option', { name: 'All projects', exact: true }).click();
+  await expect(familyRow).toContainText('22 locations');
   await search.fill('');
   await page.locator('.rs-browse-switch').getByRole('button', { name: 'Sources' }).click();
   const sourceNav = page.getByRole('navigation', { name: 'Sources', exact: true });
