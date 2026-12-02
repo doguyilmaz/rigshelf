@@ -3,7 +3,13 @@ import { join } from 'node:path';
 import { discoverSkills } from '../src/core/discovery';
 import { createPlan, executePlan } from '../src/core/planner';
 import { addSource } from '../src/core/source-library';
-import { checkSource, discoverSourceSkills, importUpstreamSkill } from '../src/core/upstream';
+import {
+  checkSource,
+  discoverSourceSkills,
+  importUpstreamSkill,
+  refreshSourceSkills,
+} from '../src/core/upstream';
+import { updateGroups } from '../src/services/update-status';
 import { fixture } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -73,6 +79,51 @@ test('remote source updates create immutable revisions and leave project pins un
   expect(await Bun.file(installedPath).text()).toContain('Revision b.');
   await executePlan(store, upgrade.id, 'rollback');
   expect(await Bun.file(installedPath).text()).toBe(installed);
+});
+
+test('root Skill refresh tracks executable-only changes and a return to earlier bytes across commits', async () => {
+  const { store, project } = await setup();
+  const source = await addSource(store, { input: 'example/modes', research: false });
+  const body = '---\nname: tool\ndescription: Read the guide.\n---\n';
+  let mode = '100644';
+  let head = 'a'.repeat(40);
+  mockFetch(async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/commits/HEAD')) return Response.json({ sha: head });
+    if (url.pathname.includes('/git/trees/'))
+      return Response.json({
+        truncated: false,
+        tree: [{ type: 'blob', path: 'SKILL.md', mode, sha: 'b'.repeat(40), size: body.length }],
+      });
+    if (url.hostname === 'raw.githubusercontent.com') return new Response(body);
+    return Response.json({});
+  });
+  const refresh = async () =>
+    (await refreshSourceSkills(store, source.id, ['SKILL.md'])).results[0]!;
+  const original = await refresh();
+  expect(original.status).toBe('imported');
+  mode = '100755';
+  head = 'c'.repeat(40);
+  const executable = await refresh();
+  expect(executable.status).toBe('imported');
+  expect(executable.entryId).not.toBe(original.entryId);
+  mode = '100644';
+  head = 'd'.repeat(40);
+  expect((await refresh()).entryId).toBe(original.entryId);
+  head = 'e'.repeat(40);
+  expect((await refresh()).status).toBe('unchanged');
+  const [group] = updateGroups(store.entries(), store.sources(), [
+    {
+      path: project,
+      projectId: null,
+      provider: 'codex',
+      scope: 'global',
+      entryId: executable.entryId!,
+      lastSeen: '',
+    },
+  ]);
+  expect(group.latestId).toBe(original.entryId!);
+  expect(group.installs[0]?.state).toBe('update');
 });
 
 test('source checks preserve edits made while remote evidence is loading', async () => {

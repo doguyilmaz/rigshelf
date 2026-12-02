@@ -39,6 +39,8 @@ Open the Overview of an MCP definition using a direct `npx` or `bunx` npm packag
 
 ## Review and undo a Skill update
 
+Open **Inbox → Updates** and expand a Skill to see its installed versions. Each version lists the clients and projects that use it. Expand its folder count to inspect paths and links. **Update 1 folder** or **Update N folders** applies the saved source revision to the eligible installations. **Compare** lets you inspect a local version, select a particular folder and decide whether to replace it. Open **Update settings** on the source to enable automatic updates for matching revisions.
+
 Before replacing files, Rigshelf compares the installed bundle with its scanned Snapshot, including executable flags. If it changed since the scan, scan again and review the local edits. The file list in the diff includes removals. Undo checks the installation, updated files and project lock before restoring a receipt. A conflicting later edit stops undo and preserves the working copy.
 
 ## Preserve your catalog

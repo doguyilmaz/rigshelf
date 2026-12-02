@@ -137,6 +137,39 @@ test('skills-lock.json ties an edited copy to the repository it came from', asyn
   ).toContain('edited');
 });
 
+test('identical releases from two sources follow the project lock and keep both histories', async () => {
+  const { data, fromAlice, runtime } = await setup();
+  const bob = data.store.get<Source>('source', 'bob')!;
+  const shared = saveSkill(
+    data.store,
+    skill('alice v1'),
+    files('alice v1', { 'old.md': 'legacy' }),
+    bob,
+    { upstreamRef: 'v1.0.0' },
+  );
+  expect(shared.sourceId).toBe('alice');
+  const unpinned = updateGroups(
+    data.store.entries(true),
+    data.store.sources(),
+    data.store.installations(),
+  );
+  expect(
+    unpinned.find((row) => row.installs.some((install) => install.path === fromAlice))?.latestId,
+  ).toBe('');
+  await writeFile(
+    join(data.project, 'skills-lock.json'),
+    JSON.stringify({ skills: { 'shared-name': { source: 'bob/skills' } } }),
+  );
+  const before = await runtime.runPromise(Updates.use((updates) => updates.diff(fromAlice)));
+  expect(before.installedId).toBe(shared.id);
+  expect(before.state).toBe('update');
+  const receipt = await runtime.runPromise(Updates.use((updates) => updates.apply([fromAlice])));
+  expect(receipt.failed).toBeUndefined();
+  expect(await readFile(join(fromAlice, 'SKILL.md'), 'utf8')).toBe(skill('bob v9'));
+  await runtime.runPromise(Updates.use((updates) => updates.undo(receipt.id)));
+  expect(await readFile(join(fromAlice, 'SKILL.md'), 'utf8')).toBe(skill('alice v1'));
+});
+
 test('an update removes files upstream dropped, matches the new snapshot exactly, and undoes cleanly', async () => {
   const { data, aliceNew, fromAlice, runtime } = await setup();
   const receipt = await runtime.runPromise(Updates.use((updates) => updates.apply([fromAlice])));

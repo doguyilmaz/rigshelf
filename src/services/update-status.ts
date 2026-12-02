@@ -1,6 +1,7 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Types } from 'effect';
+import { lockSourceNote } from '../core/ingest';
 import type { Entry, Installation, Project, Source } from '../core/model';
 import type { InstallState } from './asset-model';
 
@@ -23,15 +24,16 @@ const repoOf = (url: string) =>
 interface Family {
   key: string;
   source: Source;
-  versions: Metadata[];
+  versions: (Pick<Metadata, 'id' | 'digest' | 'updatedAt' | 'upstreamRef'> & {
+    fetchedAt?: string;
+  })[];
   digests: Set<string>;
 }
 
 /**
  * Labels each installed Skill/MCP against its own upstream family (one source, one name).
- * The family comes from the installed entry's source, then `skills-lock.json` evidence, then an
- * exact digest match. When none of those decide between several sources, the copy stays
- * "unknown" instead of being tied to another author's Skill of the same name.
+ * A project lock identifies its source even when two publishers shipped identical bytes.
+ * A unique same-name source can be offered for manual comparison without granting an update.
  */
 export function updateGroups(
   entries: Metadata[],
@@ -43,36 +45,75 @@ export function updateGroups(
   const entryById = new Map(entries.map((entry) => [entry.id, entry]));
   const families = new Map<string, Family>();
   const byName = new Map<string, Family[]>();
+  const originIds = new Map<string, string[]>();
   for (const entry of entries) {
-    if ((entry.kind !== 'skill' && entry.kind !== 'mcp') || entry.archived) continue;
-    const source = sourceById.get(entry.sourceId);
-    if (!source || !upstreamTypes.has(source.type)) continue;
-    const key = `${entry.kind}:${source.id}:${entry.name}`;
-    let family = families.get(key);
-    if (!family) {
-      family = { key, source, versions: [], digests: new Set() };
-      families.set(key, family);
-      const nameKey = `${entry.kind}:${entry.name}`;
-      byName.set(nameKey, [...(byName.get(nameKey) ?? []), family]);
+    if (entry.kind !== 'skill' && entry.kind !== 'mcp') continue;
+    const origins = entry.origins?.length
+      ? entry.origins
+      : [{ sourceId: entry.sourceId, ref: entry.upstreamRef }];
+    const hints = [
+      ...new Set([entry.sourceId, ...origins.map((origin) => origin.sourceId)]),
+    ].filter((id) => upstreamTypes.has(sourceById.get(id)?.type ?? 'local'));
+    originIds.set(entry.id, hints);
+    if (entry.archived || entry.observedOnly) continue;
+    for (const id of hints) {
+      const source = sourceById.get(id)!;
+      const fetched = origins.filter(
+        (origin) =>
+          origin.sourceId === id &&
+          (origin.observedOnly === false ||
+            (origin.observedOnly === undefined && source.notes !== lockSourceNote)),
+      );
+      if (!fetched.length) continue;
+      const recent = fetched
+        .toSorted((a, b) => (a.fetchedAt ?? '').localeCompare(b.fetchedAt ?? ''))
+        .at(-1)!;
+      const ref =
+        source.latestRef && fetched.some((origin) => origin.ref === source.latestRef)
+          ? source.latestRef
+          : recent.ref;
+      const key = `${entry.kind}:${id}:${entry.name}`;
+      let family = families.get(key);
+      if (!family) {
+        family = { key, source, versions: [], digests: new Set() };
+        families.set(key, family);
+        const nameKey = `${entry.kind}:${entry.name}`;
+        byName.set(nameKey, [...(byName.get(nameKey) ?? []), family]);
+      }
+      family.versions.push({
+        id: entry.id,
+        digest: entry.digest,
+        updatedAt: entry.updatedAt,
+        upstreamRef: ref,
+        fetchedAt: recent.fetchedAt,
+      });
+      family.digests.add(entry.digest);
     }
-    family.versions.push(entry);
-    family.digests.add(entry.digest);
   }
-  for (const family of families.values())
-    family.versions.sort((left, right) => time(right.updatedAt) - time(left.updatedAt));
+  for (const { versions, source } of families.values())
+    versions.sort(
+      (a, b) =>
+        (source.latestRef
+          ? Number(b.upstreamRef === source.latestRef) - Number(a.upstreamRef === source.latestRef)
+          : 0) ||
+        time(b.fetchedAt ?? b.updatedAt) - time(a.fetchedAt ?? a.updatedAt) ||
+        a.id.localeCompare(b.id),
+    );
 
   const familyFor = (installation: Installation, entry: Metadata): Family | undefined => {
-    const own = families.get(`${entry.kind}:${entry.sourceId}:${entry.name}`);
-    if (own) return own;
     const named = byName.get(`${entry.kind}:${entry.name}`) ?? [];
     const lockRepo = lockRepos.get(installation.path);
     if (lockRepo) {
       const locked = named.filter((family) => repoOf(family.source.url) === lockRepo);
-      if (locked.length === 1) return locked[0];
+      return locked.length === 1 ? locked[0] : undefined;
     }
+    const hints = originIds.get(entry.id) ?? [];
+    if (hints.length)
+      return hints.length === 1
+        ? families.get(`${entry.kind}:${hints[0]}:${entry.name}`)
+        : undefined;
     const matching = named.filter((family) => family.digests.has(entry.digest));
     if (matching.length === 1) return matching[0];
-    if (matching.length === 0 && named.length === 1) return named[0];
     return undefined;
   };
 
@@ -83,7 +124,15 @@ export function updateGroups(
     if (/\/(?:builtin|bundled)\//.test(installation.path)) continue;
     const entry = entryById.get(installation.entryId);
     if (!entry || (entry.kind !== 'skill' && entry.kind !== 'mcp')) continue;
-    const family = familyFor(installation, entry);
+    const confirmed = familyFor(installation, entry);
+    const namesakes = byName.get(`${entry.kind}:${entry.name}`);
+    const family =
+      confirmed ??
+      (!originIds.get(entry.id)?.length &&
+      !lockRepos.has(installation.path) &&
+      namesakes?.length === 1
+        ? namesakes[0]
+        : undefined);
     const latest = family?.versions[0];
     const key = family?.key ?? `${entry.kind}::${entry.name}`;
     let group = groups.get(key);
@@ -93,6 +142,7 @@ export function updateGroups(
         kind: entry.kind,
         name: entry.name,
         latestId: latest?.id ?? '',
+        latestRevision: latest?.upstreamRef || latest?.digest,
         latestUpdatedAt: latest?.updatedAt ?? '',
         source: family && {
           id: family.source.id,
@@ -104,7 +154,7 @@ export function updateGroups(
       groups.set(key, group);
     }
     const state: InstallState =
-      !family || !latest
+      !confirmed || !family || !latest
         ? 'unknown'
         : entry.digest === latest.digest
           ? 'current'
@@ -117,6 +167,8 @@ export function updateGroups(
       provider: installation.provider,
       scope: installation.scope,
       entryId: installation.entryId,
+      digest: entry.digest,
+      revision: confirmed?.versions.find((version) => version.id === entry.id)?.upstreamRef,
       state,
     });
   }
@@ -130,6 +182,7 @@ export function groupState(group: UpdateGroup): InstallState {
   const states = new Set(group.installs.map((install) => install.state));
   if (states.has('update')) return 'update';
   if (states.has('edited')) return 'edited';
+  if (group.latestId && states.has('unknown')) return 'unknown';
   if (states.has('current')) return 'current';
   return 'unknown';
 }

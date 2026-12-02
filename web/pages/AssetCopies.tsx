@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetSummary } from '../../src/services/asset-model';
+import { clientLabel } from '../client-label';
 import { Button, Modal, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
@@ -103,7 +104,7 @@ export function AssetCopies({
                             <strong>
                               {projects.find((project) => project.id === place.projectId)?.name ??
                                 t('Global')}{' '}
-                              · {place.provider}
+                              · {clientLabel(place.provider)}
                             </strong>
                             <code>{place.path}</code>
                           </li>

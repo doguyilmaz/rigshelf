@@ -171,10 +171,15 @@ export function snapshotDigest(files: PackedFile[]): string {
 
 interface SkillImportOptions {
   custom?: boolean;
+  observedOnly?: boolean;
+  fetchedAt?: string;
   upstreamPath?: string;
   upstreamRef?: string;
   findings?: Finding[];
 }
+
+export const lockSourceNote =
+  'Origin from local skills lockfile; not independently publisher-verified.';
 
 export function saveSkill(
   store: Store,
@@ -205,31 +210,51 @@ function persistSkill(
       ? existing.sourceId
       : source.id;
   const origins = [
-    ...new Map(
-      [
-        ...(existing?.origins ||
-          (existing
-            ? [
-                {
-                  sourceId: existing.sourceId,
-                  url: store.get<Source>('source', existing.sourceId)?.url,
-                  path: existing.upstreamPath,
-                  ref: existing.upstreamRef,
-                },
-              ]
-            : [])),
-        { sourceId: source.id, url: source.url, path: extra.upstreamPath, ref: extra.upstreamRef },
-      ].map((origin) => [
-        `${origin.sourceId}:${origin.url || ''}:${origin.path || ''}:${origin.ref || ''}`,
-        origin,
-      ]),
-    ).values(),
+    ...(existing?.origins ??
+      (existing
+        ? [
+            {
+              sourceId: existing.sourceId,
+              url: store.get<Source>('source', existing.sourceId)?.url,
+              path: existing.upstreamPath,
+              ref: existing.upstreamRef,
+              observedOnly: existing.observedOnly,
+            },
+          ]
+        : [])),
   ];
+  const incoming = {
+    sourceId: source.id,
+    url: source.url,
+    path: extra.upstreamPath,
+    ref: extra.upstreamRef,
+    observedOnly: Boolean(extra.observedOnly),
+    fetchedAt: extra.fetchedAt,
+  };
+  const prior = origins.find(
+    (origin) =>
+      origin.sourceId === incoming.sourceId &&
+      origin.url === incoming.url &&
+      origin.path === incoming.path &&
+      origin.ref === incoming.ref,
+  );
+  if (!prior) origins.push(incoming);
+  else if (!extra.observedOnly) {
+    prior.observedOnly = false;
+    if (incoming.fetchedAt) prior.fetchedAt = incoming.fetchedAt;
+  }
   if (origins.length > 1000)
     throw new Error(
       'Snapshot provenance reached its 1,000-receipt limit. Reconcile its source history before importing another receipt.',
     );
-  const primaryOrigin = origins.findLast((origin) => origin.sourceId === sourceId);
+  const primaryOrigins = origins.filter((origin) => origin.sourceId === sourceId);
+  const primaryOrigin =
+    !extra.observedOnly && sourceId === source.id
+      ? incoming
+      : (primaryOrigins
+          .filter((origin) => !origin.observedOnly)
+          .sort((a, b) => (a.fetchedAt ?? '').localeCompare(b.fetchedAt ?? ''))
+          .at(-1) ?? primaryOrigins.at(-1));
   const entry: Entry = {
     id,
     name: metadata.name || 'Unnamed skill',
@@ -242,6 +267,12 @@ function persistSkill(
     custom: extra.custom ?? existing?.custom ?? false,
     body,
     updatedAt: existing?.updatedAt || now(),
+    observedOnly:
+      (extra.observedOnly &&
+        (!existing ||
+          existing.observedOnly ||
+          store.get<Source>('source', existing.sourceId)?.type === 'local')) ||
+      undefined,
     archived: existing?.archived,
     findings: [
       ...new Map(
@@ -293,9 +324,9 @@ async function originFor(
             type: 'github',
             recipe: `bunx skills add ${record.source}`,
             status: 'unchecked',
-            notes: 'Origin from local skills lockfile; not independently publisher-verified.',
+            notes: lockSourceNote,
           },
-          upstreamPath: record.skillPath?.replace(/\/SKILL\.md$/, ''),
+          upstreamPath: record.skillPath?.replace(/(?:^|\/)SKILL\.md$/, ''),
           upstreamRef: record.ref,
         };
       }
@@ -338,6 +369,7 @@ export async function importSkillDirectory(
   const metadata = skillMetadata(body);
   const origin = await originFor(directory, metadata.name, home);
   return saveSkill(store, body, packed.files, origin.source, {
+    observedOnly: true,
     upstreamPath: origin.upstreamPath,
     upstreamRef: origin.upstreamRef,
     findings: packed.findings,

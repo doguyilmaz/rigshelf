@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { type DocumentChoice, documentChoices } from '../../src/core/document-index';
 import type { DocumentLocation, Project } from '../../src/core/model';
 import { shortPath } from '../api';
+import { clientLabel } from '../client-label';
 import { Button, Notice, SearchBox } from '../components';
 import { FileScrollArea } from '../FileWorkspace';
 import { PAGE_SIZE } from '../format';
@@ -31,7 +32,7 @@ export function ProjectDocuments({
   const filtered = files.filter(
     (file) =>
       (kind === 'all' || file.kind === kind) &&
-      `${file.path} ${file.sourcePath} ${file.provider} ${file.kind}`
+      `${file.path} ${file.sourcePath} ${file.provider} ${clientLabel(file.provider)} ${file.kind}`
         .toLocaleLowerCase()
         .includes(query.toLocaleLowerCase()),
   );
@@ -114,7 +115,7 @@ export function ProjectDocuments({
                       <strong>{file.path}</strong>
                       <small>
                         {file.scope === 'project'
-                          ? `${file.provider} · ${file.kind}`
+                          ? `${clientLabel(file.provider)} · ${file.kind}`
                           : shortPath(file.sourcePath)}
                       </small>
                     </span>

@@ -114,3 +114,11 @@ The Library counts one result per asset kind and logical name across projects, P
 The grouped asset query (`GET /api/v2/assets?view=families`) applies filters to individual records before counting or paging groups. Opening a group requests its matching members with `view=members` and the returned family ID. The workbench compares indexed documents on demand using bounded, identity-checked file reads. Snapshot digests cover the saved bundle. Unreadable files keep their own location and an unavailable-content label. Each action uses the selected document, Directive or exact Snapshot ID. Grouping requires no catalog migration.
 
 Project, Provider and scope filters count only matching installation locations. The Inbox counts additions, changes and removals once per Library family. Adding or removing a copy of an existing asset marks it changed. Removing its final record marks it removed. Kit search lists one result per family and pins the exact Snapshot chosen by the user when multiple revisions or sources match.
+
+### Installed versions and update targets
+
+Updates groups a Skill by name, source and installed bundle digest. The digest includes supporting files and executable flags. The list reports the installed digest, available source revision and resolved folder. Two client paths that resolve to one folder share a write target. Independent folders with equal bytes share a version in the UI and can be updated separately. Project views include the other client paths linked to a matching folder.
+
+Disk imports record `observedOnly` on the Snapshot and its origin receipt. Fetching the same bytes from a source records the fetched origin and its observation time. A subsequent scan preserves that evidence. A lock can identify the publisher of a local change. A name match alone offers a comparison when there is a single candidate. Replacing that copy requires the reviewed installed and upstream Snapshot IDs, source key, resolved folder and directory identity.
+
+Existing catalogs and portable archives accept the optional receipt fields. Legacy receipts from sources created by local lock discovery are confirmed on the next successful fetch. Update receipts still retain every affected client path for undo. The interface and background check report the number of physical folders updated.

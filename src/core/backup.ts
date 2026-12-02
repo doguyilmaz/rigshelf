@@ -30,6 +30,7 @@ const EntryImport = z.object({
   findings: z.array(z.unknown()),
   updatedAt: z.string(),
   upstreamPath: z.string().max(4096).optional(),
+  observedOnly: z.boolean().optional(),
   upstreamRef: z.string().max(200).optional(),
   mcp: z.unknown().optional(),
   plugin: PluginReferenceSchema.optional(),
@@ -42,6 +43,8 @@ const EntryImport = z.object({
         url: z.string().max(4096).optional(),
         path: z.string().max(4096).optional(),
         ref: z.string().max(200).optional(),
+        observedOnly: z.boolean().optional(),
+        fetchedAt: z.iso.datetime().optional(),
       }),
     )
     .max(1000)

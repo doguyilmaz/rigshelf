@@ -260,7 +260,9 @@ const UpdatesHandlers = HttpApiBuilder.group(
       check: ({ payload }) => updates.check(payload.sourceIds ? [...payload.sourceIds] : undefined),
       diff: ({ query }) => updates.diff(query.path).pipe(asBadRequest),
       apply: ({ payload }) =>
-        updates.apply([...payload.paths], { force: payload.force }).pipe(asBadRequest),
+        updates
+          .apply([...payload.paths], { force: payload.force, reviewed: payload.reviewed })
+          .pipe(asBadRequest),
       undo: ({ payload }) => updates.undo(payload.receiptId).pipe(asBadRequest),
       policy: () => updates.policy(),
       setPolicy: ({ payload }) =>

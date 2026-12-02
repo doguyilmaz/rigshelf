@@ -3,6 +3,7 @@ import { History, MessageSquare, Save, WandSparkles } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
 import { call, invalidateCatalog } from '../app/client';
+import { clientLabel } from '../client-label';
 import { Button, Modal, Notice, Spinner } from '../components';
 import { useDraftGuard } from '../drafts';
 import { t } from '../i18n';
@@ -80,7 +81,13 @@ export function DocumentPanel({
   return (
     <Modal
       title={asset.name}
-      subtitle={`${t(kindNames[asset.kind])}${asset.provider ? `, ${asset.provider}` : ''}: ${asset.path ?? ''}`}
+      subtitle={[
+        t(kindNames[asset.kind]),
+        asset.provider && clientLabel(asset.provider),
+        asset.path,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
       wide
       onClose={onClose}
     >

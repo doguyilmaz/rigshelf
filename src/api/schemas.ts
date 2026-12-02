@@ -175,6 +175,7 @@ export const AssetPage = Schema.Struct({
   total: Schema.Number,
   offset: Schema.Number,
   limit: Schema.Number,
+  clients: Schema.optional(Schema.Array(Schema.String)),
   sources: Schema.optional(
     Schema.Array(
       Schema.Struct({
@@ -265,6 +266,11 @@ export const InstallStatus = Schema.Struct({
   provider: Schema.String,
   scope: Schema.Literals(['project', 'global']),
   entryId: Schema.String,
+  digest: Schema.String,
+  revision: Schema.optional(Schema.String),
+  /** Resolved Skill folder. Multiple observed client paths may open the same folder. */
+  folder: Schema.optional(Schema.String),
+  conflicting: Schema.optional(Schema.Boolean),
   state: InstallState,
 });
 export type InstallStatus = typeof InstallStatus.Type;
@@ -275,6 +281,7 @@ export const UpdateGroup = Schema.Struct({
   kind: EntryKind,
   name: Schema.String,
   latestId: Schema.String,
+  latestRevision: Schema.optional(Schema.String),
   latestUpdatedAt: Schema.String,
   source: Schema.optional(
     Schema.Struct({ id: Schema.String, name: Schema.String, url: Schema.String }),
@@ -289,7 +296,7 @@ export const UpdatePolicy = Schema.Struct({
   mode: Schema.Literals(['ask', 'auto']),
   /** Hours between background upstream checks; 0 turns background checks off. */
   checkEveryHours: Schema.Number,
-  /** Group keys (kind:name) that update silently even when mode is 'ask'. */
+  /** Source-qualified group keys that update silently even when mode is 'ask'. */
   autoKeys: Schema.Array(Schema.String),
   lastCheckAt: Schema.optional(Schema.String),
 });
@@ -365,7 +372,15 @@ export const DiffHunk = Schema.Struct({
   ),
 });
 
+export const ReviewedUpdate = Schema.Struct({
+  installedId: Text(300),
+  latestId: Text(300),
+  sourceKey: Text(1000),
+  folder: Text(4096),
+  directoryIdentity: Text(200),
+});
 export const UpdateDiff = Schema.Struct({
+  ...ReviewedUpdate.fields,
   path: Schema.String,
   name: Schema.String,
   state: InstallState,
@@ -382,6 +397,7 @@ export type UpdateDiff = typeof UpdateDiff.Type;
 export const ApplyUpdates = Schema.Struct({
   paths: Schema.Array(Text(4096)).check(Schema.isMaxLength(500)),
   force: Schema.optional(Schema.Boolean),
+  reviewed: Schema.optional(ReviewedUpdate),
 });
 export const CheckUpdates = Schema.Struct({ sourceIds: Schema.optional(Schema.Array(Text(200))) });
 export const UndoUpdate = Schema.Struct({ receiptId: Text(100) });

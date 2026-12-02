@@ -358,7 +358,7 @@ async function importSkillFromTree(
       Buffer.from(skillFile.content, 'base64').toString('utf8'),
       files,
       currentSource(store, tree.source),
-      { upstreamPath: root.replace(/\/$/, ''), upstreamRef: tree.ref, findings },
+      { upstreamPath: root.replace(/\/$/, ''), upstreamRef: tree.ref, findings, fetchedAt: now() },
     ),
   );
   store.event('source.imported', `Snapshot imported: ${entry.name} @ ${tree.ref.slice(0, 8)}`);
@@ -396,7 +396,7 @@ export async function refreshSourceSkills(
         const blob =
           (file as TreeFile & { sha?: string }).sha ??
           (file.data ? gitBlobSha(file.data) : undefined);
-        return `${file.path}:${blob ?? file.size}`;
+        return `${file.path}:${file.mode}:${blob ?? tree.ref}`;
       })
       .sort();
     if (!files.length) {
@@ -405,15 +405,20 @@ export async function refreshSourceSkills(
     }
     const signature = hash(files.join('\n'));
     const id = `${sourceId}:${path}`;
-    if (
-      store.get<{ id: string; signature: string }>('upstream-tree', id)?.signature === signature
-    ) {
+    const prior = store.get<{ signature: string; entryId?: string }>('upstream-tree', id);
+    if (prior?.signature === signature && prior.entryId && store.entry(prior.entryId)) {
       results.push({ path, status: 'unchanged' });
       continue;
     }
     try {
       const entry = await importSkillFromTree(store, tree, path);
-      store.put('upstream-tree', { id, signature, ref: tree.ref, checkedAt: now() });
+      store.put('upstream-tree', {
+        id,
+        signature,
+        ref: tree.ref,
+        entryId: entry.id,
+        checkedAt: now(),
+      });
       results.push({ path, status: 'imported', entryId: entry.id });
     } catch (error) {
       results.push({

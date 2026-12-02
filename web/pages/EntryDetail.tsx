@@ -9,6 +9,7 @@ import { AiAssist } from '../AiAssist';
 import { formatDate, shortPath } from '../api';
 import { call } from '../app/client';
 import { ClassificationEditor } from '../ClassificationEditor';
+import { clientLabel } from '../client-label';
 import {
   Badge,
   Button,
@@ -698,7 +699,7 @@ function EntryInspector({
                     )}
                   </code>
                   <span>
-                    {location.provider} ·{' '}
+                    {clientLabel(location.provider)} ·{' '}
                     {location.plugin
                       ? t(pluginEvidenceLabels[location.plugin.evidence])
                       : location.storage || location.scope}

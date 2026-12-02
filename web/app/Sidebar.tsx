@@ -20,10 +20,12 @@ import {
 import type { ReactNode } from 'react';
 import { brand } from '../../src/core/brand';
 import { BrandMark } from '../BrandMark';
+import { countText } from '../format';
 import { t } from '../i18n';
 import type { Page } from '../main';
 import { call } from './client';
 import { setAppearance, type ThemeMode, useAppearance } from './theme';
+import { useUpdates } from './useUpdates';
 
 interface Item {
   id: Page;
@@ -65,11 +67,11 @@ export function Sidebar({
   remote?: string;
 }): ReactNode {
   const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => call('GET /api/v2/inbox') });
-  const updates = useQuery({ queryKey: ['updates'], queryFn: () => call('GET /api/v2/updates') });
+  const updates = useUpdates();
   const badges: Partial<Record<Page, number>> = {
     inbox:
       (inbox.data ? inbox.data.counts.added + inbox.data.counts.changed : 0) +
-      (updates.data?.counts.update ?? 0),
+      (updates.data?.assetCount ?? 0),
   };
   const appearance = useAppearance();
   const ModeIcon = modeIcon[appearance.mode];
@@ -80,9 +82,8 @@ export function Sidebar({
         key={item.id}
         href={`#${item.id}`}
         className="rs-nav-link"
-        aria-label={
-          count ? t('{{name}}, {{count}} new', { name: t(item.name), count }) : t(item.name)
-        }
+        aria-label={t(item.name)}
+        aria-description={count ? countText(count, 'item') : undefined}
         aria-current={page === item.id ? 'page' : undefined}
         onClick={(event) => {
           event.preventDefault();

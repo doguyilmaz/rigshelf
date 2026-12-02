@@ -27,8 +27,8 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 
 ## What you can do
 
-- **Inbox.** See what appeared or changed since your last visit, what your agents reported, and which installed Skills have a newer upstream revision. Update one copy, every copy of a Skill, or everything in a project in one click; each update can be undone.
-- **Library.** Browse by category or source, then filter by type or project. An Agent installed across several projects appears once. Open its row to see which locations share the same content and select the copy to edit. Skills also keep their saved Snapshots and installation locations.
+- **Inbox.** See what changed since your last visit and which Skills have updates. Each Skill shows its installed versions and the clients that use them. Update all eligible folders together, or compare and replace a particular folder. Each update can be undone.
+- **Library.** Browse by category or source, then filter by type, project or client. An Agent installed across several projects appears once. Open its row to see which locations share the same content and select the copy to edit. Skills also keep their saved Snapshots and installation locations.
 - **Add from a link.** Paste GitHub or skills.sh links, an X post, an awesome list, `bunx skills add …`, or just a name like `figma mcp`. Rigshelf finds the repositories, Skills and MCP servers behind them and imports what you pick.
 - **Kits.** Save the Skills and MCP servers you use together. If a Skill has several revisions or comes from multiple sources, select the exact Snapshot to pin to the kit.
 - **Assistant.** Chat with Claude Code, Codex, OpenCode, Antigravity, Grok, Kiro or Gemini through their CLIs (your existing logins), or with Anthropic, OpenAI, Gemini, OpenRouter or Ollama through an API key kept in the system keychain. It knows your library, proposes edits and new Skills or MCP servers, and applies them only when you confirm. **Improve with AI** rewrites any file you are editing.
@@ -41,7 +41,7 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 3. **Check for updates** in the Inbox, then **Add from a link** for anything new.
 4. **Set up a project** with a kit, review the plan and apply it. Reopen your agent so it picks up new files.
 
-![Inbox: quick actions and an outdated Skill ready to update everywhere](assets/inbox.png)
+![Inbox with quick actions and an available Skill update](assets/inbox.png)
 
 ## Where your data lives
 
@@ -51,7 +51,7 @@ Everything stays on your machine. There is no account, no server and no database
 
 | Content | How Rigshelf handles it |
 | --- | --- |
-| **Skills** | Immutable Snapshots with their supporting files; installed copies are compared with the newest upstream revision and marked current, outdated or edited. |
+| **Skills** | Immutable Snapshots include supporting files. Updates shows the installed versions, their source evidence and the folders eligible for an update. |
 | **MCP servers** | One definition with environment placeholders, rendered to each agent's config format. Credentials are never stored. |
 | **Plugins** | Tracked as references, including files bundled inside them; installing stays with the agent. |
 | **Rules, instructions, memory** | Indexed from projects and global agent folders, editable in place with backups. |

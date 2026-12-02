@@ -5,6 +5,7 @@ import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
 import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { attachForAssistant } from '../assistant/attach';
+import { clientLabel } from '../client-label';
 import { Button, Modal, SearchBox, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
@@ -37,6 +38,7 @@ interface Filters {
   shelf: string;
   scope: 'all' | 'library' | 'global' | 'project';
   project: string;
+  client: string;
   q: string;
   bundled: boolean;
   browse: 'categories' | 'sources';
@@ -48,6 +50,7 @@ const initialFilters: Filters = {
   shelf: 'all',
   scope: 'all',
   project: '',
+  client: '',
   q: '',
   bundled: false,
   browse: 'categories',
@@ -64,6 +67,7 @@ function storedFilters(): Filters {
       shelf: typeof raw.shelf === 'string' && raw.shelf ? raw.shelf : 'all',
       q: typeof raw.q === 'string' ? raw.q : '',
       project: typeof raw.project === 'string' ? raw.project : '',
+      client: typeof raw.client === 'string' ? raw.client : '',
       browse: raw.browse === 'sources' ? 'sources' : 'categories',
       source: raw.browse === 'sources' && typeof raw.source === 'string' ? raw.source : '',
       bundled: raw.bundled === true,
@@ -117,6 +121,7 @@ export function AssetLibrary(props: ShellProps): ReactNode {
       filters.bundled ||
       filters.source ||
       filters.project ||
+      filters.client ||
       filters.scope !== 'all' ||
       filters.shelf !== 'all' ||
       filters.kind !== 'all',
@@ -137,6 +142,7 @@ export function AssetLibrary(props: ShellProps): ReactNode {
     shelf: filters.shelf,
     scope: filters.scope,
     project: filters.project || undefined,
+    provider: filters.client || undefined,
     q: filters.q,
     bundled: filters.bundled ? ('true' as const) : ('false' as const),
     source: filters.source || undefined,
@@ -157,6 +163,12 @@ export function AssetLibrary(props: ShellProps): ReactNode {
   const first = assets.data?.pages[0];
   const items = assets.data?.pages.flatMap((page) => page.items) ?? [];
   const sources = first?.sources ?? [];
+  const clients = [
+    ...new Set([...(first?.clients ?? []), ...(filters.client ? [filters.client] : [])]),
+  ]
+    .map((id) => ({ value: id, label: clientLabel(id) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const showClients = clients.length > 1 || Boolean(filters.client);
   const visibleSources = sources.filter(
     (source) =>
       source.id === filters.source ||
@@ -278,7 +290,7 @@ export function AssetLibrary(props: ShellProps): ReactNode {
           )}
         </aside>
         <section className="rs-library-main">
-          <div className="rs-toolbar">
+          <div className="rs-toolbar" data-clients={showClients}>
             <SearchBox
               value={query}
               onChange={setQuery}
@@ -306,6 +318,14 @@ export function AssetLibrary(props: ShellProps): ReactNode {
                   .sort((left, right) => left.label.localeCompare(right.label)),
               ]}
             />
+            {showClients && (
+              <Select
+                label={t('Client')}
+                value={filters.client || 'all'}
+                onValueChange={(value) => update({ client: value === 'all' ? '' : value })}
+                options={[{ value: 'all', label: t('All clients') }, ...clients]}
+              />
+            )}
           </div>
           <div className="rs-kinds" role="tablist" aria-label={t('Type')}>
             <button
@@ -331,7 +351,12 @@ export function AssetLibrary(props: ShellProps): ReactNode {
               ))}
           </div>
           {filters.project && (
-            <UpdatesPanel projects={state.projects} notify={notify} projectId={filters.project} />
+            <UpdatesPanel
+              projects={state.projects}
+              notify={notify}
+              projectId={filters.project}
+              client={filters.client || undefined}
+            />
           )}
           {assets.isSuccess && (
             <div className="rs-result-bar">

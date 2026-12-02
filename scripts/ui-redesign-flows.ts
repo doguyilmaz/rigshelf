@@ -237,10 +237,9 @@ try {
           await expect(group).toHaveAttribute('aria-expanded', 'false');
           await group.click();
           await expect(group).toHaveAttribute('aria-expanded', 'true');
-          const copy = updates
-            .locator('.rs-update-installs li')
-            .filter({ hasText: 'Update available' });
-          await expect(copy.getByText(project.name, { exact: true })).toBeVisible();
+          await expect(group).toContainText(project.name);
+          const copy = updates.locator('.rs-version-row[data-state="update"]');
+          await expect(copy).toContainText('Claude Code');
           await copy.getByRole('button', { name: 'Compare', exact: true }).click();
           const dialog = page.getByRole('dialog', {
             name: `Changes for ${updateName}`,
@@ -250,10 +249,8 @@ try {
           await expect(dialog.getByText(`+ ${newLine}`, { exact: true })).toBeVisible();
           await captureDialog(page, dialog, 'diff');
 
-          await dialog.getByRole('button', { name: 'Update', exact: true }).click();
-          const receipt = updates
-            .getByRole('status')
-            .filter({ hasText: 'Updated 1 installed copies.' });
+          await dialog.getByRole('button', { name: 'Update this folder', exact: true }).click();
+          const receipt = updates.getByRole('status').filter({ hasText: 'Updated 1 folder.' });
           await expect(receipt).toBeVisible();
           await assertBytes(updatePath, newer.body);
           await receipt.getByRole('button', { name: 'Undo', exact: true }).click();

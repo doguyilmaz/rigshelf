@@ -19,6 +19,7 @@ import {
 import type { ReactNode } from 'react';
 import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
+import { clientLabel, clientSummary } from '../client-label';
 import { countText } from '../format';
 import { t } from '../i18n';
 
@@ -64,10 +65,10 @@ export const kindIcons: Record<AssetKind, LucideIcon> = {
 
 export function where(asset: AssetSummary, projects: ProjectSummary[]): string {
   if (asset.provider && asset.scope === 'global')
-    return t('{{tool}}, global', { tool: asset.provider });
+    return t('{{tool}}, global', { tool: clientLabel(asset.provider) });
   if (asset.projectIds.length === 1) {
     const name = projects.find((project) => project.id === asset.projectIds[0])?.name;
-    if (name) return asset.provider ? `${name}, ${asset.provider}` : name;
+    if (name) return asset.provider ? `${name}, ${clientLabel(asset.provider)}` : name;
   }
   if (asset.projectIds.length > 1) return countText(asset.projectIds.length, 'project');
   if (asset.scope === 'global') return t('Global');
@@ -124,9 +125,9 @@ export function AssetRow({
         </span>
         {!title && (
           <span className="rs-asset-meta">
-            <span>
+            <span title={asset.providers?.map(clientLabel).join(', ')}>
               {asset.providers?.length
-                ? asset.providers.join(', ')
+                ? clientSummary(asset.providers)
                 : (asset.source?.name ?? where(asset, projects))}
             </span>
             <small>

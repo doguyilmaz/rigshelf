@@ -4,6 +4,7 @@ import { slug } from '../../src/core/names';
 import type { FilePreview, PlanView } from '../../src/core/plan-view';
 import { shortPath } from '../api';
 import { call } from '../app/client';
+import { clientLabel } from '../client-label';
 import { Badge, Button, Modal, Notice, Spinner } from '../components';
 import { DiffHunks } from '../DiffHunks';
 import { useDraftGuard } from '../drafts';
@@ -12,17 +13,13 @@ import { t } from '../i18n';
 import type { PageProps } from '../main';
 import { SetupHandoff } from './SetupHandoff';
 
-const agentFolders: Record<string, string> = {
-  '.claude': 'Claude Code',
-  '.agents': 'Codex',
-  '.codex': 'Codex',
-  '.kiro': 'Kiro',
-  '.opencode': 'OpenCode',
-  '.gemini': 'Antigravity',
-  '.grok': 'Grok',
+const agentOf = (path: string) => {
+  if (path.startsWith('.gemini/antigravity') || path.startsWith('.agent/'))
+    return clientLabel('antigravity');
+  const root = path.split('/')[0] ?? '';
+  if (root === '.github') return clientLabel('copilot');
+  return root.startsWith('.') ? clientLabel(root.slice(1)) : root;
 };
-const agentOf = (path: string) =>
-  agentFolders[path.split('/')[0] ?? ''] ?? path.split('/')[0] ?? '';
 
 /** Files of one Skill across agent folders form one group; everything else stays a single row. */
 function groupChanges(changes: PlanView['changes']) {
@@ -129,7 +126,7 @@ export function PlanReview({
             ? t('Your project is ready.')
             : t('Review your setup')
       }
-      subtitle={`${shortPath(plan.projectPath)} · ${plan.providers.join(', ')}`}
+      subtitle={`${shortPath(plan.projectPath)} · ${plan.providers.map(clientLabel).join(', ')}`}
       onClose={onClose}
       closeDisabled={busy}
       wide

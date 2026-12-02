@@ -142,6 +142,7 @@ function queryLibrary(
 ): AssetPage {
   const families = new Map<string, IndexedAsset[]>();
   const sourceFamilies = new Map<string, { id: string; name: string; families: Set<string> }>();
+  const clients = new Set<string>();
   const kindFamilies = new Map<string, Set<string>>();
   const shelfFamilies = new Map<string, Set<string>>();
   const count = (counts: Map<string, Set<string>>, key: string, family: string) => {
@@ -153,6 +154,15 @@ function queryLibrary(
     for (const member of asset.snapshots ?? [asset]) {
       const family = member.family ?? member.summary.id;
       if (query.view === 'members' && family !== query.family) continue;
+      if (
+        query.view === 'families' &&
+        !query.kitEligible &&
+        !member.summary.archived &&
+        (query.bundled || !member.summary.bundled)
+      ) {
+        for (const place of member.installations ?? [])
+          if (!query.project || place.projectId === query.project) clients.add(place.provider);
+      }
       const origins = member.origins ?? [member.summary.ruleId ? savedDirectives : localFiles];
       if (query.view === 'families' && query.source && !sourceFamilies.has(query.source)) {
         const selected = origins.find((origin) => origin.id === query.source);
@@ -207,6 +217,7 @@ function queryLibrary(
     offset,
     limit,
     counts: { kinds: facetCounts(kindFamilies), shelves: facetCounts(shelfFamilies) },
+    clients: clients.size ? [...clients].sort() : undefined,
     sources: [...sourceFamilies.values()]
       .map(({ id, name, families }) => ({ id, name, count: families.size }))
       .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),

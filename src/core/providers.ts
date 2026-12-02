@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parse as parseToml, stringify as stringifyToml } from '@iarna/toml';
 import { applyEdits, modify, type ParseError, parse as parseJsonc } from 'jsonc-parser';
+import { clientName } from './client-names';
 import type { Mcp, Provider } from './model';
 
 export interface Adapter {
@@ -17,7 +18,7 @@ export interface Adapter {
 export const adapters: Adapter[] = [
   {
     id: 'claude',
-    name: 'Claude Code',
+    name: clientName('claude'),
     skills: '.claude/skills',
     instructions: 'CLAUDE.md',
     mcpFile: '.mcp.json',
@@ -28,7 +29,7 @@ export const adapters: Adapter[] = [
   },
   {
     id: 'codex',
-    name: 'Codex',
+    name: clientName('codex'),
     skills: '.agents/skills',
     instructions: 'AGENTS.md',
     mcpFile: '.codex/config.toml',
@@ -39,7 +40,7 @@ export const adapters: Adapter[] = [
   },
   {
     id: 'kiro',
-    name: 'Kiro',
+    name: clientName('kiro'),
     skills: '.kiro/skills',
     instructions: 'AGENTS.md',
     mcpFile: '.kiro/settings/mcp.json',
@@ -50,7 +51,7 @@ export const adapters: Adapter[] = [
   },
   {
     id: 'opencode',
-    name: 'OpenCode',
+    name: clientName('opencode'),
     skills: '.agents/skills',
     instructions: 'AGENTS.md',
     mcpFile: 'opencode.json',
@@ -61,7 +62,7 @@ export const adapters: Adapter[] = [
   },
   {
     id: 'antigravity',
-    name: 'Antigravity',
+    name: clientName('antigravity'),
     skills: '.agents/skills',
     instructions: 'AGENTS.md',
     mcpFile: '.agents/mcp_config.json',
@@ -72,7 +73,7 @@ export const adapters: Adapter[] = [
   },
   {
     id: 'grok',
-    name: 'Grok CLI',
+    name: clientName('grok'),
     skills: '.grok/skills',
     instructions: 'AGENTS.md',
     mcpFile: '.grok/config.toml',

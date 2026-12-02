@@ -100,11 +100,20 @@ export interface Entry {
   updatedAt: string;
   upstreamPath?: string;
   upstreamRef?: string;
+  /** This Snapshot has only been observed on disk, even if a lock names its source. */
+  observedOnly?: boolean;
   mcp?: Mcp;
   archived?: boolean;
   derivedFrom?: string;
   plugin?: PluginReference;
-  origins?: { sourceId: string; url?: string; path?: string; ref?: string }[];
+  origins?: {
+    sourceId: string;
+    url?: string;
+    path?: string;
+    ref?: string;
+    observedOnly?: boolean;
+    fetchedAt?: string;
+  }[];
 }
 export interface Source {
   id: string;

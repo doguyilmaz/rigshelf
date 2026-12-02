@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Layer, ManagedRuntime } from 'effect';
-import { saveSkill } from '../src/core/ingest';
+import { importSkillDirectory, saveSkill } from '../src/core/ingest';
 import type { Project, Source } from '../src/core/model';
 import { Catalog } from '../src/services/Catalog';
 import { Secrets } from '../src/services/Secrets';
@@ -43,6 +43,21 @@ async function setup() {
   };
   data.store.put('source', upstream);
   data.store.put('source', local);
+  data.store.put('project', {
+    id: 'app',
+    name: 'App',
+    path: data.project,
+    stacks: [],
+    dependencies: [],
+    providers: [],
+    documents: [],
+    detectedAt: '',
+    requirements: '',
+  } satisfies Project);
+  await writeFile(
+    join(data.project, 'skills-lock.json'),
+    JSON.stringify({ skills: { 'demo-b': { source: 'example/demo' } } }),
+  );
   const older = saveSkill(data.store, skill('1'), packed('1'), upstream, {
     upstreamPath: 'skills/demo',
   });
@@ -58,7 +73,7 @@ async function setup() {
     await writeFile(join(path, 'SKILL.md'), skill(version));
     data.store.installation({
       entryId,
-      projectId: null,
+      projectId: 'app',
       provider: 'claude',
       path,
       scope: 'project',
@@ -81,6 +96,7 @@ test('labels installed copies as outdated or locally edited against the newest u
     data.store.entries(true),
     data.store.sources(),
     data.store.installations(),
+    new Map([[editedPath, 'example/demo']]),
   );
   expect(group.latestId).toBe(newer.id);
   const states = Object.fromEntries(group.installs.map((install) => [install.path, install.state]));
@@ -101,6 +117,115 @@ test('updates an outdated copy in place and undoes it from the receipt', async (
   expect(data.store.installations().find((item) => item.path === outdatedPath)?.entryId).toBe(
     older.id,
   );
+});
+
+test('linked client paths update and undo one folder while an independent identical copy stays put', async () => {
+  const { data, older, newer, outdatedPath, runtime } = await setup();
+  const original = data.store.installations().find((item) => item.path === outdatedPath)!;
+  const link = join(data.project, 'linked-client');
+  const independent = join(data.project, 'independent-client');
+  await symlink(outdatedPath, link, 'dir');
+  await mkdir(independent);
+  await writeFile(join(independent, 'SKILL.md'), older.body);
+  data.store.installation({ ...original, path: link, provider: 'cline' });
+  data.store.installation({ ...original, path: independent, provider: 'codex' });
+  const listed = await runtime.runPromise(Updates.use((updates) => updates.list()));
+  const locations = listed.groups[0]!.installs.filter((item) => item.state === 'update');
+  expect(locations).toHaveLength(3);
+  expect(new Set(locations.map((item) => item.folder)).size).toBe(2);
+  const receipt = await runtime.runPromise(
+    Updates.use((updates) => updates.apply([link, outdatedPath])),
+  );
+  expect(receipt.failed).toBeUndefined();
+  expect(receipt.items.filter((item) => item.changes.length)).toHaveLength(1);
+  const installed = () =>
+    new Map(data.store.installations().map((item) => [item.path, item.entryId]));
+  expect([
+    installed().get(link),
+    installed().get(outdatedPath),
+    installed().get(independent),
+  ]).toEqual([newer.id, newer.id, older.id]);
+  await runtime.runPromise(Updates.use((updates) => updates.undo(receipt.id)));
+  expect([installed().get(link), installed().get(outdatedPath)]).toEqual([older.id, older.id]);
+  expect(await readFile(join(link, 'SKILL.md'), 'utf8')).toBe(older.body);
+});
+
+test('a name match alone offers a comparison and requires the exact reviewed versions to replace', async () => {
+  const { data, newer, editedPath, runtime } = await setup();
+  await rm(join(data.project, 'skills-lock.json'));
+  const list = await runtime.runPromise(Updates.use((updates) => updates.list()));
+  expect(list.groups[0]?.installs.find((item) => item.path === editedPath)?.state).toBe('unknown');
+  const diff = await runtime.runPromise(Updates.use((updates) => updates.diff(editedPath)));
+  const replace = (reviewed?: typeof diff) =>
+    runtime.runPromise(
+      Updates.use((updates) => updates.apply([editedPath], { force: true, reviewed })),
+    );
+  expect((await replace()).items).toHaveLength(0);
+  expect((await replace({ ...diff, latestId: 'no-longer-current' })).items).toHaveLength(0);
+  expect((await replace({ ...diff, sourceKey: 'another-source' })).items).toHaveLength(0);
+  await rename(editedPath, `${editedPath}-original`);
+  await mkdir(editedPath);
+  await writeFile(join(editedPath, 'SKILL.md'), skill('1-local-edit'));
+  expect((await replace(diff)).items).toHaveLength(0);
+  expect(await readFile(join(editedPath, 'SKILL.md'), 'utf8')).toBe(skill('1-local-edit'));
+  const current = await runtime.runPromise(Updates.use((updates) => updates.diff(editedPath)));
+  expect((await replace(current)).failed).toBeUndefined();
+  expect(await readFile(join(editedPath, 'SKILL.md'), 'utf8')).toBe(newer.body);
+});
+
+test('a lock identifies the source of a scanned Skill without publishing its local bytes as an update', async () => {
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  const folder = join(data.home, '.agents/skills/demo-skill');
+  await mkdir(folder, { recursive: true });
+  await writeFile(
+    join(data.home, '.agents/skills-lock.json'),
+    JSON.stringify({ skills: { 'demo-skill': { source: 'example/demo' } } }),
+  );
+  await writeFile(join(folder, 'SKILL.md'), skill('private-local'));
+  const local = await importSkillDirectory(data.store, folder, data.home);
+  const upstream = data.store.get<Source>('source', local.sourceId)!;
+  expect(upstream.type).toBe('github');
+  expect(local.observedOnly).toBe(true);
+  const saved = saveSkill(data.store, skill('released'), packed('released'), upstream, {
+    upstreamRef: 'release',
+  });
+  setUpdatedAt(data.store, saved.id, '2026-01-01T00:00:00.000Z');
+  const install = {
+    projectId: null,
+    scope: 'global' as const,
+    provider: 'agents',
+    path: folder,
+    lastSeen: '',
+    entryId: local.id,
+  };
+  const [group] = updateGroups(data.store.entries(true), data.store.sources(), [install]);
+  expect(group.latestId).toBe(saved.id);
+  expect(group.installs[0]?.state).toBe('edited');
+  const fetched = saveSkill(data.store, local.body, packed('private-local'), upstream, {
+    upstreamRef: 'next',
+  });
+  expect(fetched.id).toBe(local.id);
+  expect(fetched.observedOnly).toBeUndefined();
+  const rescanned = await importSkillDirectory(data.store, folder, data.home);
+  expect(rescanned.observedOnly).toBeUndefined();
+  expect(rescanned.upstreamRef).toBe('next');
+});
+
+test('a client link into a native Plugin cache is excluded from Skill updates', async () => {
+  const { runtime, data, outdatedPath, older } = await setup();
+  const cached = join(data.project, '.claude/plugins/cache/example/plugin/1.0.0/skills/demo-a');
+  await mkdir(cached, { recursive: true });
+  await writeFile(join(cached, 'SKILL.md'), older.body);
+  await rm(outdatedPath, { recursive: true });
+  await symlink(cached, outdatedPath, 'dir');
+  const list = await runtime.runPromise(Updates.use((updates) => updates.list()));
+  expect(
+    list.groups.flatMap((group) => group.installs).some((copy) => copy.path === outdatedPath),
+  ).toBe(false);
+  const receipt = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
+  expect(receipt.items).toHaveLength(0);
+  expect(await readFile(join(cached, 'SKILL.md'), 'utf8')).toBe(older.body);
 });
 
 test('refuses to overwrite a locally edited copy unless confirmed, and shows the diff first', async () => {
