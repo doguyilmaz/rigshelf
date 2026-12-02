@@ -7,7 +7,7 @@ import type { Source } from '../src/core/model';
 import { scan } from '../src/core/scanner';
 import { startServer } from '../src/server';
 import type { AddResult, Candidate, Resolution } from '../src/services/LinkResolver';
-import { fixture, sampleSkill } from '../tests/helpers';
+import { fixture, sampleRule, sampleSkill } from '../tests/helpers';
 
 const updateName = 'fixture-updated-skill';
 const agentName = 'fixture-reviewer';
@@ -61,7 +61,19 @@ function startFakeOllama(proposalReady: Promise<void>) {
           async start(controller) {
             controller.enqueue(encoder.encode(chunk(`${reply}\n\n`)));
             await proposalReady;
-            const block = ['```rigshelf-create', JSON.stringify(proposal), '```'].join('\n');
+            const block = JSON.stringify(body.messages.at(-1)).includes('List the relevant tests')
+              ? [
+                  '```rigshelf-edit',
+                  JSON.stringify({
+                    target: 'rule:review-criteria',
+                    content: 'List the relevant tests.',
+                  }),
+                  '```',
+                  '```rigshelf-edit',
+                  JSON.stringify({ target: 'rule:unrelated', content: 'Wrong target' }),
+                  '```',
+                ].join('\n')
+              : ['```rigshelf-create', JSON.stringify(proposal), '```'].join('\n');
             controller.enqueue(
               encoder.encode(`${chunk(block)}${chunk('', 'stop')}data: [DONE]\n\n`),
             );
@@ -76,6 +88,7 @@ function startFakeOllama(proposalReady: Promise<void>) {
 }
 
 async function prepare(data: Awaited<ReturnType<typeof fixture>>) {
+  sampleRule(data.store, 'review-criteria');
   data.store.put('settings', {
     ...data.store.settings(),
     id: 'main',
@@ -315,6 +328,44 @@ try {
           expect(entry).toMatchObject({ kind: 'skill', description: proposal.description });
           expect(entry && data.store.entry(entry.id)?.body).toContain(proposal.body);
           expect(data.store.installations().some((item) => item.entryId === entry?.id)).toBe(false);
+          await page.getByRole('button', { name: 'Revise a review directive' }).click();
+          const feedback = page.getByRole('dialog', { name: 'Revise a review directive' });
+          await choose(feedback, 'Directive', 'Shared guidance · global');
+          await feedback.getByLabel('Your feedback').fill('List the relevant tests');
+          await feedback.getByRole('button', { name: 'Request proposal' }).click();
+          await expect(
+            page.getByText('This proposal does not target the selected Directive.'),
+          ).toBeVisible();
+          await page
+            .locator('.rs-proposal')
+            .filter({ hasText: 'Edit Shared guidance' })
+            .getByRole('button', { name: 'Review', exact: true })
+            .click();
+          const edit = page.getByRole('dialog', { name: 'Apply this edit?' });
+          await expect(edit.getByText('Directive scope')).toBeVisible();
+          const prior = data.store.get<{ content: string }>('rule', 'review-criteria')!.content;
+          expect(prior).not.toBe('List the relevant tests.');
+          await edit.getByRole('button', { name: 'Apply edit' }).click();
+          await expect
+            .poll(() => data.store.get<{ content: string }>('rule', 'review-criteria')?.content)
+            .toBe('List the relevant tests.');
+          await page.evaluate(() => {
+            location.hash = 'directives';
+          });
+          await page
+            .locator('.directive-sidebar')
+            .getByRole('button', { name: /Shared guidance/ })
+            .click();
+          await page.getByText('Before the last Assistant edit').click();
+          await page.getByRole('button', { name: 'Use previous text in draft' }).click();
+          await expect(page.getByLabel('Directive content')).toHaveValue(prior);
+          expect(data.store.get<{ content: string }>('rule', 'review-criteria')?.content).toBe(
+            'List the relevant tests.',
+          );
+          await page.locator('form.editor-form button[type=submit]').click();
+          await expect
+            .poll(() => data.store.get<{ content: string }>('rule', 'review-criteria')?.content)
+            .toBe(prior);
         });
 
         await run('library-install', async (page) => {

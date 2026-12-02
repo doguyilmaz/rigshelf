@@ -101,3 +101,8 @@ Private Sync reviews expire after 30 minutes. They bind local content, destinati
 Restore reviews expire after 30 minutes and bind the selected immutable manifest and current local fingerprint. Default restore adds missing entries, sources, Presets and directives, preserving existing content/relationships and every local-only record. The explicit definitions mode can replace reviewed Presets/directives inside one SQLite transaction; immutable Snapshot conflicts still block. Validation and import writes share the same database reservation, so a concurrent authored definition cannot be overwritten between validation and mutation. Restore does not reconstruct Settings, project inventories, ownership, approvals, access keys or rollback preimages.
 
 New Skill update receipts record the target directory identity and, when the CLI lock changes, its expected post-update hash. Undo also accepts older receipts, checking file postimages and reconstructing the expected lock from the saved preimage when needed.
+
+
+A workbench project summary includes its ID, name, path, stacks and dependencies. The project inspector fetches the selected inventory on demand. The full state and catalog routes remain available for older clients.
+
+Assistant edit previews return a revision token. Apply requires the token for the displayed version. Reviewed Directive changes save the previous definition and the update in one catalog transaction. Select **Before the last Assistant edit** in the Directive editor to inspect the earlier text and load it into a draft. A scoped review request retains its target Directive ID on the saved reply.

@@ -89,6 +89,16 @@ export function removePreset(store: Store, id: string, input: unknown): { remove
     return { removed: true as const };
   });
 }
+export function previousRuleText(store: Store, id: string) {
+  const latest = store
+    .list<{ id: string; ruleId: string; rule: Rule; createdAt: string }>('rule-backup')
+    .filter((backup) => backup.ruleId === id && backup.rule.id === id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return {
+    previous: latest ? { content: latest.rule.content, createdAt: latest.createdAt } : null,
+  };
+}
+
 export function removeRule(store: Store, id: string, input: unknown): { removed: true } {
   const { expected } = z
     .object({ expected: RuleSchema.optional() })

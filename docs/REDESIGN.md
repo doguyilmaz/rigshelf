@@ -43,10 +43,10 @@ The interface was checked against these skills: `frontend-design` (direction and
 
 Export/import improvements, optional database, offline-first sync with an open-source sync engine, a global overnight-run skill.
 
-Two proposals from the mobile project brief are open for future work:
+The mobile project brief includes one future integration:
 
-- A Mobile Preset could group relevant Skills and MCP definitions for Expo/EAS, Firebase, Instana, App Store Connect and Google Play Console. A separate project report could use owner-selected, read-only connections to show update adoption, release status and runtime health. Saving a Preset would grant no access to those services. Each integration still needs its available metrics and read permissions verified.
-- Feedback on an Assistant review could produce a proposed change to a specific review directive. Show the originating feedback, affected scope and text diff. The owner would accept or dismiss the proposal, with the previous revision available for recovery. A silent upstream asset update preference would grant no permission to change review criteria.
+- **Mobile release insights** is available in Kits. Its selectors match locally saved Expo/EAS, Firebase, Instana, App Store Connect and Google Play assets. Existing catalogs receive it once, preserving an authored kit at the same ID and later deletions. A live report on update adoption, store release status and runtime health remains future work. Each integration needs owner-selected read access and verified metrics.
+Implemented from the same brief: **Revise a review directive** attaches the selected Directive and feedback to a follow-up. Its reply offers edits only for that Directive. Review shows the scope and diff. Apply checks the reviewed revision. The Directive editor can load the text before the last Assistant edit into a draft for an explicit save.
 
 Built beyond the first slices: embedding-based semantic search (Settings → AI providers), Plugin packages from the Assistant, T3 Code provider homes in discovery, project-scoped “Update this project”, “Add to a kit” from Library rows.
 
@@ -140,7 +140,7 @@ Status: `keep` (engine unchanged, UI moved), `new` (added by the redesign), `tod
 
 Open items:
 
-- Inbox and Library lists use resource queries and fetch the full catalog only when opening a reader or editor that requires it. Setup loads on the first visit and keeps its draft across navigation. During scans the shell polls the progress endpoint. Setup, Projects, Sources and Directives still consume shared workbench state. Moving these readers to dedicated queries remains open.
+- The shell transfers project summaries. Projects requests installation counts once and fetches the selected project's inventory on inspection. Inbox, Library, Directives, Assistant, Settings, Backups, Machines, basic Kits and the Setup launchpad open without the entry catalog. Setup loads Snapshot metadata after project detection and keeps its draft across navigation. The Sources item explorer, active kit workspace, advanced Presets, Activity and entry editors still share entry and installation metadata. Further pagination of these readers and decomposition of shell data remain open.
 - Grok, Kiro and Gemini CLI runners have not answered a live prompt on the development machine: Grok returned 402 (no credits), Kiro reported its monthly quota as used up, and Gemini CLI is not installed. Grok and Kiro accepted the runner's flags and reached their services; their tool-denial flags are documented behavior only.
 - The first upstream check imports every tracked Skill folder once (about two minutes and 17 MB for 41 sources on the owner's catalog); later checks skip unchanged folders.
 - Skill names follow the Agent Skills rule (lowercase ASCII with hyphens), so non-Latin names are transliterated or become `untitled`.

@@ -80,6 +80,8 @@ export async function call<R extends Route>(
 /** Queries that read catalog contents; provider, model and settings queries are left alone. */
 const catalogKeys = new Set([
   'workbench-catalog',
+  'project-counts',
+  'project-inventory',
   'assets',
   'asset',
   'inbox',
@@ -93,6 +95,7 @@ const catalogKeys = new Set([
   'document',
   'document-backups',
   'ai-current',
+  'rule-previous',
   'conversations',
   'embeddings',
 ]);

@@ -36,6 +36,7 @@ import { reviewBackup } from '../core/backup-review';
 import { connection } from '../core/connection';
 import {
   DefinitionConflict,
+  previousRuleText,
   removePreset,
   removeRule,
   savePreset,
@@ -85,6 +86,7 @@ import {
   sourceIndex,
 } from '../core/source-library';
 import { checkSource, discoverSourceSkills, importUpstreamSkill } from '../core/upstream';
+import { projectCounts, projectInventory } from '../core/workbench-state';
 import { getOllamaModels } from '../platform/ollama-models';
 import { Assets } from './Assets';
 import { AiProviders } from './ai/AiProviders';
@@ -343,7 +345,7 @@ const AiHandlers = HttpApiBuilder.group(
         Effect.as(assistant.removeConversation(payload.id), { ok: true }),
       current: ({ query }) => assistant.currentContent(query.id).pipe(asBadRequest),
       apply: ({ payload }) =>
-        assistant.applyEdit(payload.target, payload.content).pipe(asBadRequest),
+        assistant.applyEdit(payload.target, payload.content, payload.revision).pipe(asBadRequest),
       createSkill: ({ payload }) =>
         assistant
           .createSkill({
@@ -470,6 +472,7 @@ const DefinitionsHandlers = HttpApiBuilder.group(
       createPreset: ({ payload }) => core(() => savePreset(store, payload, { createOnly: true })),
       updatePreset: ({ params, payload }) => core(() => updatePreset(store, params.id, payload)),
       removePreset: ({ params, payload }) => core(() => removePreset(store, params.id, payload)),
+      previousRule: ({ params }) => attempt(() => previousRuleText(store, params.id)),
       createRule: ({ payload }) => core(() => saveRule(store, payload, { createOnly: true })),
       updateRule: ({ params, payload }) => core(() => updateRule(store, params.id, payload)),
       removeRule: ({ params, payload }) => core(() => removeRule(store, params.id, payload)),
@@ -537,6 +540,8 @@ const SetupHandlers = HttpApiBuilder.group(
       apply: ({ params }) => attempt(() => runPlan(store, params.id, 'apply')),
       rollback: ({ params }) => attempt(() => runPlan(store, params.id, 'rollback')),
       recover: ({ params }) => attempt(() => recoverPlanView(store, params.id)),
+      projectCounts: () => attempt(() => projectCounts(store)),
+      projectInventory: ({ params }) => attempt(() => projectInventory(store, params.id)),
       editProject: ({ params, payload }) => attempt(() => editProject(store, params.id, payload)),
       checkProject: ({ params, payload }) =>
         attempt(() => checkProjectNow(store, params.id, payload)),

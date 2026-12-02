@@ -8,11 +8,11 @@ import type {
 } from '../../src/core/machine-compare';
 import type { MachineDoctor } from '../../src/core/machine-doctor';
 import type { PreparedSync } from '../../src/core/machine-ssh';
+import type { ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { Badge, Button, Empty, Modal, Notice, PageHeader, Spinner } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
-import type { PageProps } from '../main';
 import { Select } from '../Select';
 
 interface Compared {
@@ -107,7 +107,7 @@ function NameLine({ label, values }: { label: string; values: string[] }): React
   );
 }
 
-export function Machines({ notify }: PageProps): ReactNode {
+export function Machines({ notify }: ShellProps): ReactNode {
   const [hosts, setHosts] = useState<readonly string[]>();
   const [alias, setAlias] = useState('');
   const [compared, setCompared] = useState<Compared>();

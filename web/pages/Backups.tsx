@@ -6,6 +6,7 @@ import type { listBackupDestinations } from '../../src/core/backup-manager';
 import type { backupHistory, prepareBackupRestore } from '../../src/core/backup-restore';
 import type { SavedBackupReview } from '../../src/core/backup-state';
 import { formatDate } from '../api';
+import type { ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { BackupChangeReview } from '../BackupChangeReview';
 import { BackupDestinationEditor } from '../BackupDestinationEditor';
@@ -18,7 +19,6 @@ import { Badge, Button, Empty, Modal, Notice, PageHeader, Spinner } from '../com
 import { FileScrollArea } from '../FileWorkspace';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
-import type { PageProps } from '../main';
 
 type DestinationRow = Omit<
   ReturnType<typeof listBackupDestinations>[number],
@@ -31,7 +31,7 @@ type Review =
   | { kind: 'sync'; value: SavedBackupReview }
   | { kind: 'restore'; value: RestoreReview }
   | { kind: 'merge'; value: MergeReview };
-export function Backups({ notify, navigate, refresh }: PageProps) {
+export function Backups({ notify, navigate, refresh }: ShellProps) {
   const [destinations, setDestinations] = useState<DestinationRow[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);

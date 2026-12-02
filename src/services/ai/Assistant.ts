@@ -8,7 +8,7 @@ import { Context, Effect, Layer, Schema, Stream, type Types } from 'effect';
 import { saveRule } from '../../core/definitions';
 import { createCustomSkill } from '../../core/ingest';
 import type { Project, Rule } from '../../core/model';
-import { now, redact } from '../../core/safety';
+import { hash, now, redact } from '../../core/safety';
 import { reviseSkill } from '../../core/skill-revisions';
 import { foldSearch } from '../../core/taxonomy';
 import { Assets } from '../Assets';
@@ -24,6 +24,7 @@ export interface ChatRequest {
   provider?: string;
   model?: string;
   message: string;
+  reviewRuleId?: string;
   attached?: string[];
   projectId?: string;
 }
@@ -94,11 +95,15 @@ export class Assistant extends Context.Service<
     readonly applyEdit: (
       target: string,
       content: string,
+      revision: string,
     ) => Effect.Effect<{ ok: true }, AssistantError>;
     /** The current text a proposed edit would replace, for the review diff. */
     readonly currentContent: (
       target: string,
-    ) => Effect.Effect<{ content: string; editable: boolean }, AssistantError>;
+    ) => Effect.Effect<
+      { content: string; editable: boolean; revision: string; scope?: string },
+      AssistantError
+    >;
     readonly createSkill: (input: {
       name: string;
       description: string;
@@ -244,7 +249,10 @@ export class Assistant extends Context.Service<
             conversation.model = choice.model;
             if (request.projectId !== undefined)
               conversation.projectId = request.projectId || undefined;
-            if (request.attached)
+            if (request.reviewRuleId && !store.get<Rule>('rule', request.reviewRuleId))
+              return one({ type: 'error', message: 'Rule not found.' });
+            if (request.reviewRuleId) conversation.attached = [`rule:${request.reviewRuleId}`];
+            else if (request.attached)
               conversation.attached = [...new Set(request.attached)].slice(0, MAX_ATTACHED);
             conversation.messages.push({ role: 'user', content: message, at: stamp });
             conversation.updatedAt = stamp;
@@ -279,6 +287,7 @@ export class Assistant extends Context.Service<
                           conversation.messages.push({
                             role: 'assistant',
                             content: reply,
+                            reviewRuleId: request.reviewRuleId,
                             at: now(),
                           });
                           conversation.updatedAt = now();
@@ -331,7 +340,11 @@ export class Assistant extends Context.Service<
           return conversation;
         }),
         removeConversation: (id) => Effect.sync(() => store.remove('chat', id)),
-        applyEdit: Effect.fn('Assistant.applyEdit')(function* (target: string, content: string) {
+        applyEdit: Effect.fn('Assistant.applyEdit')(function* (
+          target: string,
+          content: string,
+          revision: string,
+        ) {
           const summary = yield* assets.get(target);
           if (!summary) return yield* fail('The proposed target is not in your library.');
           if (summary.kind === 'hook' || summary.kind === 'config')
@@ -339,31 +352,45 @@ export class Assistant extends Context.Service<
               'Hooks and settings files run code or grant permissions; edit them yourself in the Library.',
             );
           if (summary.documentId) {
-            const current = yield* documents
+            const document = yield* documents
               .read(target)
               .pipe(Effect.mapError((error) => fail(error.message)));
+            if (!document.editable) return yield* fail('This document is read-only.');
             yield* documents
-              .save(target, content, current.digest)
+              .save(target, content, revision)
               .pipe(Effect.mapError((error) => fail(error.message)));
           } else if (summary.ruleId) {
-            const rule = store.get<Rule>('rule', summary.ruleId);
-            if (!rule) return yield* fail('Rule not found.');
+            const ruleId = summary.ruleId;
             yield* Effect.try({
-              try: () => {
-                store.put('rule-backup', {
-                  id: randomUUID(),
-                  ruleId: rule.id,
-                  rule,
-                  createdAt: now(),
-                });
-                saveRule(store, { ...rule, content }, { expected: rule });
-              },
+              try: () =>
+                store.transaction(() => {
+                  const rule = store.get<Rule>('rule', ruleId);
+                  if (!rule || hash(JSON.stringify(rule)) !== revision)
+                    throw new Error(
+                      'The Directive changed since review. Reopen the proposal to compare.',
+                    );
+                  saveRule(store, { ...rule, content }, { expected: rule });
+                  store.put('rule-backup', {
+                    id: randomUUID(),
+                    ruleId: rule.id,
+                    rule,
+                    createdAt: now(),
+                  });
+                }),
               catch: (error) =>
                 fail(error instanceof Error ? error.message : 'Could not save the rule.'),
             });
           } else if (summary.entryId) {
             yield* Effect.try({
-              try: () => reviseSkill(store, summary.entryId!, { body: content }),
+              try: () =>
+                store.transaction(() => {
+                  const entry = store.entry(summary.entryId!);
+                  if (!entry || hash(JSON.stringify(entry)) !== revision)
+                    throw new Error(
+                      'The Skill changed since review. Reopen the proposal to compare.',
+                    );
+                  return reviseSkill(store, entry.id, { body: content });
+                }),
               catch: (error) =>
                 fail(error instanceof Error ? error.message : 'Could not save the Skill.'),
             });
@@ -378,12 +405,32 @@ export class Assistant extends Context.Service<
             const document = yield* documents
               .read(target)
               .pipe(Effect.mapError((error) => fail(error.message)));
-            return { content: document.content, editable: editable && document.editable };
+            return {
+              content: document.content,
+              revision: document.digest,
+              scope: document.scope,
+              editable: editable && document.editable,
+            };
           }
-          if (summary.ruleId)
-            return { content: store.get<Rule>('rule', summary.ruleId)?.content ?? '', editable };
-          const body = summary.entryId ? (store.entry(summary.entryId)?.body ?? '') : '';
-          return { content: body.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n+/, ''), editable };
+          if (summary.ruleId) {
+            const rule = store.get<Rule>('rule', summary.ruleId);
+            if (!rule) return yield* fail('Rule not found.');
+            return {
+              content: rule.content,
+              scope: rule.scope,
+              revision: hash(JSON.stringify(rule)),
+              editable,
+            };
+          }
+          const entry = summary.entryId && store.entry(summary.entryId);
+          if (!entry) return yield* fail('Entry not found.');
+          const body = entry.body;
+          const revision = hash(JSON.stringify(entry));
+          return {
+            content: body.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n+/, ''),
+            revision,
+            editable: entry.kind === 'skill',
+          };
         }),
         createSkill: Effect.fn('Assistant.createSkill')(function* (input) {
           const entry = yield* Effect.try({

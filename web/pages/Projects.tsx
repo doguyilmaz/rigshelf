@@ -1,9 +1,11 @@
+import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ArrowUpRight, FolderOpen, Plus, Zap } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { Project } from '../../src/core/model';
 import { formatDate, shortPath } from '../api';
+import type { ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
-import { Badge, Button, Empty, Modal, Notice, PageHeader, SearchBox } from '../components';
+import { Badge, Button, Empty, Modal, Notice, PageHeader, SearchBox, Spinner } from '../components';
 import { requestDiscard, useDraftGuard } from '../drafts';
 import { countText, PAGE_SIZE } from '../format';
 import { t } from '../i18n';
@@ -13,7 +15,7 @@ import { Select } from '../Select';
 import { ProjectFileBrowser } from './ProjectFileBrowser';
 import { ProjectMaintenance } from './ProjectMaintenance';
 
-export function Projects(props: PageProps): ReactNode {
+export function Projects(props: ShellProps): ReactNode {
   const { state, navigate } = props;
   const [query, setQuery] = useState('');
   const [stack, setStack] = useState('all');
@@ -27,6 +29,20 @@ export function Projects(props: PageProps): ReactNode {
         .includes(query.toLowerCase()) &&
       (stack === 'all' || project.stacks.includes(stack)),
   );
+  const counts = useQuery({
+    queryKey: ['project-counts'],
+    queryFn: ({ signal }) => call('GET /api/v2/project-counts', undefined, { signal }),
+    enabled: state.projects.length > 0,
+  });
+  const inventory = useQuery({
+    queryKey: ['project-inventory', selectedId],
+    queryFn: ({ signal }) =>
+      call('GET /api/v2/projects/:id/inventory', undefined, {
+        params: { id: selectedId! },
+        signal,
+      }),
+    enabled: Boolean(selected),
+  });
   const stacks = [...new Set(state.projects.flatMap((project) => project.stacks))].sort();
   return (
     <>
@@ -65,14 +81,16 @@ export function Projects(props: PageProps): ReactNode {
         />
         <span className="muted">{countText(projects.length, 'project')}</span>
       </div>
+      {counts.isError && (
+        <Notice>
+          <p role="alert">{counts.error.message}</p>
+          <Button onClick={() => void counts.refetch()}>{t('Try again')}</Button>
+        </Notice>
+      )}
       {projects.length ? (
         <div className="project-grid">
           {projects.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((project) => {
-            const count = new Set(
-              state.installations
-                .filter((location) => location.projectId === project.id)
-                .map((location) => location.entryId),
-            ).size;
+            const count = counts.data?.[project.id]?.assets ?? 0;
             const approved = state.approvals?.find((value) => value.id === project.id)?.enabled;
             return (
               <article className="project-card" key={project.id}>
@@ -105,7 +123,7 @@ export function Projects(props: PageProps): ReactNode {
                 </div>
                 <div className="project-card-bottom">
                   <span>
-                    {countText(count, 'capability', 'capabilities')}
+                    {counts.data && countText(count, 'capability', 'capabilities')}
                     {approved && (
                       <span className="auto-label">
                         <Zap size={12} />
@@ -163,7 +181,29 @@ export function Projects(props: PageProps): ReactNode {
       )}
       <ModalPresence>
         {selected && (
-          <ProjectDetail {...props} project={selected} onClose={() => setSelectedId(undefined)} />
+          <Modal
+            title={selected.name}
+            subtitle={shortPath(selected.path)}
+            onClose={() => requestDiscard(() => setSelectedId(undefined))}
+            wide
+            className="project-inspector"
+          >
+            {inventory.data ? (
+              <ProjectDetail
+                key={selected.id}
+                {...props}
+                state={{ ...state, ...inventory.data }}
+                project={inventory.data.project}
+              />
+            ) : inventory.isError ? (
+              <>
+                <p role="alert">{inventory.error.message}</p>
+                <Button onClick={() => void inventory.refetch()}>{t('Try again')}</Button>
+              </>
+            ) : (
+              <Spinner text={t('Loading…')} />
+            )}
+          </Modal>
         )}
       </ModalPresence>
     </>
@@ -173,11 +213,10 @@ export function Projects(props: PageProps): ReactNode {
 function ProjectDetail({
   state,
   project,
-  onClose,
   navigate,
   notify,
   refresh,
-}: PageProps & { project: Project; onClose: () => void }): ReactNode {
+}: PageProps & { project: Project }): ReactNode {
   const [view, setView] = useState<'files' | 'setup'>('files');
   const [automationBusy, setAutomationBusy] = useState(false);
   const [name, setName] = useState(project.name);
@@ -212,13 +251,7 @@ function ProjectDetail({
     }
   }
   return (
-    <Modal
-      title={project.name}
-      subtitle={shortPath(project.path)}
-      onClose={() => requestDiscard(onClose)}
-      wide
-      className="project-inspector"
-    >
+    <>
       <div className="project-inspector-nav">
         <nav className="tabs compact" aria-label={t('Project details')}>
           <button
@@ -324,6 +357,6 @@ function ProjectDetail({
           {formatDate(project.detectedAt)}
         </p>
       </div>
-    </Modal>
+    </>
   );
 }

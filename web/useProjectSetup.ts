@@ -1,13 +1,14 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Entry, Finding, Project, Provider } from '../src/core/model';
 import { slug } from '../src/core/names';
 import type { PlanView } from '../src/core/plan-view';
 import type { Recommendation } from '../src/core/recommend';
+import { catalogQuery, type ShellProps } from './app/CatalogPage';
 import { call } from './app/client';
 import { takeKit } from './app/kit-handoff';
 import { useDraftGuard } from './drafts';
 import { t } from './i18n';
-import type { PageProps } from './main';
 import type { CurrentProject, KitEntryRequest } from './project-context';
 import { readProjectDraft, writeProjectDraft } from './project-draft';
 import { rememberProject } from './recent-projects';
@@ -29,7 +30,7 @@ interface SetupDetection {
     manifestMatches: boolean;
   };
 }
-export interface SetupProps extends PageProps {
+export interface SetupProps extends ShellProps {
   initialPath: string;
   initialRequest?: number;
   active?: boolean;
@@ -37,7 +38,9 @@ export interface SetupProps extends PageProps {
   entryRequest?: KitEntryRequest;
 }
 
-function classificationSignature(project?: Project): string {
+function classificationSignature(
+  project?: Pick<Project, 'name' | 'path' | 'stacks' | 'dependencies'>,
+): string {
   return JSON.stringify(
     project
       ? {
@@ -80,8 +83,9 @@ export function useProjectSetup({
   const request = useRef<{ generation: number; controller?: AbortController }>({ generation: 0 });
   const edits = useRef(new Map<string, boolean>());
   const providerEdited = useRef(false);
-  const entries = useRef(state.entries);
-  entries.current = state.entries;
+  const client = useQueryClient();
+  const catalog = useQuery({ ...catalogQuery, enabled: Boolean(detected && active) });
+  const entries = catalog.data?.entries;
   const signature = JSON.stringify({
     path,
     candidatePath,
@@ -176,12 +180,14 @@ export function useProjectSetup({
         { signal: controller.signal },
       );
       if (generation !== request.current.generation || controller.signal.aborted) return;
+      const { entries: available } = await client.fetchQuery(catalogQuery);
+      if (generation !== request.current.generation || controller.signal.aborted) return;
       setDetected(result);
       rememberProject(result.project.id);
       setNeedsInspection(false);
       if (restoredSelection) {
         edits.current = new Map(
-          entries.current.map((entry) => [entry.id, restoredSelection.includes(entry.id)]),
+          available.map((entry) => [entry.id, restoredSelection.includes(entry.id)]),
         );
         setSelected(restoredSelection);
         return;
@@ -203,9 +209,9 @@ export function useProjectSetup({
         ...setupSelection(
           result.recommendations.filter((item) => item.selected).map((item) => item.entry.id),
           edits.current,
-          entries.current,
+          available,
         ),
-        ...current.filter((id) => !entries.current.some((entry) => entry.id === id)),
+        ...current.filter((id) => !available.some((entry) => entry.id === id)),
       ]);
       if (!result.project.stacks.length) setOptionsOpen(true);
     } catch (error) {
@@ -390,7 +396,7 @@ export function useProjectSetup({
     setProviders([...providers]);
   }
   function toggleEntry(id: string): void {
-    const entry = state.entries.find((value) => value.id === id);
+    const entry = entries?.find((value) => value.id === id);
     setEdited(true);
     setReviewed(false);
     if (!entry) {
@@ -403,7 +409,7 @@ export function useProjectSetup({
       edits.current.set(id, enabled);
       if (!enabled) return current.filter((value) => value !== id);
       const retained = current.filter((value) => {
-        const other = state.entries.find((item) => item.id === value);
+        const other = entries?.find((item) => item.id === value);
         const conflict = other?.kind === entry.kind && slug(other?.name || '') === slug(entry.name);
         if (conflict) edits.current.set(value, false);
         return !conflict;
@@ -418,7 +424,7 @@ export function useProjectSetup({
     setSelected((current) => {
       if (current.includes(entry.id)) return current;
       const retained = current.filter((id) => {
-        const other = entries.current.find((item) => item.id === id);
+        const other = entries?.find((item) => item.id === id);
         const conflict = other?.kind === entry.kind && slug(other.name) === slug(entry.name);
         if (conflict) edits.current.set(id, false);
         return !conflict;
@@ -434,7 +440,7 @@ export function useProjectSetup({
       candidatePath.trim() !== path ||
       busy ||
       !providers.length ||
-      selected.some((id) => !state.entries.some((entry) => entry.id === id))
+      selected.some((id) => !entries?.some((entry) => entry.id === id))
     )
       return;
     const generation = request.current.generation;
@@ -484,6 +490,7 @@ export function useProjectSetup({
     void refresh().catch((error) => notify((error as Error).message, true));
   }
   return {
+    catalog: catalog.data,
     path,
     candidatePath,
     requirements,

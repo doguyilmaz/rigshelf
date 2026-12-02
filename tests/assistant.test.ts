@@ -176,7 +176,7 @@ test('bundles saved Skills into a Plugin folder inside a project and never overw
   expect((await scaffold())._tag).toBe('Failure');
 });
 
-test('assistant edits save rules through validation with a backup and refuse hooks', async () => {
+test('Assistant proposals apply only the reviewed revision and back up validated Directive changes', async () => {
   const { Assistant } = await import('../src/services/ai/Assistant');
   const { AiProviders } = await import('../src/services/ai/AiProviders');
   const { Embeddings } = await import('../src/services/ai/Embeddings');
@@ -197,26 +197,60 @@ test('assistant edits save rules through validation with a backup and refuse hoo
     ),
   );
   cleanups.push(() => runtime.dispose());
+  const reviewed = await runtime.runPromise(
+    Assistant.use((assistant) => assistant.currentContent('rule:style-guide')),
+  );
   await runtime.runPromise(
-    Assistant.use((assistant) => assistant.applyEdit('rule:style-guide', 'Short commits.')),
+    Assistant.use((assistant) =>
+      assistant.applyEdit('rule:style-guide', 'Short commits.', reviewed.revision),
+    ),
   );
   expect(data.store.get<{ content: string }>('rule', rule.id)?.content).toBe('Short commits.');
   expect(data.store.list<{ ruleId: string }>('rule-backup').map((backup) => backup.ruleId)).toEqual(
     [rule.id],
   );
+  const current = await runtime.runPromise(
+    Assistant.use((assistant) => assistant.currentContent('rule:style-guide')),
+  );
+  const stale = await runtime.runPromise(
+    Assistant.use((assistant) =>
+      assistant.applyEdit('rule:style-guide', 'Old change', reviewed.revision),
+    ).pipe(Effect.flip),
+  );
+  expect(stale.message).toMatch(/changed since review/);
   const leaked = await runtime.runPromise(
     Assistant.use((assistant) =>
       assistant.applyEdit(
         'rule:style-guide',
         'token = sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789abcd',
+        current.revision,
       ),
     ).pipe(Effect.flip),
   );
   expect(leaked.message).toMatch(/credential/i);
-  const current = await runtime.runPromise(
-    Assistant.use((assistant) => assistant.currentContent('rule:style-guide')),
+  expect(data.store.list('rule-backup')).toHaveLength(1);
+  expect(current).toMatchObject({ content: 'Short commits.', editable: true, scope: rule.scope });
+  const skill = createCustomSkill(data.store, {
+    name: 'checked-review',
+    description: 'Review checks',
+    body: 'Review original inputs.',
+    tags: [],
+  });
+  const assets = await runtime.runPromise(
+    Assets.use((service) => service.query({ q: 'checked-review' })),
   );
-  expect(current).toEqual({ content: 'Short commits.', editable: true });
+  const target = assets.items.find((asset) => asset.entryId === skill.id)!.id;
+  const preview = await runtime.runPromise(
+    Assistant.use((service) => service.currentContent(target)),
+  );
+  data.store.saveEntry({ ...skill, tags: ['new-tag'] });
+  const rolled = await runtime.runPromise(
+    Assistant.use((service) =>
+      service.applyEdit(target, 'New instructions.', preview.revision),
+    ).pipe(Effect.flip),
+  );
+  expect(rolled.message).toMatch(/changed since review/);
+  expect(data.store.entries().filter((entry) => entry.name === 'checked-review')).toHaveLength(1);
 });
 
 test('long CLI prompts drop the oldest turns but keep the system text and never start like a flag', () => {

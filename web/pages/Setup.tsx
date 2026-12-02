@@ -17,6 +17,8 @@ const AcquireTools = lazy(() =>
 export function Setup(props: SetupProps): ReactNode {
   const { state, navigate, active = true } = props;
   const setup = useProjectSetup(props);
+  const catalog = setup.catalog;
+  const fullState = catalog && { ...state, ...catalog };
   const project = setup.detected?.project;
   const projectId = project?.id;
   const projectName = state.projects.find((item) => item.id === projectId)?.name || project?.name;
@@ -42,7 +44,7 @@ export function Setup(props: SetupProps): ReactNode {
     const requested = props.entryRequest;
     if (!requested || requested.sequence === consumedEntry.current) return;
     consumedEntry.current = requested.sequence;
-    const entry = state.entries.find((item) => item.id === requested.entryId);
+    const entry = catalog?.entries.find((item) => item.id === requested.entryId);
     if (
       !current ||
       projectId !== requested.projectId ||
@@ -58,7 +60,7 @@ export function Setup(props: SetupProps): ReactNode {
     chooseEntry.current(entry);
     setPicker(undefined);
     setInspecting(undefined);
-  }, [props.entryRequest, props.notify, state.entries, current, projectId]);
+  }, [props.entryRequest, props.notify, catalog, current, projectId]);
   useEffect(() => {
     if (!active) {
       setPicker(undefined);
@@ -68,9 +70,10 @@ export function Setup(props: SetupProps): ReactNode {
   }, [active]);
   return (
     <>
-      {setup.detected ? (
+      {setup.detected && fullState ? (
         <ProjectWorkspace
           {...props}
+          state={fullState}
           setup={setup}
           active={active}
           add={(kind) => setPicker(kind || 'all')}
@@ -80,10 +83,10 @@ export function Setup(props: SetupProps): ReactNode {
         <ProjectLaunchpad {...props} setup={setup} active={active} />
       )}
       <ModalPresence>
-        {active && picker && !acquiring && (
+        {active && fullState && picker && !acquiring && (
           <Suspense fallback={<Spinner text={t('Loading page…')} />}>
             <SetupKitPicker
-              state={state}
+              state={fullState}
               initialKind={picker}
               selected={setup.selected}
               toggle={setup.toggleEntry}
@@ -99,10 +102,11 @@ export function Setup(props: SetupProps): ReactNode {
         )}
       </ModalPresence>
       <ModalPresence>
-        {active && acquiring && (
+        {active && fullState && acquiring && (
           <Suspense fallback={<Spinner text={t('Loading page…')} />}>
             <AcquireTools
               {...props}
+              state={fullState}
               stacks={setup.detected?.project.stacks || []}
               onAdd={(entry) => {
                 if (
@@ -118,12 +122,17 @@ export function Setup(props: SetupProps): ReactNode {
         )}
       </ModalPresence>
       <ModalPresence>
-        {active && inspecting && (
-          <EntryDetail {...props} id={inspecting} onClose={() => setInspecting(undefined)} />
+        {active && fullState && inspecting && (
+          <EntryDetail
+            {...props}
+            state={fullState}
+            id={inspecting}
+            onClose={() => setInspecting(undefined)}
+          />
         )}
       </ModalPresence>
       <ModalPresence>
-        {active && setup.plan && (
+        {active && fullState && setup.plan && (
           <PlanReview
             plan={setup.plan}
             onClose={() => setup.setPlan(undefined)}
@@ -134,7 +143,7 @@ export function Setup(props: SetupProps): ReactNode {
             }}
             onApplied={setup.applied}
             notify={props.notify}
-            state={state}
+            state={fullState}
             navigate={navigate}
           />
         )}

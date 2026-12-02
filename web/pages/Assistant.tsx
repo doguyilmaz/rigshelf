@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, Paperclip, Plus, Square, Trash2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
-import { call } from '../app/client';
+import type { ShellProps } from '../app/CatalogPage';
+import { call, type Success } from '../app/client';
 import { ATTACH_KEY } from '../assistant/attach';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
 import {
@@ -12,9 +13,8 @@ import {
   EditProposal,
 } from '../assistant/Proposals';
 import { parseReply, streamChat } from '../assistant/stream';
-import { Button, SearchBox, Spinner } from '../components';
+import { Button, Modal, SearchBox, Spinner } from '../components';
 import { t } from '../i18n';
-import type { PageProps } from '../main';
 import { Select } from '../Select';
 
 const starters = [
@@ -50,11 +50,15 @@ function Prose({ text }: { text: string }): ReactNode {
 
 function Reply({
   text,
+  feedback,
+  reviewRuleId,
   props,
   projectId,
 }: {
   text: string;
-  props: PageProps;
+  feedback?: string;
+  reviewRuleId?: string;
+  props: ShellProps;
   projectId?: string;
 }): ReactNode {
   return (
@@ -62,10 +66,20 @@ function Reply({
       {parseReply(text).map((block, index) => {
         const key = `${block.type}-${index}`;
         if (block.type === 'text') return <Prose key={key} text={block.text} />;
+        if (reviewRuleId && !(block.type === 'edit' && block.target === `rule:${reviewRuleId}`))
+          return block.type === 'code' ? (
+            <pre key={key} className="rs-code">
+              {block.text}
+            </pre>
+          ) : (
+            <p key={key}>{t('This proposal does not target the selected Directive.')}</p>
+          );
         if (block.type === 'edit')
           return (
             <EditProposal
               key={key}
+              feedback={feedback}
+              refresh={props.refresh}
               target={block.target}
               content={block.content}
               notify={props.notify}
@@ -142,7 +156,7 @@ function AttachPicker({
   );
 }
 
-export function Assistant(props: PageProps): ReactNode {
+export function Assistant(props: ShellProps): ReactNode {
   const { state } = props;
   const queryClient = useQueryClient();
   const providers = useProviders();
@@ -152,12 +166,15 @@ export function Assistant(props: PageProps): ReactNode {
   });
   const [active, setActive] = useState<string>();
   const [confirmDelete, setConfirmDelete] = useState<string>();
-  const [messages, setMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
+  const [messages, setMessages] = useState<
+    { role: 'user' | 'assistant'; content: string; reviewRuleId?: string }[]
+  >([]);
   const [choice, setChoice] = useState<{ provider: string; model: string }>();
   const [projectId, setProjectId] = useState('');
   const [attached, setAttached] = useState<AssetSummary[]>([]);
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState('');
+  const [review, setReview] = useState<{ reply: string; ruleId: string; feedback: string }>();
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState('');
   const abort = useRef<AbortController>(undefined);
@@ -190,11 +207,30 @@ export function Assistant(props: PageProps): ReactNode {
     if (streaming) end.current?.scrollIntoView({ block: 'end' });
   });
 
+  useEffect(() => () => abort.current?.abort(), []);
+
   const open = async (id: string) => {
     abort.current?.abort();
-    const conversation = await call('GET /api/v2/ai/conversation', { id });
+    const controller = new AbortController();
+    abort.current = controller;
+    setStreaming(false);
+    let conversation: Success<'GET /api/v2/ai/conversation'>;
+    try {
+      conversation = await call(
+        'GET /api/v2/ai/conversation',
+        { id },
+        { signal: controller.signal },
+      );
+    } catch (failure) {
+      if (!controller.signal.aborted)
+        setError(failure instanceof Error ? failure.message : String(failure));
+      return;
+    }
+    if (controller.signal.aborted) return;
+    setReview(undefined);
+    setAttached([]);
     setActive(id);
-    setMessages(conversation.messages.map(({ role, content }) => ({ role, content })));
+    setMessages([...conversation.messages]);
     setChoice({ provider: conversation.provider, model: conversation.model });
     setProjectId(conversation.projectId ?? '');
     setError('');
@@ -202,6 +238,9 @@ export function Assistant(props: PageProps): ReactNode {
   };
   const reset = () => {
     abort.current?.abort();
+    abort.current = undefined;
+    setStreaming(false);
+    setReview(undefined);
     setActive(undefined);
     setMessages([]);
     setAttached([]);
@@ -212,15 +251,16 @@ export function Assistant(props: PageProps): ReactNode {
     if (id === active) reset();
     await queryClient.invalidateQueries({ queryKey: ['conversations'] });
   };
-  const send = async (text = draft) => {
+  const send = async (text = draft, directiveId?: string) => {
     const message = text.trim();
     if (!message || streaming) return;
-    setDraft('');
+    abort.current?.abort();
+    if (!directiveId) setDraft('');
     setError('');
     setMessages((current) => [
       ...current,
       { role: 'user', content: message },
-      { role: 'assistant', content: '' },
+      { role: 'assistant', content: '', reviewRuleId: directiveId },
     ]);
     setStreaming(true);
     const controller = new AbortController();
@@ -232,10 +272,12 @@ export function Assistant(props: PageProps): ReactNode {
           provider: choice?.provider,
           model: choice?.model,
           message,
+          reviewRuleId: directiveId,
           projectId,
-          attached: attached.map((asset) => asset.id),
+          attached: directiveId ? [`rule:${directiveId}`] : attached.map((asset) => asset.id),
         },
         (event) => {
+          if (controller.signal.aborted) return;
           if (event.type === 'meta') setActive(event.conversationId);
           else if (event.type === 'delta')
             setMessages((current) => {
@@ -253,12 +295,14 @@ export function Assistant(props: PageProps): ReactNode {
       if (!controller.signal.aborted)
         setError(failure instanceof Error ? failure.message : 'The assistant stopped.');
     } finally {
-      setStreaming(false);
-      setMessages((current) =>
-        current.at(-1)?.role === 'assistant' && !current.at(-1)?.content
-          ? current.slice(0, -1)
-          : current,
-      );
+      if (abort.current === controller) {
+        setStreaming(false);
+        setMessages((current) =>
+          current.at(-1)?.role === 'assistant' && !current.at(-1)?.content
+            ? current.slice(0, -1)
+            : current,
+        );
+      }
       await queryClient.invalidateQueries({ queryKey: ['conversations'] });
     }
   };
@@ -267,6 +311,51 @@ export function Assistant(props: PageProps): ReactNode {
     providers.data && !providers.data.providers.some((provider) => provider.available);
   return (
     <div className="rs-page rs-assistant">
+      {review && (
+        <Modal title={t('Revise a review directive')} onClose={() => setReview(undefined)}>
+          <Select
+            label={t('Directive')}
+            value={review.ruleId}
+            searchable
+            options={[
+              { value: '', label: t('Choose a directive') },
+              ...state.rules.map((rule) => ({
+                value: rule.id,
+                label: `${rule.name} · ${rule.scope}`,
+              })),
+            ]}
+            onValueChange={(ruleId) => setReview({ ...review, ruleId })}
+          />
+          <label>
+            {t('Your feedback')}
+            <textarea
+              rows={4}
+              maxLength={12000}
+              value={review.feedback}
+              onChange={(event) => setReview({ ...review, feedback: event.target.value })}
+            />
+          </label>
+          <div className="modal-actions">
+            <Button variant="secondary" onClick={() => setReview(undefined)}>
+              {t('Cancel')}
+            </Button>
+            <Button
+              disabled={!review.feedback.trim() || !review.ruleId || streaming || !choice?.provider}
+              onClick={() => {
+                const message = [
+                  t('Propose a text edit to the attached Directive based on my feedback.'),
+                  [t('Your feedback'), review.feedback.trim()].join('\n'),
+                  [t('Review excerpt'), review.reply.slice(0, 2500)].join('\n'),
+                ].join('\n\n');
+                setReview(undefined);
+                void send(message, review.ruleId);
+              }}
+            >
+              {t('Request proposal')}
+            </Button>
+          </div>
+        </Modal>
+      )}
       <aside className="rs-conversations">
         <Button variant="secondary" onClick={reset}>
           <Plus size={15} /> {t('New conversation')}
@@ -335,15 +424,38 @@ export function Assistant(props: PageProps): ReactNode {
             </div>
           ) : (
             messages.map((message, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: messages only append
-              <div key={index} className="rs-message" data-role={message.role}>
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: messages append within a conversation
+                key={`${active ?? 'new'}-${index}`}
+                className="rs-message"
+                data-role={message.role}
+              >
                 {message.role === 'assistant' ? (
                   message.content ? (
-                    <Reply
-                      text={message.content}
-                      props={props}
-                      projectId={projectId || undefined}
-                    />
+                    <>
+                      <Reply
+                        reviewRuleId={message.reviewRuleId}
+                        feedback={
+                          messages[index - 1]?.role === 'user'
+                            ? messages[index - 1]?.content
+                            : undefined
+                        }
+                        text={message.content}
+                        props={props}
+                        projectId={projectId || undefined}
+                      />
+                      {!streaming && state.rules.length > 0 && (
+                        <Button
+                          variant="ghost"
+                          disabled={!choice?.provider}
+                          onClick={() =>
+                            setReview({ reply: message.content, ruleId: '', feedback: '' })
+                          }
+                        >
+                          {t('Revise a review directive')}
+                        </Button>
+                      )}
+                    </>
                   ) : (
                     <Spinner text={t('Thinking…')} />
                   )

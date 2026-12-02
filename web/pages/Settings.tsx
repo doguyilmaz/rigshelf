@@ -5,6 +5,7 @@ import type { ConnectionSettings } from '../../src/core/connection';
 import type { Provider, Settings as SettingsValue } from '../../src/core/model';
 import { AiConfigRootsEditor } from '../AiConfigRootsEditor';
 import { accessToken, shortPath } from '../api';
+import type { ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { BackupReviewPanel } from '../BackupReviewPanel';
 import { Button, CopyButton, Modal, Notice, PageHeader, Spinner } from '../components';
@@ -14,10 +15,9 @@ import { countText } from '../format';
 import { InventoryHistory } from '../InventoryHistory';
 import { languages, setLocale, t, useLocaleState } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
-import type { PageProps } from '../main';
 import { Select } from '../Select';
 
-export function Settings({ state, refresh, notify, navigate }: PageProps): ReactNode {
+export function Settings({ state, refresh, notify, navigate }: ShellProps): ReactNode {
   const localeState = useLocaleState();
   const locale = localeState.locale;
   const [value, setValue] = useState(state.settings);
@@ -412,7 +412,7 @@ export function Settings({ state, refresh, notify, navigate }: PageProps): React
   );
 }
 
-function ConnectionEditor({ state, notify }: Pick<PageProps, 'state' | 'notify'>): ReactNode {
+function ConnectionEditor({ state, notify }: Pick<ShellProps, 'state' | 'notify'>): ReactNode {
   const [provider, setProvider] = useState<Provider>('claude');
   const [writable, setWritable] = useState(false);
   const [projectPath, setProjectPath] = useState('');

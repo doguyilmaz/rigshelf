@@ -12,7 +12,13 @@ import type { RemoteRunner } from './core/machine-ssh';
 import { inside } from './core/safety';
 import { inventoryScan } from './core/scan-lifecycle';
 import type { Store } from './core/store';
-import { catalogState, catalogStateTag, state } from './core/workbench-state';
+import {
+  assetMetadata,
+  catalogState,
+  catalogStateTag,
+  projectSummary,
+  state,
+} from './core/workbench-state';
 import type { AiDriver } from './platform/ai-runner';
 import { devBuild } from './platform/dev-build';
 import { createDirectoryPicker, type DirectoryPickerDriver } from './platform/folder-picker';
@@ -205,20 +211,34 @@ export function startServer(
         for (const [name, value] of Object.entries(headers)) merged.set(name, value);
         return new Response(response.body, { status: response.status, headers: merged });
       }
-      if (url.pathname === '/api/state/catalog' && request.method === 'GET') {
-        const tag = catalogStateTag(store);
+      if (
+        ['/api/state/catalog', '/api/state/assets'].includes(url.pathname) &&
+        request.method === 'GET'
+      ) {
+        const includeGlobal = url.pathname === '/api/state/catalog';
+        const tag = catalogStateTag(store, includeGlobal);
         if (request.headers.get('if-none-match') === tag)
           return new Response(null, { status: 304, headers: { ...headers, ETag: tag } });
-        return Response.json(catalogState(store), { headers: { ...headers, ETag: tag } });
+        return Response.json(includeGlobal ? catalogState(store) : assetMetadata(store), {
+          headers: { ...headers, ETag: tag },
+        });
       }
-      if (url.pathname === '/api/state' && request.method === 'GET')
+      if (
+        ['/api/state', '/api/state/workspace'].includes(url.pathname) &&
+        request.method === 'GET'
+      ) {
+        const data = state(store);
         return Response.json(
           {
-            ...state(store),
+            ...data,
+            projects: url.pathname.endsWith('/workspace')
+              ? data.projects.map(projectSummary)
+              : data.projects,
             ...(options.remoteName ? { machine: { remote: options.remoteName } } : {}),
           },
           { headers },
         );
+      }
       try {
         if (url.pathname === '/api/dev-build' && request.method === 'GET')
           return Response.json(await devBuild(root), { headers });

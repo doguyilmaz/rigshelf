@@ -20,7 +20,7 @@ function shelfOf(preset: Preset, chain: Preset[]): string {
   const stacks = [...new Set(chain.flatMap((preset) => preset.stacks))];
   const name = chain.map((preset) => preset.name).join(' ');
   const shelves = shelvesFor(classifyEntry({ name: `${name} ${stacks.join(' ')}`, tags: [] }), []);
-  return preset.parentId === null ? 'general' : shelves[0];
+  return preset.parentId === null && !stacks.length ? 'general' : shelves[0];
 }
 
 export class Kits extends Context.Service<

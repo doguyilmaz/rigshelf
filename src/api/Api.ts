@@ -64,6 +64,7 @@ import type {
 import type { FilePreview, PlanView } from '../core/plan-view';
 import type { DetectInput, DetectResult, ProjectCheck, ProjectEdit } from '../core/project-setup';
 import type { SourceEdit, SourceIndex, SourceInput } from '../core/source-library';
+import type { projectCounts, projectInventory } from '../core/workbench-state';
 import type { AiRunnerOption } from '../platform/ai-runner';
 import type { OllamaModel } from '../platform/ollama-models';
 import {
@@ -351,7 +352,12 @@ export class AiGroup extends HttpApiGroup.make('ai').add(
   }),
   HttpApiEndpoint.get('current', '/ai/current', {
     query: ConversationId,
-    success: Schema.Struct({ content: Schema.String, editable: Schema.Boolean }),
+    success: Schema.Struct({
+      content: Schema.String,
+      editable: Schema.Boolean,
+      revision: Schema.String,
+      scope: Schema.optional(Schema.String),
+    }),
     error: BadRequest,
   }),
   HttpApiEndpoint.post('apply', '/ai/apply', {
@@ -444,6 +450,13 @@ export class DefinitionsGroup extends HttpApiGroup.make('definitions').add(
     payload: Validated<{ value: RuleInput; expected: RuleInput }>(),
     success: Validated<Rule>(),
     error: [BadRequest, Conflict],
+  }),
+  HttpApiEndpoint.get('previousRule', '/rules/:id/previous', {
+    params: DefinitionId,
+    success: Schema.Struct({
+      previous: Schema.NullOr(Schema.Struct({ content: Schema.String, createdAt: Schema.String })),
+    }),
+    error: BadRequest,
   }),
   HttpApiEndpoint.post('removeRule', '/rules/:id/remove', {
     params: DefinitionId,
@@ -617,6 +630,15 @@ export class SetupGroup extends HttpApiGroup.make('setup').add(
   HttpApiEndpoint.post('recover', '/plans/:id/recover', {
     params: PlanParams,
     success: Validated<PlanView>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('projectCounts', '/project-counts', {
+    success: Validated<ReturnType<typeof projectCounts>>(),
+    error: BadRequest,
+  }),
+  HttpApiEndpoint.get('projectInventory', '/projects/:id/inventory', {
+    params: ProjectParams,
+    success: Validated<ReturnType<typeof projectInventory>>(),
     error: BadRequest,
   }),
   HttpApiEndpoint.patch('editProject', '/projects/:id', {

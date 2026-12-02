@@ -1,24 +1,15 @@
-import type {
-  Entry,
-  Installation,
-  Plan,
-  Preset,
-  Project,
-  Rule,
-  Settings,
-  Source,
-} from '../src/core/model';
+import type { Entry, Installation, Plan, Preset, Rule, Settings, Source } from '../src/core/model';
 import type { Adapter } from '../src/core/providers';
 import type { ScanProgress, ScanResult } from '../src/core/scanner';
+import type { ProjectSummary } from '../src/core/workbench-state';
 import { getLocale, t } from './i18n';
-
 export interface AppState {
   machine?: { remote: string };
   globalAiFiles?: import('../src/core/model').DocumentLocation[];
   globalAiWarnings?: string[];
   entries: Omit<Entry, 'body'>[];
   sources: Source[];
-  projects: Project[];
+  projects: ProjectSummary[];
   installations: Installation[];
   presets: Preset[];
   rules: Rule[];
@@ -67,15 +58,13 @@ export async function api<T>(
     );
   return data as T;
 }
-type CatalogState = Pick<
-  AppState,
-  'entries' | 'installations' | 'globalAiFiles' | 'globalAiWarnings'
->;
+type CatalogState = Pick<AppState, 'entries' | 'installations'>;
 let catalogCache: { tag: string; value: CatalogState } | undefined;
 
 /** The large catalog part of the state; re-downloaded only when the server reports a change. */
-export async function catalogState(): Promise<CatalogState> {
-  const response = await fetch('/api/state/catalog', {
+export async function catalogState(signal?: AbortSignal): Promise<CatalogState> {
+  const response = await fetch('/api/state/assets', {
+    signal,
     headers: {
       'x-rigshelf-token': accessToken(),
       ...(catalogCache ? { 'if-none-match': catalogCache.tag } : {}),

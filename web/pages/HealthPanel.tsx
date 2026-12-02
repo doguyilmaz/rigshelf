@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Project } from '../../src/core/model';
+import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { HealthIssue, HealthKind, SkillProblem } from '../../src/services/health';
 import { shortPath } from '../api';
 import { call } from '../app/client';
@@ -65,7 +65,7 @@ export function HealthPanel({
   projects,
   projectId,
 }: {
-  projects: Project[];
+  projects: ProjectSummary[];
   /** Limits findings to one project. */
   projectId?: string;
 }): ReactNode {

@@ -1,11 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, BookOpen, FolderOpen, ScanLine } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { shortPath } from '../api';
+import type { ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { Button, Notice, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
-import type { PageProps } from '../main';
 import { ProjectPathInput } from '../ProjectPathInput';
 import { recentProjectIds } from '../recent-projects';
 import type { SetupController } from '../useProjectSetup';
@@ -18,7 +19,7 @@ export function ProjectLaunchpad({
   navigate,
   active,
   onLearn,
-}: PageProps & { setup: SetupController; active: boolean }) {
+}: ShellProps & { setup: SetupController; active: boolean }) {
   const [query, setQuery] = useState('');
   const [scanning, setScanning] = useState(false);
   const projects = useMemo(() => {
@@ -52,12 +53,11 @@ export function ProjectLaunchpad({
       setScanning(false);
     }
   }
-  const installed = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of state.installations)
-      if (item.projectId) counts.set(item.projectId, (counts.get(item.projectId) ?? 0) + 1);
-    return counts;
-  }, [state.installations]);
+  const installed = useQuery({
+    queryKey: ['project-counts'],
+    queryFn: ({ signal }) => call('GET /api/v2/project-counts', undefined, { signal }),
+    enabled: active && state.projects.length > 0,
+  });
   const changed = setup.candidatePath.trim() !== setup.path;
   return (
     <div className="project-launchpad">
@@ -180,9 +180,9 @@ export function ProjectLaunchpad({
                     <span className="launchpad-project-state">
                       {[
                         last && t('Prepared'),
-                        installed.get(project.id)
-                          ? countText(installed.get(project.id) ?? 0, 'asset')
-                          : !last && t('Nothing set up yet'),
+                        installed.data?.[project.id]?.copies
+                          ? countText(installed.data?.[project.id]?.copies ?? 0, 'asset')
+                          : installed.data && !last && t('Nothing set up yet'),
                       ]
                         .filter(Boolean)
                         .join(' · ')}

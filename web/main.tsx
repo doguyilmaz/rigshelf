@@ -156,7 +156,7 @@ function App(): ReactNode {
     return () => window.removeEventListener('rigshelf-discard', handle);
   }, []);
   const refresh = useCallback(async () => {
-    const data = await api<ShellState>('state');
+    const data = await api<ShellState>('state/workspace');
     setState(data);
     setError('');
     // While a scan runs, state is polled every 1.5s; refresh the catalog views once it ends.
@@ -309,42 +309,33 @@ function App(): ReactNode {
           <div hidden={page !== 'setup'}>
             {(page === 'setup' || visitedSetup) && (
               <Suspense fallback={<Spinner text={t('Loading page…')} />}>
-                <CatalogPage shell={props}>
-                  {(full) => (
-                    <Setup
-                      {...full}
-                      initialPath={projectPath}
-                      initialRequest={projectRequest}
-                      active={page === 'setup'}
-                      onCurrentProjectChange={setCurrentProject}
-                      entryRequest={entryRequest}
-                    />
-                  )}
-                </CatalogPage>
+                <Setup
+                  {...props}
+                  initialPath={projectPath}
+                  initialRequest={projectRequest}
+                  active={page === 'setup'}
+                  onCurrentProjectChange={setCurrentProject}
+                  entryRequest={entryRequest}
+                />
               </Suspense>
             )}
           </div>
           <Suspense fallback={<Spinner text={t('Loading page…')} />}>
             {page === 'inbox' && <Inbox {...props} />}
             {page === 'library' && <AssetLibrary {...props} />}
-            {page !== 'inbox' && page !== 'library' && page !== 'setup' && (
-              <CatalogPage shell={props}>
-                {(full) => {
-                  const ActivePage = {
-                    sources: Library,
-                    assistant: Assistant,
-                    projects: Projects,
-                    presets: KitsHome,
-                    directives: Directives,
-                    settings: SettingsHome,
-                    backups: Backups,
-                    machines: Machines,
-                    activity: Activity,
-                  }[page];
-                  return <ActivePage {...full} />;
-                }}
-              </CatalogPage>
+            {page === 'sources' && (
+              <CatalogPage shell={props}>{(full) => <Library {...full} />}</CatalogPage>
             )}
+            {page === 'activity' && (
+              <CatalogPage shell={props}>{(full) => <Activity {...full} />}</CatalogPage>
+            )}
+            {page === 'assistant' && <Assistant {...props} />}
+            {page === 'projects' && <Projects {...props} />}
+            {page === 'presets' && <KitsHome {...props} />}
+            {page === 'directives' && <Directives {...props} />}
+            {page === 'settings' && <SettingsHome {...props} />}
+            {page === 'backups' && <Backups {...props} />}
+            {page === 'machines' && <Machines {...props} />}
           </Suspense>
         </main>
       </div>

@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ChevronDown, RefreshCw, Undo2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import type { Project } from '../../src/core/model';
+import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { UpdateList, UpdateReceipt } from '../../src/services/Updates';
 import { shortPath } from '../api';
 import { call, invalidateCatalog } from '../app/client';
@@ -98,7 +98,7 @@ function GroupRow({
   onAuto,
 }: {
   group: Group;
-  projects: Project[];
+  projects: ProjectSummary[];
   onApply: (paths: string[]) => void;
   onDiff: (path: string) => void;
   busy: boolean;
@@ -182,7 +182,7 @@ export function UpdatesPanel({
   projectId,
   hideWhenCurrent = false,
 }: {
-  projects: Project[];
+  projects: ProjectSummary[];
   notify: (text: string, error?: boolean) => void;
   projectId?: string;
   /** Renders nothing when every installed copy is current. */

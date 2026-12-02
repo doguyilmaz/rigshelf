@@ -195,8 +195,40 @@ presets.push(
   },
 );
 
+const mobileReleaseKit: Preset = {
+  id: 'mobile-release-insights',
+  name: 'Mobile release insights',
+  description:
+    'Review Expo updates, runtime health and store releases using assets saved in your Library.',
+  parentId: 'mobile',
+  stacks: ['mobile', 'ios', 'android'],
+  selectors: [
+    'eas-update-insights',
+    'expo-mcp',
+    'firebase',
+    'instana',
+    'asc-analytics-reports',
+    'app-store-connect',
+    'google-play',
+  ],
+  entryIds: [],
+  excludedIds: [],
+  providers: ['claude', 'codex'],
+};
+
 export function seed(store: Store): void {
-  if (store.get('meta', 'seed-v1')) return;
-  for (const preset of presets) store.put('preset', preset);
-  store.put('meta', { id: 'seed-v1', name: slug('version one') });
+  if (store.get('meta', 'seed-mobile-release-v1')) return;
+  store.transaction(() => {
+    if (store.get('meta', 'seed-mobile-release-v1')) return;
+    if (!store.get('meta', 'seed-v1')) {
+      for (const preset of presets)
+        if (!store.get('preset', preset.id)) store.put('preset', preset);
+      store.put('meta', { id: 'seed-v1', name: slug('version one') });
+    }
+    if (!store.get('preset', mobileReleaseKit.id)) {
+      const parentId = store.get('preset', 'mobile') ? 'mobile' : null;
+      store.put('preset', { ...mobileReleaseKit, parentId });
+    }
+    store.put('meta', { id: 'seed-mobile-release-v1' });
+  });
 }

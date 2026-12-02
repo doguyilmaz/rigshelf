@@ -67,7 +67,7 @@ await page.route('**/api/v2/scan', (route) => route.fulfill({ json: { ok: true }
 async function refreshSetup() {
   await navigateTo(page, 'Sources');
   const refreshed = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === '/api/state' && response.ok(),
+    (response) => new URL(response.url()).pathname === '/api/state/workspace' && response.ok(),
   );
   await page.getByRole('button', { name: 'Scan this machine', exact: true }).click();
   await refreshed;

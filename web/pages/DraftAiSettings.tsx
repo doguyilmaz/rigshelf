@@ -4,11 +4,11 @@ import { defaultDraftModel } from '../../src/core/ai-models';
 import type { Settings as SettingsValue } from '../../src/core/model';
 import { AiConnectionEditor } from '../AiConnectionEditor';
 import { AiModelPicker } from '../AiModelPicker';
+import type { ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { Button } from '../components';
 import { useDraftGuard } from '../drafts';
 import { t } from '../i18n';
-import type { PageProps } from '../main';
 import { OllamaModelPicker } from '../OllamaModelPicker';
 import { Select } from '../Select';
 
@@ -22,7 +22,7 @@ const pick = (settings: SettingsValue): DraftFields => ({
 });
 
 /** Which runner drafts Skills and MCP definitions in the Library authoring panels. */
-export function DraftAiSettings({ state, refresh, notify }: PageProps): ReactNode {
+export function DraftAiSettings({ state, refresh, notify }: ShellProps): ReactNode {
   const [value, setValue] = useState(() => pick(state.settings));
   const [busy, setBusy] = useState(false);
   const dirty = JSON.stringify(value) !== JSON.stringify(pick(state.settings));

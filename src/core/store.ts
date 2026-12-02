@@ -237,6 +237,10 @@ export class Store {
       .map(entryMetadata)
       .filter((entry) => includeArchived || !entry.archived);
   }
+  metadata(id: string): Omit<Entry, 'body'> | undefined {
+    const raw = this.entriesMap().get(id);
+    return raw === undefined ? undefined : entryMetadata(JSON.parse(raw));
+  }
   entry(id: string): Entry | undefined {
     const raw = this.entriesMap().get(id);
     if (raw === undefined) return undefined;

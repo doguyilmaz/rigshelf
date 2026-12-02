@@ -3,13 +3,13 @@ import { Check, KeyRound } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { tasks } from '../../src/services/ai/catalog';
 import type { UpdatePolicy } from '../../src/services/Updates';
+import type { ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { Segmented } from '../app/Segmented';
 import { accents, setAppearance, type ThemeMode, useAppearance } from '../app/theme';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
 import { Button, Spinner } from '../components';
 import { languages, setLocale, t, useLocale, useLocaleState } from '../i18n';
-import type { PageProps } from '../main';
 import { Select } from '../Select';
 
 const LegacySettings = lazy(() =>
@@ -386,7 +386,7 @@ function UpdateSettings(): ReactNode {
   );
 }
 
-export function SettingsHome(props: PageProps): ReactNode {
+export function SettingsHome(props: ShellProps): ReactNode {
   const [section, setSection] = useState<Section>('appearance');
   return (
     <div className="rs-page rs-settings">

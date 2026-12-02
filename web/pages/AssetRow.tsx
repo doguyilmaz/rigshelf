@@ -17,7 +17,7 @@ import {
   Webhook,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Project } from '../../src/core/model';
+import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
 import { countText } from '../format';
 import { t } from '../i18n';
@@ -62,7 +62,7 @@ export const kindIcons: Record<AssetKind, LucideIcon> = {
   resource: Link2,
 };
 
-function where(asset: AssetSummary, projects: Project[]): string {
+function where(asset: AssetSummary, projects: ProjectSummary[]): string {
   if (asset.provider && asset.scope === 'global')
     return t('{{tool}}, global', { tool: asset.provider });
   if (asset.projectIds.length === 1) {
@@ -83,7 +83,7 @@ export function AssetRow({
   onAddToKit,
 }: {
   asset: AssetSummary;
-  projects: Project[];
+  projects: ProjectSummary[];
   onOpen: () => void;
   onInstall?: () => void;
   onAsk?: () => void;

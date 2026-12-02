@@ -528,7 +528,13 @@ export const Conversation = Schema.Struct({
   model: Schema.String,
   projectId: Schema.optional(Schema.String),
   attached: Schema.Array(Schema.String),
-  messages: Schema.Array(Schema.Struct({ ...ChatMessage.fields, at: Schema.String })),
+  messages: Schema.Array(
+    Schema.Struct({
+      ...ChatMessage.fields,
+      at: Schema.String,
+      reviewRuleId: Schema.optional(Schema.String),
+    }),
+  ),
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });
@@ -553,7 +559,11 @@ export const FixInput = Schema.Struct({
   kind: Schema.optional(Text(40)),
 });
 export const KeyInput = Schema.Struct({ name: Text(80), value: Schema.optional(Text(4000)) });
-export const ApplyEdit = Schema.Struct({ target: Text(4096), content: Text(600_000) });
+export const ApplyEdit = Schema.Struct({
+  target: Text(4096),
+  content: Text(600_000),
+  revision: Text(128),
+});
 export const CreateSkill = Schema.Struct({
   name: Text(64),
   description: Text(1024),
@@ -578,6 +588,7 @@ export const ChatInput = Schema.Struct({
   provider: Schema.optional(Text(60)),
   model: Schema.optional(Text(200)),
   message: Text(20_000),
+  reviewRuleId: Schema.optional(Text(100)),
   attached: Schema.optional(Schema.Array(Text(4096)).check(Schema.isMaxLength(8))),
   projectId: Schema.optional(Text(200)),
 });

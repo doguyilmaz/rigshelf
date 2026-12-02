@@ -216,6 +216,60 @@ test('local HTTP rejects foreign origins and missing tokens, while the app sessi
   expect(unchanged.status).toBe(304);
 });
 
+test('project browsing loads inventory on demand and counts unique assets across installed copies', async () => {
+  const { base, token, store, project } = await serverFixture();
+  const headers = { 'x-rigshelf-token': token };
+  const selected = sampleSkill(store, 'selected-skill');
+  const unrelated = sampleSkill(store, 'unrelated-skill');
+  store.put('project', {
+    id: 'example',
+    name: 'Example',
+    path: project,
+    stacks: [],
+    dependencies: [],
+    documents: ['AGENTS.md'],
+  });
+  for (const [provider, entry, projectId] of [
+    ['claude', selected, 'example'],
+    ['codex', selected, 'example'],
+    ['other', unrelated, 'elsewhere'],
+  ] as const) {
+    store.installation({
+      path: `${project}/${provider}`,
+      provider,
+      entryId: entry.id,
+      projectId,
+      scope: 'project',
+      lastSeen: selected.updatedAt,
+    });
+  }
+  const get = async (path: string) => {
+    const response = await fetch(base + path, { headers });
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  expect((await get('/api/state/workspace')).projects[0]).not.toHaveProperty('documents');
+  expect((await get('/api/state')).projects[0].documents).toEqual(['AGENTS.md']);
+  expect(await get('/api/v2/project-counts')).toMatchObject({ example: { assets: 1, copies: 2 } });
+  const inventory = await get('/api/v2/projects/example/inventory');
+  expect(inventory.project.documents).toEqual(['AGENTS.md']);
+  expect(inventory.installations).toHaveLength(2);
+  expect(inventory.entries).toHaveLength(1);
+  expect(inventory.entries[0].id).toBe(selected.id);
+  expect(inventory.entries[0]).not.toHaveProperty('body');
+  expect((await fetch(`${base}/api/v2/projects/absent/inventory`, { headers })).ok).toBe(false);
+  const assets = await fetch(`${base}/api/state/assets`, { headers });
+  expect(await assets.json()).not.toHaveProperty('globalAiFiles');
+  store.put('global-ai-inventory', { id: 'main', warnings: ['new warning'], files: [] });
+  expect(
+    (
+      await fetch(`${base}/api/state/assets`, {
+        headers: { ...headers, 'if-none-match': assets.headers.get('etag')! },
+      })
+    ).status,
+  ).toBe(304);
+});
+
 test('catalog revalidation returns a same-length edit and skips unrelated records', async () => {
   const { base, token, store } = await serverFixture();
   const entry = sampleSkill(store);

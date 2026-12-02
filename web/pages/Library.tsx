@@ -68,7 +68,14 @@ export function Library(props: PageProps): ReactNode {
     preferences.setFilters(next);
     setPage(0);
   };
-  const items = useMemo(() => libraryItems(state, filters.status), [state, filters.status]);
+  const { entries, sources: savedSources, installations, trust } = state;
+  const items = useMemo(
+    () =>
+      view === 'items'
+        ? libraryItems({ entries, sources: savedSources, installations, trust }, filters.status)
+        : [],
+    [entries, savedSources, installations, trust, filters.status, view],
+  );
   const savedCount = useMemo(
     () =>
       new Set(
@@ -83,6 +90,7 @@ export function Library(props: PageProps): ReactNode {
   );
   const kinds = useMemo(() => facetCounts(items, filters, 'kind'), [items, filters]);
   const groups = useMemo(() => {
+    if (preferences.grouping !== 'source') return [];
     const grouped = librarySourceGroups(
       results,
       filters.kind === 'all' ? items : items.filter((item) => item.entry.kind === filters.kind),
@@ -95,7 +103,7 @@ export function Library(props: PageProps): ReactNode {
             ) || left.sourceId.localeCompare(right.sourceId),
         )
       : grouped;
-  }, [results, items, sort, filters.kind]);
+  }, [results, items, sort, filters.kind, preferences.grouping]);
   const chips = libraryFilterChips(filters, changeFilters, state);
   const sources = state.sources.filter(
     (source) =>

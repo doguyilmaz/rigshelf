@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
-import type { Project } from '../../src/core/model';
+import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetSummary } from '../../src/services/asset-model';
 import type { InstallResult } from '../../src/services/Installer';
 import { call, invalidateCatalog } from '../app/client';
@@ -23,7 +23,7 @@ export function InstallDialog({
   defaultProviders = [],
 }: {
   asset: AssetSummary;
-  projects: Project[];
+  projects: ProjectSummary[];
   onClose: () => void;
   notify: (text: string, error?: boolean) => void;
   defaultProviders?: string[];
@@ -150,7 +150,7 @@ export function CopyToProjectDialog({
   notify,
 }: {
   asset: AssetSummary;
-  projects: Project[];
+  projects: ProjectSummary[];
   onClose: () => void;
   notify: (text: string, error?: boolean) => void;
 }): ReactNode {

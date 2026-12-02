@@ -2,9 +2,10 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { hunks as diffHunks, lines as diffLines } from 'effect/TextDiff';
 import { Check, FilePen, FilePlus2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import type { Project } from '../../src/core/model';
+import type { ProjectSummary } from '../../src/core/workbench-state';
 import { call, invalidateCatalog } from '../app/client';
 import { Button, Modal } from '../components';
+import { DiffHunks } from '../DiffHunks';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import { kindNames } from '../pages/AssetRow';
@@ -12,10 +13,14 @@ import { Select } from '../Select';
 
 export function EditProposal({
   target,
+  feedback,
+  refresh,
   content,
   notify,
 }: {
   target: string;
+  feedback?: string;
+  refresh: () => Promise<void>;
   content: string;
   notify: (text: string, error?: boolean) => void;
 }): ReactNode {
@@ -29,14 +34,15 @@ export function EditProposal({
     queryKey: ['ai-current', target],
     queryFn: () => call('GET /api/v2/ai/current', { id: target }),
     enabled: reviewing,
+    staleTime: 0,
     retry: false,
   });
   const apply = useMutation({
-    mutationFn: () => call('POST /api/v2/ai/apply', { target, content }),
+    mutationFn: (revision: string) => call('POST /api/v2/ai/apply', { target, content, revision }),
     onSuccess: async () => {
       setReviewing(false);
       notify('Saved. The previous version is kept as a backup where possible.');
-      await invalidateCatalog();
+      await refresh();
     },
     onError: (error) => notify(error.message, true),
   });
@@ -78,6 +84,19 @@ export function EditProposal({
               <p role="alert">{current.error.message}</p>
             ) : (
               <>
+                {asset.data.ruleId && (
+                  <>
+                    <p>
+                      <strong>{t('Directive scope')}</strong> · {current.data.scope}
+                    </p>
+                    {feedback && (
+                      <details>
+                        <summary>{t('Your feedback')}</summary>
+                        <p>{feedback}</p>
+                      </details>
+                    )}
+                  </>
+                )}
                 {!current.data.editable && (
                   <p className="rs-chat-error" role="alert">
                     {t(
@@ -92,25 +111,11 @@ export function EditProposal({
                     )}
                   </p>
                 )}
-                <pre className="rs-diff-body">
-                  {diffHunks(diffLines(current.data.content, content, { maxEdits: 4000 }), {
+                <DiffHunks
+                  hunks={diffHunks(diffLines(current.data.content, content, { maxEdits: 4000 }), {
                     context: 3,
-                  }).map((hunk) => (
-                    <span key={`${hunk.beforeStart}-${hunk.afterStart}`} className="rs-hunk">
-                      <span className="rs-hunk-head">
-                        @@ −{hunk.beforeStart},{hunk.beforeLines} +{hunk.afterStart},
-                        {hunk.afterLines} @@
-                      </span>
-                      {hunk.lines.map((line, index) => (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: diff lines are static and never reorder
-                        <span key={`${hunk.beforeStart}-${index}`} data-op={line._tag}>
-                          {line._tag === 'Insert' ? '+ ' : line._tag === 'Delete' ? '− ' : '  '}
-                          {line.text}
-                        </span>
-                      ))}
-                    </span>
-                  ))}
-                </pre>
+                  })}
+                />
               </>
             )}
             <div className="modal-actions">
@@ -118,8 +123,8 @@ export function EditProposal({
                 {t('Cancel')}
               </Button>
               <Button
-                disabled={apply.isPending || !current.data?.editable}
-                onClick={() => apply.mutate()}
+                disabled={apply.isPending || current.isFetching || !current.data?.editable}
+                onClick={() => current.data && apply.mutate(current.data.revision)}
               >
                 {apply.isPending ? t('Saving…') : t('Apply edit')}
               </Button>
@@ -145,7 +150,7 @@ export function CreateProposal({
   notify,
 }: {
   proposal: { name: string; description: string; body: string; tags: string[] };
-  projects: Project[];
+  projects: ProjectSummary[];
   defaultProject?: string;
   notify: (text: string, error?: boolean) => void;
 }): ReactNode {
@@ -357,7 +362,7 @@ export function CreatePluginProposal({
   notify,
 }: {
   proposal: { name: string; description: string; skills: string[] };
-  projects: Project[];
+  projects: ProjectSummary[];
   defaultProject?: string;
   notify: (text: string, error?: boolean) => void;
 }): ReactNode {

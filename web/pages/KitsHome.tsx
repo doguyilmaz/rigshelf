@@ -2,13 +2,13 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { FolderPlus, Plus, X } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import type { KitSummary } from '../../src/services/Kits';
+import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { handOffKit } from '../app/kit-handoff';
 import { Segmented } from '../app/Segmented';
 import { Button, Modal, SearchBox, Spinner } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
-import type { PageProps } from '../main';
 import { Select } from '../Select';
 import { kindNames } from './AssetRow';
 
@@ -244,7 +244,7 @@ function KitDetail({ kit, onUse }: { kit: KitSummary; onUse: () => void }): Reac
   );
 }
 
-export function KitsHome(props: PageProps): ReactNode {
+export function KitsHome(props: ShellProps): ReactNode {
   const [view, setView] = useState<'overview' | 'advanced'>('overview');
   const [shelf, setShelf] = useState('all');
   const [selected, setSelected] = useState<string>();
@@ -285,7 +285,7 @@ export function KitsHome(props: PageProps): ReactNode {
       </header>
       {view === 'advanced' ? (
         <Suspense fallback={<Spinner />}>
-          <Presets {...props} />
+          <CatalogPage shell={props}>{(full) => <Presets {...full} />}</CatalogPage>
         </Suspense>
       ) : kits.isPending ? (
         <Spinner />

@@ -24,7 +24,8 @@ await page.route('**/api/v2/ai/providers', (route) =>
 );
 let catalogRequests = 0;
 page.on('request', (request) => {
-  if (new URL(request.url()).pathname === '/api/state/catalog') catalogRequests++;
+  if (['/api/state/catalog', '/api/state/assets'].includes(new URL(request.url()).pathname))
+    catalogRequests++;
 });
 const sidebar = page.locator('aside.rs-sidebar');
 async function open(name: string, hash: string, heading = name) {
@@ -53,6 +54,19 @@ try {
   await assertNeutralTheme(page, 'Inbox with the default accent');
   await page.screenshot({ path: join(directory, 'inbox.png') });
 
+  await open('Projects', 'projects', 'Your projects');
+  await open('Assistant', 'assistant');
+  await open('Kits', 'presets');
+  await open('Settings', 'settings');
+  await page.evaluate(() => {
+    location.hash = 'setup';
+  });
+  await expect(page.getByLabel('Project directory', { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    location.hash = 'directives';
+  });
+  await expect(page.getByRole('heading', { name: 'Directives', exact: true })).toBeVisible();
+  expect(catalogRequests).toBe(0);
   await open('Library', 'library');
   const search = page.getByPlaceholder('Search names, descriptions, sources or paths…');
   await search.fill('absent-fixture');
