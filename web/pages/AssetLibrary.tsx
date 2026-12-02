@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Plus, RefreshCw } from 'lucide-react';
-import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
+import { Fragment, lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
 import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import { Select } from '../Select';
 import { AddToKitDialog } from './AddToKitDialog';
+import { AssetCopies } from './AssetCopies';
 import { AssetRow, kindLabels } from './AssetRow';
 import { CopyToProjectDialog, InstallDialog } from './InstallDialog';
 import { UpdatesPanel } from './UpdatesPanel';
@@ -38,6 +39,8 @@ interface Filters {
   project: string;
   q: string;
   bundled: boolean;
+  browse: 'categories' | 'sources';
+  source: string;
 }
 const STORAGE_KEY = 'rigshelf-library-filters';
 const initialFilters: Filters = {
@@ -47,6 +50,8 @@ const initialFilters: Filters = {
   project: '',
   q: '',
   bundled: false,
+  browse: 'categories',
+  source: '',
 };
 const PAGE = 60;
 
@@ -59,6 +64,8 @@ function storedFilters(): Filters {
       shelf: typeof raw.shelf === 'string' && raw.shelf ? raw.shelf : 'all',
       q: typeof raw.q === 'string' ? raw.q : '',
       project: typeof raw.project === 'string' ? raw.project : '',
+      browse: raw.browse === 'sources' ? 'sources' : 'categories',
+      source: raw.browse === 'sources' && typeof raw.source === 'string' ? raw.source : '',
       bundled: raw.bundled === true,
     };
   } catch {
@@ -84,6 +91,8 @@ export function AssetLibrary(props: ShellProps): ReactNode {
   const { state, refresh, notify } = props;
   const [filters, setFilters] = useState<Filters>(storedFilters);
   const [query, setQuery] = useState(filters.q);
+  const [family, setFamily] = useState<AssetSummary>();
+  const DetailPresence = family ? Fragment : ModalPresence;
   const [open, setOpen] = useState<AssetSummary>();
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(false);
@@ -104,6 +113,7 @@ export function AssetLibrary(props: ShellProps): ReactNode {
   }, [filters]);
   const filtered = Boolean(
     query ||
+      filters.source ||
       filters.project ||
       filters.scope !== 'all' ||
       filters.shelf !== 'all' ||
@@ -119,21 +129,21 @@ export function AssetLibrary(props: ShellProps): ReactNode {
     queryFn: () => call('GET /api/v2/shelves'),
     staleTime: Infinity,
   });
+  const criteria = {
+    kind: filters.kind,
+    shelf: filters.shelf,
+    scope: filters.scope,
+    project: filters.project || undefined,
+    q: filters.q,
+    bundled: filters.bundled ? ('true' as const) : ('false' as const),
+    source: filters.source || undefined,
+  };
   const assets = useInfiniteQuery({
     queryKey: ['assets', filters],
     queryFn: ({ pageParam, signal }) =>
       call(
         'GET /api/v2/assets',
-        {
-          kind: filters.kind,
-          shelf: filters.shelf,
-          scope: filters.scope,
-          project: filters.project || undefined,
-          q: filters.q,
-          bundled: filters.bundled ? 'true' : 'false',
-          offset: pageParam,
-          limit: PAGE,
-        },
+        { ...criteria, view: 'families', offset: pageParam, limit: PAGE },
         { signal },
       ),
     initialPageParam: 0,
@@ -175,27 +185,68 @@ export function AssetLibrary(props: ShellProps): ReactNode {
         </div>
       </header>
       <div className="rs-library-layout">
-        <nav className="rs-shelves" aria-label={t('Categories')}>
-          <button
-            type="button"
-            aria-pressed={filters.shelf === 'all'}
-            onClick={() => update({ shelf: 'all' })}
-          >
-            <span>{t('Everything')}</span>
-          </button>
-          {shelfList.map((shelf) => (
+        <aside className="rs-library-browse">
+          <div className="rs-browse-switch">
             <button
               type="button"
-              key={shelf.id}
-              aria-pressed={filters.shelf === shelf.id}
-              data-shelf={shelf.id}
-              onClick={() => update({ shelf: shelf.id })}
+              aria-pressed={filters.browse === 'categories'}
+              onClick={() => update({ browse: 'categories', source: '' })}
             >
-              <span>{t(shelf.label)}</span>
-              <small>{first?.counts.shelves[shelf.id] ?? 0}</small>
+              {t('Categories')}
             </button>
-          ))}
-        </nav>
+            <button
+              type="button"
+              aria-pressed={filters.browse === 'sources'}
+              onClick={() => update({ browse: 'sources', shelf: 'all' })}
+            >
+              {t('Sources')}
+            </button>
+          </div>
+          {filters.browse === 'categories' ? (
+            <nav className="rs-shelves" aria-label={t('Categories')}>
+              <button
+                type="button"
+                aria-pressed={filters.shelf === 'all'}
+                onClick={() => update({ shelf: 'all' })}
+              >
+                <span>{t('Everything')}</span>
+              </button>
+              {shelfList.map((shelf) => (
+                <button
+                  type="button"
+                  key={shelf.id}
+                  aria-pressed={filters.shelf === shelf.id}
+                  data-shelf={shelf.id}
+                  onClick={() => update({ shelf: shelf.id })}
+                >
+                  <span>{t(shelf.label)}</span>
+                  <small>{first?.counts.shelves[shelf.id] ?? 0}</small>
+                </button>
+              ))}
+            </nav>
+          ) : (
+            <nav className="rs-shelves" aria-label={t('Sources')}>
+              <button
+                type="button"
+                aria-pressed={!filters.source}
+                onClick={() => update({ source: '' })}
+              >
+                {t('All sources')}
+              </button>
+              {(first?.sources ?? []).map((source) => (
+                <button
+                  key={source.id}
+                  type="button"
+                  aria-pressed={source.id === filters.source}
+                  onClick={() => update({ source: source.id })}
+                >
+                  <span>{source.id.startsWith('inventory:') ? t(source.name) : source.name}</span>
+                  <small>{source.count}</small>
+                </button>
+              ))}
+            </nav>
+          )}
+        </aside>
         <section className="rs-library-main">
           <div className="rs-toolbar">
             <SearchBox
@@ -295,9 +346,9 @@ export function AssetLibrary(props: ShellProps): ReactNode {
                     key={asset.id}
                     asset={asset}
                     projects={state.projects}
-                    onOpen={() => setOpen(asset)}
-                    onInstall={() => setInstalling(asset)}
-                    onAsk={() => ask(asset)}
+                    onOpen={() => (asset.familyId ? setFamily(asset) : setOpen(asset))}
+                    onInstall={asset.familyId ? undefined : () => setInstalling(asset)}
+                    onAsk={asset.familyId ? undefined : () => ask(asset)}
                     onAddToKit={() => setKitting(asset)}
                   />
                 ))}
@@ -316,7 +367,19 @@ export function AssetLibrary(props: ShellProps): ReactNode {
           )}
         </section>
       </div>
-      <ModalPresence>
+      {family && !open && !installing && !kitting && (
+        <AssetCopies
+          family={family}
+          criteria={criteria}
+          projects={state.projects}
+          onClose={() => setFamily(undefined)}
+          onOpen={setOpen}
+          onInstall={setInstalling}
+          onAddToKit={setKitting}
+          onAsk={ask}
+        />
+      )}
+      <DetailPresence>
         {open?.entryId && (
           <Suspense fallback={null}>
             <CatalogPage shell={props}>
@@ -326,8 +389,8 @@ export function AssetLibrary(props: ShellProps): ReactNode {
             </CatalogPage>
           </Suspense>
         )}
-      </ModalPresence>
-      <ModalPresence>
+      </DetailPresence>
+      <DetailPresence>
         {open?.documentId && (
           <Suspense fallback={null}>
             <DocumentPanel
@@ -338,8 +401,8 @@ export function AssetLibrary(props: ShellProps): ReactNode {
             />
           </Suspense>
         )}
-      </ModalPresence>
-      <ModalPresence>
+      </DetailPresence>
+      <DetailPresence>
         {open?.ruleId &&
           (() => {
             const rule = state.rules.find((item) => item.id === open.ruleId);
@@ -351,13 +414,13 @@ export function AssetLibrary(props: ShellProps): ReactNode {
               </Modal>
             ) : null;
           })()}
-      </ModalPresence>
-      <ModalPresence>
+      </DetailPresence>
+      <DetailPresence>
         {kitting && (
           <AddToKitDialog asset={kitting} notify={notify} onClose={() => setKitting(undefined)} />
         )}
-      </ModalPresence>
-      <ModalPresence>
+      </DetailPresence>
+      <DetailPresence>
         {installing?.documentId && (
           <CopyToProjectDialog
             asset={installing}
@@ -375,7 +438,7 @@ export function AssetLibrary(props: ShellProps): ReactNode {
             onClose={() => setInstalling(undefined)}
           />
         )}
-      </ModalPresence>
+      </DetailPresence>
       <ModalPresence>
         {linking && (
           <Suspense fallback={null}>

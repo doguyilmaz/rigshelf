@@ -11,6 +11,9 @@ export {
 import type { AssetKind, AssetScope, InstallState } from '../api/schemas';
 
 export interface AssetQuery {
+  view?: 'families' | 'members';
+  family?: string;
+  source?: string;
   kind?: AssetKind | 'all';
   shelf?: string;
   q?: string;

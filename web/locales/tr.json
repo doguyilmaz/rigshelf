@@ -1640,5 +1640,13 @@
   "Kit": "Kit",
   "More": "Daha fazla",
   "Leave out": "Çıkar",
-  "Left out of the kit. Review the setup again when ready.": "Kitten çıkarıldı. Hazır olduğunda kurulumu yeniden incele."
+  "Left out of the kit. Review the setup again when ready.": "Kitten çıkarıldı. Hazır olduğunda kurulumu yeniden incele.",
+  "All sources": "Tüm kaynaklar",
+  "Local files": "Yerel dosyalar",
+  "Saved directives": "Kayıtlı direktifler",
+  "Versions and locations": "Sürümler ve konumlar",
+  "Content unavailable": "İçeriğe erişilemiyor",
+  "location": "konum",
+  "locations": "konum",
+  "Variant {{number}}": "Varyant {{number}}"
 }

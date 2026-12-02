@@ -2,7 +2,23 @@ import { constants } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { basename, relative, sep } from 'node:path';
 import { dependencyDirectories, privateRuntimeDirectories } from './inventory-paths';
-import { inside } from './safety';
+import { hash, inside } from './safety';
+
+export function marketplacePackage(marketplace: string, plugin: string) {
+  const name = `${marketplace}/${plugin}`;
+  return { id: `plugin-${hash(name).slice(0, 20)}`, name, plugin };
+}
+
+export function pluginPackageSource(path: string) {
+  const normalized = path.replaceAll('\\', '/');
+  const match =
+    normalized.match(/(?:^|\/)plugins\/cache\/([^/]+)\/([^/]+)(?:\/|$)/) ??
+    normalized.match(
+      /(?:^|\/)plugins\/(?:bundled-)?marketplaces\/([^/]+)\/plugins\/([^/]+)(?:\/|$)/,
+    );
+  if (!match) return undefined;
+  return marketplacePackage(match[1]!, match[2]!);
+}
 
 export const MAX_PLUGIN_METADATA_BYTES = 4 * 1024 * 1024;
 const privateDirectories = new Set(['.ssh', '.aws', '.gnupg', '.azure']);

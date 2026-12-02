@@ -152,6 +152,20 @@ export const AssetSummary = Schema.Struct({
   updatedAt: Schema.optional(Schema.String),
   /** Changes only when what is installed changes, not when new upstream revisions are saved. */
   installSignature: Schema.optional(Schema.String),
+  familyId: Schema.optional(Schema.String),
+  providers: Schema.optional(Schema.Array(Schema.String)),
+  revisionLabel: Schema.optional(Schema.String),
+  digest: Schema.optional(Schema.String),
+  sourceNames: Schema.optional(Schema.Array(Schema.String)),
+  places: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        projectId: Schema.NullOr(Schema.String),
+        provider: Schema.String,
+        path: Schema.String,
+      }),
+    ),
+  ),
   state: Schema.optional(InstallState),
 });
 export type AssetSummary = typeof AssetSummary.Type;
@@ -161,6 +175,15 @@ export const AssetPage = Schema.Struct({
   total: Schema.Number,
   offset: Schema.Number,
   limit: Schema.Number,
+  sources: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        name: Schema.String,
+        count: Schema.Number,
+      }),
+    ),
+  ),
   counts: Schema.Struct({
     kinds: Schema.Record(Schema.String, Schema.Number),
     shelves: Schema.Record(Schema.String, Schema.Number),
@@ -170,6 +193,9 @@ export type AssetPage = typeof AssetPage.Type;
 
 const Flag = Schema.Literals(['true', 'false']);
 export const AssetQueryParams = Schema.Struct({
+  view: Schema.optional(Schema.Literals(['families', 'members'])),
+  family: Schema.optional(Schema.String.check(Schema.isMaxLength(80))),
+  source: Schema.optional(Schema.String.check(Schema.isMaxLength(4096))),
   kind: Schema.optional(Schema.Literals(['all', ...assetKinds])),
   shelf: Schema.optional(Schema.String.check(Schema.isMaxLength(40))),
   q: Schema.optional(Schema.String.check(Schema.isMaxLength(200))),

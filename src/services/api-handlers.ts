@@ -176,14 +176,29 @@ const AssetsHandlers = HttpApiBuilder.group(
   'assets',
   Effect.fn(function* (handlers) {
     const assets = yield* Assets;
+    const documents = yield* Documents;
     return handlers.handleAll({
-      list: ({ query }) =>
-        assets.query({
+      list: Effect.fn(function* ({ query }) {
+        const page = yield* assets.query({
           ...query,
           archived: query.archived === 'true',
           bundled: query.bundled === 'true',
           kitEligible: query.kitEligible === 'true',
-        }),
+        });
+        if (query.view !== 'members') return page;
+        const items = yield* Effect.forEach(
+          page.items,
+          (item) =>
+            item.documentId
+              ? documents.digest(item.id).pipe(
+                  Effect.map((digest) => ({ ...item, digest })),
+                  Effect.catch(() => Effect.succeed(item)),
+                )
+              : Effect.succeed(item),
+          { concurrency: 4 },
+        );
+        return { ...page, items };
+      }),
       get: Effect.fn(function* ({ query }) {
         const asset = yield* assets.get(query.id);
         if (!asset) return yield* new NotFound({ error: 'Asset not found.' });

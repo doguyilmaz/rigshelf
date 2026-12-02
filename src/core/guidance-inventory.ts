@@ -255,8 +255,33 @@ function mergeFiles(files: DocumentLocation[]): DocumentLocation[] {
   for (const file of files) {
     const previous = result.get(file.id);
     if (!previous) result.set(file.id, file);
-    else if (previous.sourcePath !== file.sourcePath)
-      previous.aliases = [...new Set([...(previous.aliases || []), file.sourcePath])];
+    else {
+      const observations = [
+        ...(previous.observedAs ?? []),
+        { path: file.sourcePath, provider: file.provider, scope: file.scope },
+        ...(file.observedAs ?? []),
+      ];
+      const distinct = new Map(
+        observations
+          .filter(
+            (item) =>
+              item.path !== previous.sourcePath ||
+              item.provider !== previous.provider ||
+              item.scope !== previous.scope,
+          )
+          .map((item) => [JSON.stringify([item.path, item.provider, item.scope]), item]),
+      );
+      if (distinct.size) {
+        previous.observedAs = [...distinct.values()];
+        previous.aliases = [
+          ...new Set(
+            previous.observedAs
+              .map((item) => item.path)
+              .filter((path) => path !== previous.sourcePath),
+          ),
+        ];
+      }
+    }
   }
   return [...result.values()];
 }

@@ -153,6 +153,8 @@ export interface DocumentLocation {
   kind: 'instruction' | 'memory' | 'rule' | 'agent' | 'command' | 'config' | 'plugin' | 'hook';
   readOnly: boolean;
   aliases?: string[];
+  pluginRoot?: string;
+  observedAs?: { path: string; provider: string; scope: DocumentLocation['scope'] }[];
 }
 export interface Project {
   id: string;

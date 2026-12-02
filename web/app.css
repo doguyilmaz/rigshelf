@@ -2086,3 +2086,58 @@ body {
     color: var(--ink);
   }
 }
+
+.rs-library-browse {
+  min-width: 0;
+}
+.rs-browse-switch {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.rs-browse-switch button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  padding: 5px 9px;
+  cursor: pointer;
+  font: inherit;
+}
+.rs-browse-switch button[aria-pressed="true"] {
+  border-color: var(--line-strong);
+  color: var(--ink);
+  background: var(--surface);
+}
+.rs-library-browse .rs-shelves {
+  max-height: 65vh;
+  overflow: auto;
+}
+.rs-library-browse .rs-shelves span {
+  overflow-wrap: anywhere;
+}
+.rs-variant h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  margin: 18px 0 8px;
+}
+.rs-variant .rs-asset-desc {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rs-variant details {
+  margin: 4px 14px 12px;
+  font-size: 13px;
+}
+.rs-variant summary {
+  cursor: pointer;
+}
+.rs-variant details li {
+  padding-block: 5px;
+}
+.rs-variant code {
+  display: block;
+  overflow-wrap: anywhere;
+}

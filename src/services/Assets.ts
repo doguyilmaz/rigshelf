@@ -1,8 +1,9 @@
 import { Context, Effect, Layer } from 'effect';
 import type { AiFileInventory } from '../core/ai-files';
 import type { Rule } from '../core/model';
-import { buildAssetIndex, type IndexedAsset, queryAssets } from './asset-index';
+import { buildAssetIndex, type IndexedAsset } from './asset-index';
 import type { AssetPage, AssetQuery, AssetSummary } from './asset-model';
+import { queryAssets } from './asset-query';
 import { Catalog } from './Catalog';
 
 export class Assets extends Context.Service<
@@ -36,7 +37,11 @@ export class Assets extends Context.Service<
         cached = {
           revision,
           index: built,
-          byId: new Map(built.map((asset) => [asset.summary.id, asset])),
+          byId: new Map(
+            built
+              .flatMap((asset) => [asset, ...(asset.snapshots ?? [])])
+              .map((asset) => [asset.summary.id, asset]),
+          ),
         };
         return cached;
       });

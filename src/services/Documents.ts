@@ -55,6 +55,7 @@ const verifiedTarget = Effect.fnUntraced(function* (location: DocumentLocation) 
 export class Documents extends Context.Service<
   Documents,
   {
+    readonly digest: (assetId: string) => Effect.Effect<string, DocumentError>;
     readonly read: (assetId: string) => Effect.Effect<DocumentContent, DocumentError>;
     readonly save: (
       assetId: string,
@@ -90,7 +91,7 @@ export class Documents extends Context.Service<
           try: () => readLocalBytes(target, MAX_TEXT_BYTES),
           catch: () => fail('The file is unreadable or larger than 512 KiB.'),
         });
-        return { location, target, raw: bytes.toString('utf8') };
+        return { location, target, bytes, raw: bytes.toString('utf8') };
       });
 
       const view = (assetId: string, location: DocumentLocation, raw: string): DocumentContent => {
@@ -197,6 +198,7 @@ export class Documents extends Context.Service<
       }, Effect.uninterruptible);
       return Documents.of({
         copyToProject,
+        digest: (assetId) => Effect.map(load(assetId), ({ bytes }) => hash(bytes)),
         read: Effect.fn('Documents.read')(function* (assetId: string) {
           const { location, raw } = yield* load(assetId);
           return view(assetId, location, raw);

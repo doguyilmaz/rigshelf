@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+import { scan } from '../src/core/scanner';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
@@ -8,6 +9,17 @@ import { assertNeutralTheme } from './theme-check';
 const data = await fixture();
 data.store.put('settings', { id: 'main', ...data.store.settings(), roots: [], scanGlobals: false });
 const skill = sampleSkill(data.store, 'redesign-guide');
+const sharedName = 'fixture-format-reviewer';
+const peer = join(data.root, 'second-app');
+for (const [project, provider, body] of [
+  [data.project, 'claude', 'First content'],
+  [data.project, 'gemini', 'First content'],
+  [peer, 'claude', 'Second content'],
+] as const) {
+  await Bun.write(join(project, 'package.json'), '{}');
+  await Bun.write(join(project, `.${provider}`, 'agents', `${sharedName}.md`), body);
+}
+await scan(data.store, { roots: [data.project, peer], globals: false, home: data.home });
 const server = startServer(data.store, 48027);
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({
@@ -82,6 +94,37 @@ try {
   await expect(types.getByRole('tab', { name: /^All\b/ })).toHaveAttribute('aria-selected', 'true');
   const skills = types.getByRole('tab', { name: /^Skills\b/ });
   expect(catalogRequests).toBe(0);
+  await search.fill(sharedName);
+  const familyRow = page.locator('.rs-library-main .rs-asset');
+  await expect(familyRow).toHaveCount(1);
+  await expect(familyRow).toContainText('3 locations');
+  await familyRow.click();
+  const familyDialog = page.getByRole('dialog', { name: sharedName, exact: true });
+  await expect(familyDialog.locator('.rs-variant')).toHaveCount(2);
+  await expect(familyDialog.locator('.rs-asset')).toHaveCount(3);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await familyDialog.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(
+    true,
+  );
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await familyDialog.locator('.rs-asset').filter({ hasText: 'second-app' }).click();
+  await expect(page.getByLabel('File content')).toHaveValue('Second content');
+  await page.getByLabel('File content').fill('Changed independently');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  expect(await Bun.file(join(data.project, '.claude/agents', `${sharedName}.md`)).text()).toBe(
+    'First content',
+  );
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(familyDialog.locator('.rs-variant')).toHaveCount(2);
+  await familyDialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await search.fill('');
+  await page.locator('.rs-browse-switch').getByRole('button', { name: 'Sources' }).click();
+  const sourceNav = page.getByRole('navigation', { name: 'Sources', exact: true });
+  await sourceNav.getByRole('button', { name: /Custom skills/ }).click();
+  await expect(page.locator('.rs-library-main .rs-asset')).toHaveCount(1);
+  await expect(page.locator('.rs-library-main .rs-asset')).toContainText(skill.name);
+  await page.locator('.rs-browse-switch').getByRole('button', { name: 'Categories' }).click();
   await skills.click();
   await expect(skills).toHaveAttribute('aria-selected', 'true');
   await page.locator('.rs-asset').filter({ hasText: skill.name }).click();

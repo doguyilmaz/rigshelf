@@ -62,7 +62,7 @@ export const kindIcons: Record<AssetKind, LucideIcon> = {
   resource: Link2,
 };
 
-function where(asset: AssetSummary, projects: ProjectSummary[]): string {
+export function where(asset: AssetSummary, projects: ProjectSummary[]): string {
   if (asset.provider && asset.scope === 'global')
     return t('{{tool}}, global', { tool: asset.provider });
   if (asset.projectIds.length === 1) {
@@ -81,8 +81,12 @@ export function AssetRow({
   onInstall,
   onAsk,
   onAddToKit,
+  title,
+  children,
 }: {
   asset: AssetSummary;
+  title?: string;
+  children?: ReactNode;
   projects: ProjectSummary[];
   onOpen: () => void;
   onInstall?: () => void;
@@ -98,17 +102,32 @@ export function AssetRow({
         </span>
         <span className="rs-asset-text">
           <span className="rs-asset-name" translate="no">
-            {asset.name}
+            {title ?? asset.name}
             {asset.state === 'update' && <mark>{t('Update')}</mark>}
             {asset.state === 'edited' && <span className="rs-tag">{t('Edited')}</span>}
             {asset.flagged && (
               <TriangleAlert size={13} className="rs-flag" aria-label={t('Needs review')} />
             )}
           </span>
-          <span className="rs-asset-desc">{asset.description || asset.path}</span>
+          <span className="rs-asset-desc">
+            {asset.familyId
+              ? [
+                  asset.installCount
+                    ? countText(asset.installCount, 'location')
+                    : t('Library only'),
+                  asset.projectIds.length ? countText(asset.projectIds.length, 'project') : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : asset.description || asset.path}
+          </span>
         </span>
         <span className="rs-asset-meta">
-          <span>{asset.source?.name ?? where(asset, projects)}</span>
+          <span>
+            {asset.providers?.length
+              ? asset.providers.join(', ')
+              : (asset.source?.name ?? where(asset, projects))}
+          </span>
           <small>
             {asset.source ? where(asset, projects) : t(kindNames[asset.kind])}
             {asset.versionCount > 1 && `, ${countText(asset.versionCount, 'version')}`}
@@ -163,6 +182,7 @@ export function AssetRow({
           )}
         </span>
       )}
+      {children}
     </li>
   );
 }

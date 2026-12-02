@@ -106,3 +106,9 @@ New Skill update receipts record the target directory identity and, when the CLI
 A workbench project summary includes its ID, name, path, stacks and dependencies. The project inspector fetches the selected inventory on demand. The full state and catalog routes remain available for older clients.
 
 Assistant edit previews return a revision token. Apply requires the token for the displayed version. Reviewed Directive changes save the previous definition and the update in one catalog transaction. Select **Before the last Assistant edit** in the Directive editor to inspect the earlier text and load it into a draft. A scoped review request retains its target Directive ID on the saved reply.
+
+### Library grouping
+
+The Library counts one result per asset kind and logical name across projects, Providers and sources. A saved Snapshot with a recorded parent follows that lineage across a rename. Named Agent and Command files retain their nested namespaces. Settings files also retain their Provider. The Sources view groups recorded origins, including multiple imports from the same GitHub repository. Local files with no recorded upstream appear under Local files.
+
+The grouped asset query (`GET /api/v2/assets?view=families`) applies filters to individual records before counting or paging groups. Opening a group requests its matching members with `view=members` and the returned family ID. The workbench compares indexed documents on demand using bounded, identity-checked file reads. Snapshot digests cover the saved bundle. Unreadable files keep their own location and an unavailable-content label. Each action uses the selected document, Directive or exact Snapshot ID. Grouping requires no catalog migration.

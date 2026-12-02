@@ -73,6 +73,7 @@ export function DocumentPanel({
       notify('Restored the earlier version.');
       await document.refetch();
       await backups.refetch();
+      await invalidateCatalog();
     },
     onError: (error) => notify(error.message, true),
   });

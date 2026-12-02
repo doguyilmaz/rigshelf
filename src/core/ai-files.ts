@@ -197,6 +197,7 @@ async function appendNative(
     },
     roots,
   );
+  if (provider.endsWith('-plugin')) for (const file of value.files) file.pluginRoot = directory;
   const combined = mergedGuidance(result.files, value.files);
   result.files = combined.slice(0, MAX_FILES);
   result.warnings.push(...value.warnings);

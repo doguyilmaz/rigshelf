@@ -12,6 +12,7 @@ import {
   type PackedFile,
   type Source,
 } from './model';
+import { pluginPackageSource } from './plugin-files';
 import { hash, inside, now, safeRelative, scanText, slug } from './safety';
 import type { Store } from './store';
 
@@ -304,19 +305,17 @@ async function originFor(
     ancestor = next;
   }
   // Plugin caches retain publisher/repository hints, but a path is not verification.
-  const sourcePath = directory.includes('/plugins/cache/')
-    ? directory.split('/plugins/cache/')[1]?.split('/').slice(0, 2).join('/')
-    : '';
+  const packageSource = pluginPackageSource(directory);
   return {
     source: {
-      id: sourcePath ? `plugin-${hash(sourcePath).slice(0, 20)}` : 'local-imports',
-      name: sourcePath || 'Local imports',
+      id: packageSource?.id ?? 'local-imports',
+      name: packageSource?.name ?? 'Local imports',
       url: '',
       type: 'local',
       recipe: '',
       status: 'unchecked',
-      notes: sourcePath
-        ? 'Imported directly from a local plugin cache.'
+      notes: packageSource
+        ? 'Imported directly from a local Plugin package.'
         : 'Direct file discovery. Origin not established.',
     },
   };

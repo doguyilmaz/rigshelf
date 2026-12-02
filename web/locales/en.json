@@ -1640,5 +1640,13 @@
   "Kit": "Kit",
   "More": "More",
   "Leave out": "Leave out",
-  "Left out of the kit. Review the setup again when ready.": "Left out of the kit. Review the setup again when ready."
+  "Left out of the kit. Review the setup again when ready.": "Left out of the kit. Review the setup again when ready.",
+  "All sources": "All sources",
+  "Local files": "Local files",
+  "Saved directives": "Saved directives",
+  "Versions and locations": "Versions and locations",
+  "Content unavailable": "Content unavailable",
+  "location": "location",
+  "locations": "locations",
+  "Variant {{number}}": "Variant {{number}}"
 }

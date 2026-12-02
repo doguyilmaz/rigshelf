@@ -1,10 +1,13 @@
 import { homedir } from 'node:os';
-import { basename } from 'node:path';
+import { basename, relative } from 'node:path';
 import { libraryItems } from '../core/library';
 import type { DocumentLocation, Entry, Installation, Project, Rule, Source } from '../core/model';
 import { usageLocations } from '../core/plugin-evidence';
+import { marketplacePackage, pluginPackageSource } from '../core/plugin-files';
+import { hash, inside } from '../core/safety';
 import { classifyEntry, foldSearch, technologies } from '../core/taxonomy';
-import type { AssetKind, AssetPage, AssetQuery, AssetScope, AssetSummary } from './asset-model';
+import { githubRepository } from '../core/upstream';
+import type { AssetKind, AssetScope, AssetSummary } from './asset-model';
 import { shelvesFor } from './shelves';
 import { lockEvidence, updateGroups } from './update-status';
 
@@ -21,7 +24,11 @@ export interface IndexedAsset {
   summary: AssetSummary;
   search: string;
   location?: DocumentLocation;
-  installations?: Installation[];
+  installations?: Pick<Installation, 'projectId' | 'provider' | 'path' | 'scope'>[];
+  snapshots?: IndexedAsset[];
+  origins?: { id: string; name: string }[];
+  family?: string;
+  familyName?: string;
 }
 
 const techLabels = new Map(technologies.map((item) => [item.id, item.label]));
@@ -69,6 +76,36 @@ function entryAssets(input: AssetIndexInput): IndexedAsset[] {
       if (!previous || rank[install.state] > rank[previous])
         stateByEntry.set(install.entryId, install.state);
     }
+  const revisions = new Map(input.entries.map((entry) => [entry.id, entry]));
+  const lineageNames = new Map<string, string>();
+  function familyName(entry: Omit<Entry, 'body'>): string {
+    if (!entry.derivedFrom) return entry.name;
+    let root = entry;
+    const seen = new Set<string>();
+    while (root.derivedFrom && !lineageNames.has(root.id)) {
+      if (seen.has(root.id)) return entry.name;
+      seen.add(root.id);
+      const parent = revisions.get(root.derivedFrom);
+      if (!parent || parent.kind !== entry.kind) break;
+      root = parent;
+    }
+    const name = lineageNames.get(root.id) ?? root.name;
+    for (const id of seen) lineageNames.set(id, name);
+    return name;
+  }
+  const sources = new Map(
+    input.sources.map((source) => {
+      if (source.type === 'github') {
+        try {
+          const repo = githubRepository(source).toLowerCase();
+          return [source.id, { id: `repo:${repo}`, name: repo }] as const;
+        } catch {
+          /* Keep the recorded source when no repository can be resolved. */
+        }
+      }
+      return [source.id, { id: source.id, name: source.name }] as const;
+    }),
+  );
   return libraryItems(input, 'all').map((item) => {
     const { entry } = item;
     const described = classify(`${entry.name} ${entry.description}`, entry.tags);
@@ -113,12 +150,101 @@ function entryAssets(input: AssetIndexInput): IndexedAsset[] {
         ),
     };
     const paths = item.locations.map((location) => location.path).join(' ');
+    const bySnapshot = new Map<string, Installation[]>();
+    for (const install of installs) {
+      const locations = bySnapshot.get(install.entryId) ?? [];
+      locations.push(install);
+      bySnapshot.set(install.entryId, locations);
+    }
+
+    const snapshots = item.versions.map((version): IndexedAsset => {
+      const locations = bySnapshot.get(version.id) ?? [];
+      const origins = [
+        ...new Set([version.sourceId, ...(version.origins ?? []).map((origin) => origin.sourceId)]),
+      ].map((id) => sources.get(id) ?? { id, name: id });
+      const packageId = version.plugin?.nativeId.match(/^([\w.-]+)@([\w.-]+)$/);
+      if (packageId && version.plugin?.manifest !== 'npm')
+        origins.push(marketplacePackage(packageId[2]!, packageId[1]!));
+      const name = familyName(version);
+      const classification = classifyEntry(version);
+      const member: AssetSummary = {
+        ...summary,
+        id: `snapshot:${version.id}`,
+        entryId: version.id,
+        digest: version.digest,
+        revisionLabel: version.plugin?.version ?? version.upstreamRef,
+        archived: Boolean(version.archived),
+        flagged: flagged(version),
+        custom: version.custom,
+        description: version.description,
+        updatedAt: version.updatedAt,
+        state: stateByEntry.get(version.id),
+        versionCount: 1,
+        installCount: locations.length,
+        installSignature: undefined,
+        projectIds: [...new Set(locations.flatMap((install) => install.projectId ?? []))],
+        scope: locations.some((install) => install.scope === 'global')
+          ? 'global'
+          : locations.length
+            ? 'project'
+            : 'library',
+        source: summary.source ?? { ...origins[0]!, type: 'resource' },
+        shelves: shelvesFor(classification, version.tags),
+        technologies: classification.technologies,
+      };
+      return {
+        summary: member,
+        origins,
+        family: familyId(version.kind, name),
+        familyName: name,
+        installations: locations,
+        search: foldSearch(
+          [
+            searchText(member),
+            name,
+            ...version.tags,
+            ...origins.map((origin) => origin.name),
+            ...locations.map((install) => install.path),
+          ].join(' '),
+        ),
+      };
+    });
     return {
       summary,
+      snapshots,
       installations: installs,
       search: [searchText(summary), item.search, foldSearch(paths)].join(' '),
     };
   });
+}
+
+function familyId(kind: AssetKind, name: string): string {
+  return `family:${hash(JSON.stringify([kind, name]))}`;
+}
+
+// Agent formats can use different extensions and singular/plural directories.
+// Keep nested namespaces so team/review and personal/review stay distinct.
+function documentFamily(location: DocumentLocation, name: string): string {
+  const directories: Record<string, RegExp> = {
+    agent: /^(?:agents?)$/,
+    command: /^(?:commands?|prompts|workflows)$/,
+    rule: /^(?:rules|steering)$/,
+    hook: /^hooks$/,
+    memory: /^(?:memory|agent-memory)$/,
+  };
+  const localPath = location.pluginRoot
+    ? relative(location.pluginRoot, location.sourcePath)
+    : location.relativePath;
+  const parts = localPath.split('/');
+  const marker = parts.findLastIndex((part) => directories[location.kind]?.test(part));
+  const qualified =
+    marker >= 0
+      ? [...parts.slice(marker + 1, -1), name].join('/')
+      : localPath.replace(/^\.(?:claude|codex|gemini|opencode|kiro|cursor|agents|grok)\//, '');
+  return familyId(
+    location.kind,
+    location.kind === 'config' ? `${location.provider}/${qualified}` : qualified,
+  );
 }
 
 function documentName(location: DocumentLocation): string {
@@ -127,24 +253,49 @@ function documentName(location: DocumentLocation): string {
   return file.replace(/\.(md|mdc|json|jsonc|toml|ya?ml)$/i, '') || file;
 }
 
-/** Plugin caches look like …/plugins/cache/<marketplace>/<plugin>/<version>/…; marketplaces like …/marketplaces/<name>/plugins/<plugin>/…. */
-function pluginName(path: string): string | undefined {
-  const parts = path.split('/');
-  const cache = parts.lastIndexOf('cache');
-  if (cache >= 0 && parts[cache + 2]) return parts[cache + 2];
-  const plugins = parts.lastIndexOf('plugins');
-  if (plugins >= 0 && parts[plugins + 1] && parts[plugins + 1] !== 'cache')
-    return parts[plugins + 1];
+function pluginSource(location: DocumentLocation) {
+  if (!location.provider.endsWith('-plugin')) return undefined;
+  const known = pluginPackageSource(location.pluginRoot ?? location.sourcePath);
+  if (known) return known;
+  if (location.pluginRoot)
+    return {
+      id: `package:${hash(location.pluginRoot)}`,
+      name: displayPath(location.pluginRoot),
+      plugin: basename(location.pluginRoot),
+    };
   return undefined;
 }
 
 function documentAssets(input: AssetIndexInput): IndexedAsset[] {
-  const byPath = new Map<string, { location: DocumentLocation; projects: Set<string> }>();
+  type Place = NonNullable<IndexedAsset['installations']>[number];
+  const byPath = new Map<string, { location: DocumentLocation; places: Map<string, Place> }>();
   const remember = (location: DocumentLocation, project?: Project) => {
     if (location.kind === 'plugin') return;
     const key = location.canonicalPath || location.path;
-    const current = byPath.get(key) ?? { location, projects: new Set<string>() };
-    if (project && location.scope !== 'global') current.projects.add(project.id);
+    const current = byPath.get(key) ?? { location, places: new Map<string, Place>() };
+    const aliases =
+      location.observedAs ??
+      (location.aliases ?? []).map((path) => ({
+        path,
+        provider: location.provider,
+        scope: location.scope,
+      }));
+    for (const evidence of [
+      { path: location.sourcePath, provider: location.provider, scope: location.scope },
+      ...aliases,
+    ]) {
+      const projectId =
+        project && (evidence.scope !== 'global' || inside(project.path, evidence.path))
+          ? project.id
+          : null;
+      const place: Place = {
+        projectId,
+        path: evidence.path,
+        provider: evidence.provider,
+        scope: projectId ? 'project' : 'global',
+      };
+      current.places.set(JSON.stringify([projectId, place.provider, place.path]), place);
+    }
     byPath.set(key, current);
   };
   const projectsById = new Map(input.projects.map((project) => [project.id, project]));
@@ -157,14 +308,18 @@ function documentAssets(input: AssetIndexInput): IndexedAsset[] {
   }
   for (const location of input.globalFiles) remember(location);
   const result: IndexedAsset[] = [];
-  for (const [key, { location, projects }] of byPath) {
-    const projectIds = [...projects];
+  for (const [key, { location, places }] of byPath) {
+    const installations = [...places.values()];
+    const projectIds = [...new Set(installations.flatMap((place) => place.projectId ?? []))];
     const stacks = projectIds.flatMap((id) => projectsById.get(id)?.stacks ?? []);
     const bundled = location.provider.endsWith('-plugin');
-    const plugin = bundled ? pluginName(location.path) : undefined;
+    const origin = pluginSource(location);
+    const plugin = origin?.plugin;
     const name = documentName(location);
     const classification = classify(`${name} ${location.relativePath}`, stacks);
-    const scope: AssetScope = location.scope === 'global' ? 'global' : 'project';
+    const scope: AssetScope = installations.some((place) => !place.projectId)
+      ? 'global'
+      : 'project';
     const owner = projectIds.length === 1 ? projectsById.get(projectIds[0])?.name : undefined;
     const summary: AssetSummary = {
       id: `doc:${key}`,
@@ -181,7 +336,7 @@ function documentAssets(input: AssetIndexInput): IndexedAsset[] {
       provider: location.provider,
       path: displayPath(location.path),
       projectIds,
-      installCount: 1,
+      installCount: installations.length,
       versionCount: 1,
       documentId: location.id,
       custom: true,
@@ -189,7 +344,26 @@ function documentAssets(input: AssetIndexInput): IndexedAsset[] {
       flagged: false,
       bundled,
     };
-    result.push({ summary, search: searchText(summary), location });
+    result.push({
+      summary,
+      search: foldSearch(
+        [
+          searchText(summary),
+          owner,
+          location.relativePath,
+          origin?.name,
+          ...installations.flatMap((place) => [
+            place.path,
+            place.provider,
+            place.projectId && projectsById.get(place.projectId)?.name,
+          ]),
+        ].join(' '),
+      ),
+      location,
+      installations,
+      family: documentFamily(location, name),
+      origins: origin ? [origin] : undefined,
+    });
   }
   return result;
 }
@@ -199,6 +373,7 @@ function ruleAssets(input: AssetIndexInput): IndexedAsset[] {
     const classification = classify(`${rule.name} ${rule.scope}`, []);
     const summary: AssetSummary = {
       id: `rule:${rule.id}`,
+      digest: hash(rule.content),
       kind: 'rule',
       name: rule.name,
       description:
@@ -219,7 +394,7 @@ function ruleAssets(input: AssetIndexInput): IndexedAsset[] {
       flagged: false,
       bundled: false,
     };
-    return { summary, search: searchText(summary) };
+    return { summary, family: familyId(summary.kind, rule.name), search: searchText(summary) };
   });
 }
 
@@ -229,68 +404,4 @@ export function buildAssetIndex(input: AssetIndexInput): IndexedAsset[] {
       left.summary.name.localeCompare(right.summary.name) ||
       left.summary.id.localeCompare(right.summary.id),
   );
-}
-
-const MAX_PAGE = 200;
-
-function matches(asset: IndexedAsset, query: AssetQuery, terms: string[]) {
-  const item = asset.summary;
-  if (query.kitEligible && (!item.entryId || (item.kind !== 'skill' && item.kind !== 'mcp')))
-    return false;
-  if (!query.archived && item.archived) return false;
-  if (!query.bundled && item.bundled) return false;
-  if (
-    asset.installations &&
-    (query.project || query.provider || (query.scope && query.scope !== 'all'))
-  ) {
-    if (query.scope === 'library') {
-      if (asset.installations.length || query.project || query.provider) return false;
-    } else if (
-      !asset.installations.some(
-        (location) =>
-          (!query.project || location.projectId === query.project) &&
-          (!query.provider || location.provider === query.provider) &&
-          (!query.scope || query.scope === 'all' || location.scope === query.scope),
-      )
-    )
-      return false;
-  } else {
-    if (query.project && !item.projectIds.includes(query.project)) return false;
-    if (query.provider && item.provider !== query.provider) return false;
-    if (query.scope && query.scope !== 'all' && item.scope !== query.scope) return false;
-  }
-  if (query.state && query.state !== 'all' && item.state !== query.state) return false;
-  return terms.every((term) => asset.search.includes(term));
-}
-
-export function queryAssets(index: IndexedAsset[], query: AssetQuery): AssetPage {
-  const terms = foldSearch(query.q ?? '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 12);
-  const offset = Math.max(0, query.offset ?? 0);
-  const limit = Math.min(MAX_PAGE, Math.max(1, query.limit ?? 60));
-  const kinds: Record<string, number> = {};
-  const shelfCounts: Record<string, number> = {};
-  const items: AssetSummary[] = [];
-  let total = 0;
-  for (const asset of index) {
-    if (!matches(asset, query, terms)) continue;
-    const { kind, shelves } = asset.summary;
-    const matchKind = !query.kind || query.kind === 'all' || query.kind === kind;
-    const matchShelf = !query.shelf || query.shelf === 'all' || shelves.includes(query.shelf);
-    if (matchShelf) kinds[kind] = (kinds[kind] ?? 0) + 1;
-    if (matchKind) for (const shelf of shelves) shelfCounts[shelf] = (shelfCounts[shelf] ?? 0) + 1;
-    if (matchKind && matchShelf) {
-      if (total >= offset && items.length < limit) items.push(asset.summary);
-      total++;
-    }
-  }
-  return {
-    items,
-    total,
-    offset,
-    limit,
-    counts: { kinds, shelves: shelfCounts },
-  };
 }
