@@ -6,6 +6,8 @@ import { AiConnectionEditor } from '../AiConnectionEditor';
 import { AiModelPicker } from '../AiModelPicker';
 import type { ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
+import { ClientMark } from '../ClientMark';
+import { clientLabel } from '../client-label';
 import { Button } from '../components';
 import { useDraftGuard } from '../drafts';
 import { t } from '../i18n';
@@ -71,12 +73,15 @@ export function DraftAiSettings({ state, refresh, notify }: ShellProps): ReactNo
               ...['claude', 'codex', 'kiro', 'opencode', 'antigravity', 'grok', 'ollama'].map(
                 (runner) => ({
                   value: runner,
+                  icon: <ClientMark id={runner} size={16} />,
                   label:
                     runner === 'ollama'
                       ? t('Ollama · local generation')
                       : ['claude', 'codex'].includes(runner)
-                        ? t('{{runner}} · direct drafts', { runner })
-                        : t('{{runner}} · connected Agent via MCP', { runner }),
+                        ? t('{{runner}} · direct drafts', { runner: clientLabel(runner) })
+                        : t('{{runner}} · connected Agent via MCP', {
+                            runner: clientLabel(runner),
+                          }),
                 }),
               ),
             ]}

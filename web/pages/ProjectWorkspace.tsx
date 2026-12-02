@@ -5,6 +5,7 @@ import type { Entry, Rule } from '../../src/core/model';
 import { PRESERVED_REASON } from '../../src/core/recommend';
 import { AiAssist } from '../AiAssist';
 import { shortPath } from '../api';
+import { ClientMark } from '../ClientMark';
 import { Badge, Button, Modal, Notice, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
@@ -120,9 +121,7 @@ function WorkspaceAgents({ setup, state }: Pick<WorkspaceProps, 'setup' | 'state
             aria-pressed={setup.providers.includes(agent.id)}
             onClick={() => setup.toggleProvider(agent.id)}
           >
-            <span className="agent-monogram" aria-hidden="true">
-              {agent.name.slice(0, 1)}
-            </span>
+            <ClientMark id={agent.id} size={21} />
             <span>{agent.name}</span>
             <span className="checkbox">
               {setup.providers.includes(agent.id) && <Check size={12} />}

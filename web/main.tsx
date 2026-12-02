@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { ArrowUpRight, Check, FolderOpen, Settings2, X } from 'lucide-react';
+import { ArrowUpRight, Check, Settings2, X } from 'lucide-react';
 import React, { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { brand } from '../src/core/brand';
@@ -15,6 +15,7 @@ import { type DiscardRequest, requestDiscard } from './drafts';
 import { GettingStarted, rememberOnboarding } from './GettingStarted';
 import { localeReady, t, useLocale } from './i18n';
 import { ModalPresence } from './ModalPresence';
+import { ProjectStamp } from './ProjectIdentity';
 import type { CurrentProject, KitEntryRequest } from './project-context';
 
 const Activity = lazy(() =>
@@ -57,6 +58,7 @@ import './styles.css';
 import './neutral.css';
 import './experience.css';
 import './app.css';
+import './projects.css';
 
 export type Page =
   | 'inbox'
@@ -138,6 +140,7 @@ function App(): ReactNode {
   const [palette, setPalette] = useState(false);
   const [query, setQuery] = useState('');
   const [projectPath, setProjectPath] = useState('');
+  const [libraryProjectId, setLibraryProjectId] = useState<string>();
   const [projectRequest, setProjectRequest] = useState(0);
   const [currentProject, setCurrentProject] = useState<CurrentProject>();
   const [entryRequest, setEntryRequest] = useState<KitEntryRequest>();
@@ -186,6 +189,7 @@ function App(): ReactNode {
       requestDiscard(() => {
         history.replaceState(null, '', `#${next}`);
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        setLibraryProjectId(undefined);
         setPage(next);
       });
     };
@@ -229,9 +233,10 @@ function App(): ReactNode {
       clearTimeout(timer);
     };
   }, [state?.scan.state, refresh, notify]);
-  const showPage = (next: Page) => {
+  const showPage = (next: Page, projectFilter?: string) => {
     history.pushState(null, '', `#${next}`);
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    setLibraryProjectId(projectFilter);
     setPage(next);
     setPalette(false);
   };
@@ -245,11 +250,15 @@ function App(): ReactNode {
       return;
     }
     requestDiscard(() => {
-      if (path !== undefined) {
+      if (next === 'setup' && path !== undefined) {
         setProjectPath(path);
         setProjectRequest((value) => value + 1);
       }
-      showPage(next);
+      const projectFilter =
+        next === 'library' && path
+          ? state?.projects.find((project) => project.path === path)?.id
+          : undefined;
+      showPage(next, projectFilter);
     });
   };
   if (!state)
@@ -322,7 +331,7 @@ function App(): ReactNode {
           </div>
           <Suspense fallback={<Spinner text={t('Loading page…')} />}>
             {page === 'inbox' && <Inbox {...props} />}
-            {page === 'library' && <AssetLibrary {...props} />}
+            {page === 'library' && <AssetLibrary {...props} initialProject={libraryProjectId} />}
             {page === 'sources' && (
               <CatalogPage shell={props}>{(full) => <Library {...full} />}</CatalogPage>
             )}
@@ -396,7 +405,7 @@ function App(): ReactNode {
                     key={project.id}
                     onClick={() => navigate('setup', project.path)}
                   >
-                    <FolderOpen size={17} />
+                    <ProjectStamp stacks={project.stacks} small />
                     <span>{project.name}</span>
                     <small>{t('Set up project')}</small>
                   </button>

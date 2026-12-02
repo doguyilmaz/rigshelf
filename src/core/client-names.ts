@@ -30,3 +30,12 @@ const names: Record<string, string> = {
 export function clientName(id: string): string {
   return Object.hasOwn(names, id) ? names[id]! : id;
 }
+
+/** A shared directory or a generic project file doesn't identify a client. */
+export function discoveryClient(provider: string): string | undefined {
+  const id = provider.replace(/-plugin$/, '');
+  if (Object.hasOwn(names, id)) return id;
+  if (id === 'github') return 'copilot';
+  if (id === 'agent') return 'antigravity';
+  return undefined;
+}

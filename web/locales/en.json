@@ -1690,5 +1690,18 @@
   "client": "client",
   "clients": "clients",
   "The update stopped after changing some files.": "The update stopped after changing some files.",
-  "Restart Rigshelf to load the new update service, then try again.": "Restart Rigshelf to load the new update service, then try again."
+  "Restart Rigshelf to load the new update service, then try again.": "Restart Rigshelf to load the new update service, then try again.",
+  "Games": "Games",
+  "CLI": "CLI",
+  "Other": "Other",
+  "Set up {{name}}": "Set up {{name}}",
+  "No matching projects": "No matching projects",
+  "No projects yet": "No projects yet",
+  "Project types": "Project types",
+  "Clients": "Clients",
+  "No project clients detected": "No project clients detected",
+  "Inventory unavailable": "Inventory unavailable",
+  "Assets": "Assets",
+  "View assets for {{name}}": "View assets for {{name}}",
+  "Scan started": "Scan started"
 }

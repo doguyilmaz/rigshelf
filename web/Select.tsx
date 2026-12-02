@@ -1,7 +1,14 @@
 import { Combobox } from '@base-ui/react/combobox';
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { Check, ChevronDown, Search } from 'lucide-react';
-import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Spinner } from './components';
 import { getLocale, t } from './i18n';
 
@@ -11,6 +18,7 @@ export interface SelectOption {
   group?: string;
   count?: number;
   disabled?: boolean;
+  icon?: ReactNode;
 }
 interface SelectProps {
   value: string;
@@ -61,13 +69,11 @@ function SelectionText({
   options,
   placeholder,
 }: Pick<SelectProps, 'value' | 'options' | 'placeholder'>) {
-  const selected =
-    options.find((option) => option.value === value)?.label ||
-    value ||
-    placeholder ||
-    t('Choose an option');
+  const choice = options.find((option) => option.value === value);
+  const selected = choice?.label || value || placeholder || t('Choose an option');
   return (
     <>
+      {choice?.icon}
       <span className="select-value" title={selected}>
         {selected}
       </span>
@@ -165,6 +171,7 @@ function SearchableOptions({
             className="select-option"
             aria-label={labels.get(item)?.label || item}
           >
+            {labels.get(item)?.icon}
             <span className="select-option-copy" title={labels.get(item)?.label || item}>
               <span>{labels.get(item)?.label || item}</span>
               {labels.get(item)?.group && <small>{t(labels.get(item)?.group || '')}</small>}
@@ -240,6 +247,7 @@ function SimpleSelect({
                   disabled={option.disabled}
                   className="select-option"
                 >
+                  {option.icon}
                   <SelectPrimitive.ItemText className="select-option-copy" title={option.label}>
                     {option.label}
                   </SelectPrimitive.ItemText>

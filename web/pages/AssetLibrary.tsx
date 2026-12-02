@@ -5,6 +5,7 @@ import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
 import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { attachForAssistant } from '../assistant/attach';
+import { ClientMark } from '../ClientMark';
 import { clientLabel } from '../client-label';
 import { Button, Modal, SearchBox, Spinner } from '../components';
 import { countText } from '../format';
@@ -91,9 +92,14 @@ const kindOrder: AssetKind[] = [
   'resource',
 ];
 
-export function AssetLibrary(props: ShellProps): ReactNode {
+export function AssetLibrary(props: ShellProps & { initialProject?: string }): ReactNode {
   const { state, refresh, notify } = props;
-  const [filters, setFilters] = useState<Filters>(storedFilters);
+  const [filters, setFilters] = useState<Filters>(() => {
+    const saved = storedFilters();
+    return props.initialProject
+      ? { ...initialFilters, browse: saved.browse, project: props.initialProject }
+      : saved;
+  });
   const [sourceSearch, setSourceSearch] = useState('');
   const [query, setQuery] = useState(filters.q);
   const [family, setFamily] = useState<AssetSummary>();
@@ -166,7 +172,7 @@ export function AssetLibrary(props: ShellProps): ReactNode {
   const clients = [
     ...new Set([...(first?.clients ?? []), ...(filters.client ? [filters.client] : [])]),
   ]
-    .map((id) => ({ value: id, label: clientLabel(id) }))
+    .map((id) => ({ value: id, label: clientLabel(id), icon: <ClientMark id={id} size={16} /> }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const showClients = clients.length > 1 || Boolean(filters.client);
   const visibleSources = sources.filter(

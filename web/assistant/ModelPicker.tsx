@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { AiPreferences, ProviderStatus } from '../../src/services/ai/AiProviders';
 import { call } from '../app/client';
+import { ClientMark } from '../ClientMark';
 import { t } from '../i18n';
 import { Select } from '../Select';
 
@@ -60,6 +61,7 @@ export function ModelPicker({
           ...(provider ? [] : [{ value: 'none', label: t('Choose a provider') }]),
           ...list.map((item) => ({
             value: item.id,
+            icon: <ClientMark id={item.id} provider size={16} />,
             label: item.available ? item.label : `${item.label} (${t('not set up')})`,
           })),
         ]}

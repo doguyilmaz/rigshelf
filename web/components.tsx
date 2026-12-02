@@ -58,6 +58,7 @@ export function Badge({
 }
 export function Modal({
   title,
+  leading,
   subtitle,
   children,
   onClose,
@@ -66,6 +67,7 @@ export function Modal({
   className = '',
 }: {
   title: string;
+  leading?: ReactNode;
   subtitle?: string;
   children: ReactNode;
   onClose: () => void;
@@ -119,6 +121,7 @@ export function Modal({
       aria-label={title}
     >
       <div className="modal-head">
+        {leading}
         <div>
           <h2 title={title}>{title}</h2>
           {subtitle && <p className="muted">{subtitle}</p>}

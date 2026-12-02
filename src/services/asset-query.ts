@@ -94,6 +94,23 @@ export function queryAssets(index: IndexedAsset[], query: AssetQuery): AssetPage
 const localFiles = { id: 'inventory:local-files', name: 'Local files' };
 const savedDirectives = { id: 'inventory:directives', name: 'Saved directives' };
 
+/** The default Library view for every project in a single pass over its index. */
+export function projectFamilies(index: readonly IndexedAsset[]) {
+  const families = new Map<string, Set<string>>();
+  for (const asset of index) {
+    for (const member of asset.snapshots ?? [asset]) {
+      if (member.summary.archived || member.summary.bundled) continue;
+      for (const projectId of member.summary.projectIds) {
+        const seen = families.get(projectId);
+        const id = member.family ?? member.summary.id;
+        if (seen) seen.add(id);
+        else families.set(projectId, new Set([id]));
+      }
+    }
+  }
+  return families;
+}
+
 export function familySummary(id: string, members: IndexedAsset[]): AssetSummary {
   const first = members[0]!.summary;
   if (members.length === 1 && first.installCount <= 1) return first;

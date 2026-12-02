@@ -2359,61 +2359,6 @@ label {
   }
 }
 
-.project-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-.project-card {
-  min-width: 0;
-  padding: 22px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-.project-card:hover {
-  border-color: var(--line-strong);
-  box-shadow: 0 4px 15px color-mix(in srgb, var(--ink) 3%, transparent);
-}
-.project-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
-}
-.project-folder {
-  width: 38px;
-  height: 38px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  background: var(--surface-subtle);
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.project-name {
-  font-family: var(--heading-font);
-  font-size: 21px;
-  text-align: left;
-  padding: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  line-height: 1.3;
-  letter-spacing: -0.5px;
-}
-.project-card > code {
-  display: block;
-  font-size: 10px;
-  color: var(--muted);
-  margin: 8px 0 17px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .project-tags {
   display: flex;
   gap: 5px;
@@ -2426,29 +2371,6 @@ label {
   overflow-wrap: anywhere;
   font-size: 10px;
   padding: 3px 5px;
-}
-.project-card-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
-  margin-top: 22px;
-  font-size: 10px;
-  color: var(--muted);
-}
-.project-card-bottom > .inline-button {
-  font-size: 10px;
-  white-space: nowrap;
-}
-.auto-label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  color: var(--muted);
-  margin-top: 4px;
 }
 .automation-box {
   margin-top: 30px;
@@ -3062,7 +2984,6 @@ label {
   .entry-title p {
     max-width: 230px;
   }
-  .project-grid,
   .preset-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3312,21 +3233,8 @@ label {
     font-size: 10px;
     align-items: flex-start;
   }
-  .project-grid,
   .preset-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .project-card {
-    padding: 20px;
-  }
-  .project-card .project-tags .badge {
-    font-size: 10px;
-  }
-  .project-card-bottom {
-    margin-top: 20px;
-  }
-  .project-name {
-    font-size: 24px;
   }
   .source-list > button {
     gap: 10px;

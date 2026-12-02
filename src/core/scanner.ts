@@ -109,6 +109,7 @@ async function discoverProjects(
           'Package.swift',
           'build.gradle.kts',
           'Cargo.toml',
+          'pubspec.yaml',
           'AGENTS.md',
           'CLAUDE.md',
         ].includes(name) ||

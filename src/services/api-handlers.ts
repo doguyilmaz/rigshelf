@@ -86,7 +86,7 @@ import {
   sourceIndex,
 } from '../core/source-library';
 import { checkSource, discoverSourceSkills, importUpstreamSkill } from '../core/upstream';
-import { projectCounts, projectInventory } from '../core/workbench-state';
+import { projectInventory } from '../core/workbench-state';
 import { getOllamaModels } from '../platform/ollama-models';
 import { Assets } from './Assets';
 import { AiProviders } from './ai/AiProviders';
@@ -549,6 +549,7 @@ const SetupHandlers = HttpApiBuilder.group(
   'setup',
   Effect.fn(function* (handlers) {
     const { store } = yield* Catalog;
+    const assets = yield* Assets;
     return handlers.handleAll({
       detect: ({ payload }) => attempt(() => detectSetup(store, payload)),
       preparePlan: ({ payload }) => attempt(() => preparePlan(store, payload)),
@@ -557,7 +558,7 @@ const SetupHandlers = HttpApiBuilder.group(
       apply: ({ params }) => attempt(() => runPlan(store, params.id, 'apply')),
       rollback: ({ params }) => attempt(() => runPlan(store, params.id, 'rollback')),
       recover: ({ params }) => attempt(() => recoverPlanView(store, params.id)),
-      projectCounts: () => attempt(() => projectCounts(store)),
+      projectCounts: assets.projectCounts,
       projectInventory: ({ params }) => attempt(() => projectInventory(store, params.id)),
       editProject: ({ params, payload }) => attempt(() => editProject(store, params.id, payload)),
       checkProject: ({ params, payload }) =>

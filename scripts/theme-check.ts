@@ -51,6 +51,8 @@ export async function assertNeutralTheme(page: Page, state: string): Promise<voi
       const markerColors = tokenColors(['marker', 'marker-ink']);
       probe.remove();
       const inspect = (element: Element, pseudo?: string) => {
+        // Platform illustrations and product marks carry their own identifying colors.
+        if (element.closest('.project-stamp, .client-mark')) return;
         const style = getComputedStyle(element, pseudo);
         if (
           pseudo &&

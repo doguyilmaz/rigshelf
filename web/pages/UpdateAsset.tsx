@@ -17,13 +17,13 @@ import { useState } from 'react';
 import type { InstallStatus } from '../../src/api/schemas';
 import type { ProjectSummary } from '../../src/core/workbench-state';
 import { shortPath } from '../api';
+import { ClientGroup, ClientMark } from '../ClientMark';
 import { clientLabel } from '../client-label';
 import { Button } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
 import {
   type AssetUpdates,
-  clientList,
   eligibleFolders,
   type InstalledVersion,
   locationScope,
@@ -79,10 +79,10 @@ function VersionRow({
             )}
           </div>
           {Array.from(scopes, ([key, scoped]) => (
-            <p key={key ?? ''} className="rs-version-clients">
+            <div key={key ?? ''} className="rs-version-clients">
               {!singleScope && <b>{locationScope(scoped[0]!, projects)} · </b>}
-              {clientList(scoped)}
-            </p>
+              <ClientGroup clients={scoped.map((location) => location.provider)} />
+            </div>
           ))}
           <button
             type="button"
@@ -115,7 +115,10 @@ function VersionRow({
               {folder.locations.map((location) => (
                 <div className="rs-client-path" key={location.path}>
                   {location.path !== folder.path && <Link2 size={12} aria-hidden />}
-                  <span>{clientLabel(location.provider)}</span>
+                  <span className="client-signature">
+                    <ClientMark id={location.provider} size={14} />
+                    {clientLabel(location.provider)}
+                  </span>
                   {location.path !== folder.path && <code>{shortPath(location.path)}</code>}
                 </div>
               ))}

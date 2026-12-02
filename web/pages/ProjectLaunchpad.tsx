@@ -7,6 +7,7 @@ import { call } from '../app/client';
 import { Button, Notice, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
+import { ProjectStamp } from '../ProjectIdentity';
 import { ProjectPathInput } from '../ProjectPathInput';
 import { recentProjectIds } from '../recent-projects';
 import type { SetupController } from '../useProjectSetup';
@@ -159,6 +160,7 @@ export function ProjectLaunchpad({
           {projects.length ? (
             <div className="setup-known-projects launchpad-project-list">
               {projects.slice(0, 5).map((project) => {
+                const assetCount = installed.data?.[project.id]?.assets ?? 0;
                 const last = state.plans
                   .filter((plan) => plan.projectPath === project.path && plan.status === 'applied')
                   .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
@@ -168,9 +170,7 @@ export function ProjectLaunchpad({
                     key={project.id}
                     onClick={() => setup.chooseProject(project.path)}
                   >
-                    <span className="launchpad-project-icon">
-                      <FolderOpen size={18} />
-                    </span>
+                    <ProjectStamp stacks={project.stacks} small />
                     <span>
                       <strong>{project.name}</strong>
                       <small>{shortPath(project.path)}</small>
@@ -178,8 +178,8 @@ export function ProjectLaunchpad({
                     <span className="launchpad-project-state">
                       {[
                         last && t('Prepared'),
-                        installed.data?.[project.id]?.copies
-                          ? countText(installed.data?.[project.id]?.copies ?? 0, 'asset')
+                        assetCount
+                          ? countText(assetCount, 'asset')
                           : installed.data && !last && t('Nothing set up yet'),
                       ]
                         .filter(Boolean)

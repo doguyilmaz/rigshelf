@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { ConnectionSettings } from '../src/core/connection';
 import type { Provider } from '../src/core/model';
 import { call } from './app/client';
+import { ClientMark } from './ClientMark';
 import { Button, CopyButton } from './components';
 import { t } from './i18n';
 import { Select } from './Select';
@@ -15,7 +16,7 @@ export function AiSessionConnection({ initialProvider }: { initialProvider?: str
     { value: 'opencode', label: 'OpenCode' },
     { value: 'antigravity', label: 'Antigravity / agy' },
     { value: 'grok', label: 'Grok' },
-  ];
+  ].map((option) => ({ ...option, icon: <ClientMark id={option.value} size={16} /> }));
   const [provider, setProvider] = useState(
     options.some((item) => item.value === initialProvider) ? initialProvider! : 'codex',
   );

@@ -1690,5 +1690,18 @@
   "client": "istemci",
   "clients": "istemci",
   "The update stopped after changing some files.": "Bazı dosyalar değiştikten sonra güncelleme durdu.",
-  "Restart Rigshelf to load the new update service, then try again.": "Yeni güncelleme servisini kullanmak için Rigshelf’i yeniden başlatıp tekrar dene."
+  "Restart Rigshelf to load the new update service, then try again.": "Yeni güncelleme servisini kullanmak için Rigshelf’i yeniden başlatıp tekrar dene.",
+  "Games": "Oyun",
+  "CLI": "CLI",
+  "Other": "Diğer",
+  "Set up {{name}}": "{{name}} projesini kur",
+  "No matching projects": "Eşleşen proje yok",
+  "No projects yet": "Henüz proje yok",
+  "Project types": "Proje türleri",
+  "Clients": "İstemciler",
+  "No project clients detected": "Projede istemci bulunamadı",
+  "Inventory unavailable": "Envanter bilgisi yok",
+  "Assets": "Varlıklar",
+  "View assets for {{name}}": "{{name}} projesinin varlıklarını aç",
+  "Scan started": "Tarama başladı"
 }

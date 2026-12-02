@@ -8,6 +8,7 @@ import { call } from '../app/client';
 import { Segmented } from '../app/Segmented';
 import { accents, setAppearance, type ThemeMode, useAppearance } from '../app/theme';
 import { ModelPicker, useProviders } from '../assistant/ModelPicker';
+import { ClientMark } from '../ClientMark';
 import { Button, Spinner } from '../components';
 import { languages, setLocale, t, useLocale, useLocaleState } from '../i18n';
 import { Select } from '../Select';
@@ -297,7 +298,10 @@ function AiSettings(): ReactNode {
         <ul className="rs-provider-list">
           {data.providers.map((provider) => (
             <li key={provider.id} data-available={provider.available}>
-              <span className="rs-dot" aria-hidden />
+              <span className="rs-provider-mark">
+                <ClientMark id={provider.id} provider size={22} />
+                <span className="rs-dot" aria-hidden />
+              </span>
               <strong>{provider.label}</strong>
               <small>
                 {provider.available ? t(provider.note) : t(provider.reason ?? 'Not set up')}

@@ -39,6 +39,12 @@
   --radius-s: 6px;
   --radius-m: 10px;
   --radius-l: 14px;
+  --platform-mobile: light-dark(#3d6995, #8fbbe3);
+  --platform-web: light-dark(#96621e, #eabe7b);
+  --platform-desktop: light-dark(#6b5490, #c1a5e4);
+  --platform-game: light-dark(#a45046, #e8a198);
+  --platform-backend: light-dark(#3d7367, #90c8b7);
+  --platform-cli: light-dark(#4d607c, #a5b5d1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --experience-ink: var(--ink);
   --experience-muted: var(--muted);

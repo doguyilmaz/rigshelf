@@ -2,7 +2,7 @@ import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { randomInt } from 'node:crypto';
 import { createMcpEntry } from '../src/core/entries';
 import { createCustomSkill } from '../src/core/ingest';
-import type { Preset, Source } from '../src/core/model';
+import type { DocumentLocation, Preset, Source } from '../src/core/model';
 import { savePluginReference } from '../src/core/plugin-records';
 import { scan } from '../src/core/scanner';
 import type { Store } from '../src/core/store';
@@ -218,10 +218,38 @@ test('local HTTP rejects foreign origins and missing tokens, while the app sessi
 });
 
 test('project browsing loads inventory on demand and counts unique assets across installed copies', async () => {
-  const { base, token, store, project } = await serverFixture();
+  const { base, token, store, project, home } = await serverFixture();
   const headers = { 'x-rigshelf-token': token };
   const selected = sampleSkill(store, 'selected-skill');
+  const revision = createCustomSkill(store, {
+    name: selected.name,
+    description: selected.description,
+    tags: [],
+    body: 'A revised project workflow.',
+  });
   const unrelated = sampleSkill(store, 'unrelated-skill');
+  const location = (
+    provider: string,
+    scope: DocumentLocation['scope'],
+    kind: DocumentLocation['kind'],
+    relativePath: string,
+  ): DocumentLocation => {
+    const root = `${scope === 'global' ? home : project}/.${provider}`;
+    const path = `${root}/${relativePath}`;
+    return {
+      id: path,
+      path,
+      sourcePath: path,
+      canonicalPath: path,
+      root,
+      rootIdentity: 'fixture',
+      relativePath,
+      provider,
+      scope,
+      kind,
+      readOnly: false,
+    };
+  };
   store.put('project', {
     id: 'example',
     name: 'Example',
@@ -229,10 +257,23 @@ test('project browsing loads inventory on demand and counts unique assets across
     stacks: [],
     dependencies: [],
     documents: ['AGENTS.md'],
+    providers: ['agents', 'claude-plugin'],
+    aiFileLocations: [
+      location('gemini', 'global', 'config', 'config.json'),
+      location('claude', 'project', 'agent', 'agents/review.md'),
+      location('claude', 'project', 'command', 'commands/review.md'),
+      {
+        ...location('kiro', 'project', 'agent', 'agents/review.md'),
+        observedAs: [
+          { provider: 'custom', scope: 'project', path: `${project}/review.md` },
+          { provider: 'opencode', scope: 'project', path: `${project}/.opencode/agents/review.md` },
+        ],
+      },
+    ],
   });
   for (const [provider, entry, projectId] of [
     ['claude', selected, 'example'],
-    ['codex', selected, 'example'],
+    ['codex', revision, 'example'],
     ['other', unrelated, 'elsewhere'],
   ] as const) {
     store.installation({
@@ -251,13 +292,28 @@ test('project browsing loads inventory on demand and counts unique assets across
   };
   expect((await get('/api/state/workspace')).projects[0]).not.toHaveProperty('documents');
   expect((await get('/api/state')).projects[0].documents).toEqual(['AGENTS.md']);
-  expect(await get('/api/v2/project-counts')).toMatchObject({ example: { assets: 1, copies: 2 } });
+  expect((await get('/api/v2/project-counts')).example).toEqual({
+    assets: 3,
+    copies: 2,
+    clients: ['claude', 'codex', 'kiro', 'opencode'],
+  });
+  expect((await get('/api/v2/assets?view=families&project=example')).total).toBe(3);
   const inventory = await get('/api/v2/projects/example/inventory');
   expect(inventory.project.documents).toEqual(['AGENTS.md']);
   expect(inventory.installations).toHaveLength(2);
-  expect(inventory.entries).toHaveLength(1);
-  expect(inventory.entries[0].id).toBe(selected.id);
+  expect(inventory.entries.map((entry: { id: string }) => entry.id).sort()).toEqual(
+    [selected.id, revision.id].sort(),
+  );
   expect(inventory.entries[0]).not.toHaveProperty('body');
+  store.installation({
+    entryId: unrelated.id,
+    projectId: 'example',
+    provider: 'cline',
+    path: `${project}/.cline/skills/unrelated-skill`,
+    scope: 'project',
+    lastSeen: unrelated.updatedAt,
+  });
+  expect((await get('/api/v2/project-counts')).example).toMatchObject({ assets: 4, copies: 3 });
   expect((await fetch(`${base}/api/v2/projects/absent/inventory`, { headers })).ok).toBe(false);
   const assets = await fetch(`${base}/api/state/assets`, { headers });
   expect(await assets.json()).not.toHaveProperty('globalAiFiles');

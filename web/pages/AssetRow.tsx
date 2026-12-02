@@ -19,6 +19,7 @@ import {
 import type { ReactNode } from 'react';
 import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
+import { ClientMark } from '../ClientMark';
 import { clientLabel, clientSummary } from '../client-label';
 import { countText } from '../format';
 import { t } from '../i18n';
@@ -99,7 +100,11 @@ export function AssetRow({
     <li className="rs-asset-item">
       <button type="button" className="rs-asset" onClick={onOpen} data-kind={asset.kind}>
         <span className="rs-asset-icon" title={t(kindNames[asset.kind])}>
-          <Icon size={16} aria-hidden />
+          {title && asset.documentId && asset.provider ? (
+            <ClientMark id={asset.provider} size={17} />
+          ) : (
+            <Icon size={16} aria-hidden />
+          )}
         </span>
         <span className="rs-asset-text">
           <span className="rs-asset-name" translate="no">
@@ -126,6 +131,13 @@ export function AssetRow({
         {!title && (
           <span className="rs-asset-meta">
             <span title={asset.providers?.map(clientLabel).join(', ')}>
+              {!!asset.providers?.length && (
+                <span className="asset-client-marks" aria-hidden="true">
+                  {asset.providers.slice(0, 3).map((id) => (
+                    <ClientMark key={id} id={id} size={14} />
+                  ))}
+                </span>
+              )}
               {asset.providers?.length
                 ? clientSummary(asset.providers)
                 : (asset.source?.name ?? where(asset, projects))}

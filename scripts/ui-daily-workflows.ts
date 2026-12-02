@@ -173,12 +173,12 @@ try {
   await navigateTo(page, 'Settings');
   await page.getByRole('button', { name: 'AI providers', exact: true }).click();
   await page.getByLabel('Review provider', { exact: true }).click();
-  await page.getByRole('option', { name: 'claude · direct drafts', exact: true }).click();
+  await page.getByRole('option', { name: 'Claude Code · direct drafts', exact: true }).click();
   await expect(page.getByLabel('Drafting model', { exact: true })).toHaveText(
     'Haiku · quick drafts',
   );
   await page.getByLabel('Review provider', { exact: true }).click();
-  await page.getByRole('option', { name: 'codex · direct drafts', exact: true }).click();
+  await page.getByRole('option', { name: 'Codex · direct drafts', exact: true }).click();
   await expect(page.getByLabel('Drafting model', { exact: true })).toHaveText(
     'GPT-6 Luna · quick drafts',
   );

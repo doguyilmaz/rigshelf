@@ -8,6 +8,7 @@ import { AiDraftPreview } from './AiDraftPreview';
 import { AiModelPicker } from './AiModelPicker';
 import { AiSessionConnection } from './AiSessionConnection';
 import { call } from './app/client';
+import { ClientMark } from './ClientMark';
 import { Button, CopyButton, Notice, Spinner } from './components';
 import { useDraftGuard } from './drafts';
 import { getLocale, t } from './i18n';
@@ -365,6 +366,7 @@ export function AiAssistPanel({
                   }
                 }}
                 options={providers.map((item) => ({
+                  icon: <ClientMark id={item.id} size={16} />,
                   value: item.id,
                   label: !item.available
                     ? item.id === 'compatible'

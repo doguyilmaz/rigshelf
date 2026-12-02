@@ -14,6 +14,7 @@ const publicFiles = [
   'CONTRIBUTING.md',
   'SECURITY.md',
   'THIRD_PARTY_NOTICES.md',
+  'web/public/client-marks-LICENSE.txt',
   'web/public/fonts/instrumentsans-OFL.txt',
   'web/public/fonts/newsreader-OFL.txt',
   'plugin/skills/rigshelf/SKILL.md',
@@ -24,6 +25,8 @@ export function runtimeAsset(path: string): boolean {
   return (
     path === 'dist/index.html' ||
     path === 'dist/favicon.svg' ||
+    path === 'dist/client-marks.svg' ||
+    path === 'dist/client-marks-LICENSE.txt' ||
     /^dist\/assets\/[\w-]+-[\w-]{6,}\.(?:js|css)$/.test(path) ||
     /^dist\/fonts\/(?:instrument-sans\.ttf|newsreader\.ttf|instrumentsans-OFL\.txt|newsreader-OFL\.txt)$/.test(
       path,

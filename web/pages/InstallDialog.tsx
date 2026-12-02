@@ -4,6 +4,7 @@ import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetSummary } from '../../src/services/asset-model';
 import type { InstallResult } from '../../src/services/Installer';
 import { call, invalidateCatalog } from '../app/client';
+import { ClientMark } from '../ClientMark';
 import { Button, Modal } from '../components';
 import { t } from '../i18n';
 import { Select } from '../Select';
@@ -108,6 +109,7 @@ export function InstallDialog({
                 )
               }
             />
+            <ClientMark id={agent.id === 'codex' ? 'agents' : agent.id} size={16} />
             {agent.label}
           </label>
         ))}

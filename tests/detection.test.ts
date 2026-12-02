@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { detectProject } from '../src/core/detect';
 import { matchingPreset, recommend } from '../src/core/recommend';
@@ -13,6 +13,46 @@ async function setup() {
 }
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
+});
+
+test('a static Expo target list can narrow a project to iOS or to the web', async () => {
+  const { project } = await setup();
+  await Bun.write(
+    join(project, 'package.json'),
+    '{"dependencies":{"expo":"1","react-native":"1"}}',
+  );
+  for (const platform of ['ios', 'web']) {
+    await Bun.write(join(project, 'app.json'), JSON.stringify({ expo: { platforms: [platform] } }));
+    const { stacks } = await detectProject(project);
+    expect(stacks).toContain(platform);
+    expect(stacks).not.toContain('android');
+    expect(stacks.includes('mobile')).toBe(platform === 'ios');
+  }
+});
+
+test('Flutter targets follow the platform files present in each checkout', async () => {
+  const { project } = await setup();
+  await Bun.write(join(project, 'pubspec.yaml'), 'dependencies:\n  flutter:\n    sdk: flutter\n');
+  await Bun.write(join(project, 'web/index.html'), '<html></html>');
+  const web = await detectProject(project);
+  expect(web.stacks).toContain('flutter');
+  expect(web.stacks).toContain('web');
+  expect(web.stacks).not.toContain('mobile');
+  await Bun.write(join(project, 'android/app/src/main/AndroidManifest.xml'), '<manifest/>');
+  const app = await detectProject(project);
+  expect(app.stacks).toContain('android');
+  expect(app.stacks).toContain('mobile');
+  expect(app.stacks).not.toContain('ios');
+});
+
+test('platform discovery skips a linked app manifest', async () => {
+  const { project, root } = await setup();
+  const sibling = join(root, 'sibling.yaml');
+  await Bun.write(sibling, 'dependencies:\n  flutter:\n    sdk: flutter\n');
+  await symlink(sibling, join(project, 'pubspec.yaml'));
+  const result = await detectProject(project);
+  expect(result.stacks).not.toContain('flutter');
+  expect(result.warnings?.join('\n')).toContain('pubspec.yaml');
 });
 
 test('distinguishes macOS Swift packages from mobile Swift apps', async () => {
