@@ -36,24 +36,18 @@ test('creates a kit under a category, pins items and removes them again', async 
   expect(after.some((item) => item.entryId === skill.id)).toBe(false);
 });
 
-test('mobile release kit matches saved assets and its one-time seed respects local choices', async () => {
+test('initializing built-in kits preserves authored presets and later removals', async () => {
   const data = await fixture();
   cleanups.push(data.cleanup);
   const { store } = data;
-  const kit = store.get<Preset>('preset', 'mobile-release-insights')!;
-  const skill = sampleSkill(store, 'eas-update-insights');
-  const runtime = ManagedRuntime.make(Kits.layer.pipe(Layer.provide(Catalog.layer(store))));
-  cleanups.push(() => runtime.dispose());
-  const list = await runtime.runPromise(Kits.use((kits) => kits.list()));
-  expect(list.find((item) => item.id === kit.id)?.shelf).toBe('mobile');
-  const items = await runtime.runPromise(Kits.use((kits) => kits.items(kit.id)));
-  expect(items.some((item) => item.entryId === skill.id)).toBe(true);
-  expect(store.installations()).toEqual([]);
-  store.remove('meta', 'seed-mobile-release-v1');
-  store.put('preset', { ...kit, name: 'My release kit' });
+  const expo = store.get<Preset>('preset', 'expo')!;
+  store.put('preset', { ...expo, name: 'My Expo kit' });
+  store.remove('meta', 'seed-v1');
+  store.remove('preset', 'web');
   seed(store);
-  expect(store.get<Preset>('preset', kit.id)?.name).toBe('My release kit');
-  store.remove('preset', kit.id);
+  expect(store.get<Preset>('preset', 'expo')?.name).toBe('My Expo kit');
+  expect(store.get<Preset>('preset', 'web')?.id).toBe('web');
+  store.remove('preset', 'expo');
   seed(store);
-  expect(store.get('preset', kit.id)).toBeUndefined();
+  expect(store.get('preset', 'expo')).toBeUndefined();
 });

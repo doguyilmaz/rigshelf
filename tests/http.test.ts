@@ -270,6 +270,49 @@ test('project browsing loads inventory on demand and counts unique assets across
   ).toBe(304);
 });
 
+test('the project-filtered Library discovers an ignored local Skill and its supporting file after scanning', async () => {
+  const { base, token, store, project, home } = await serverFixture();
+  const headers = { 'x-rigshelf-token': token };
+  const search = async (projectId?: string) => {
+    const query = new URLSearchParams({
+      q: 'local-format-guide',
+      kind: 'skill',
+      provider: 'claude',
+    });
+    if (projectId) query.set('project', projectId);
+    const result = await fetch(`${base}/api/v2/assets?${query}`, { headers });
+    expect(result.status).toBe(200);
+    return (await result.json()) as {
+      total: number;
+      items: { entryId: string; projectIds: string[] }[];
+    };
+  };
+  await Bun.write(`${project}/package.json`, '{}');
+  await Bun.write(`${project}/.gitignore`, '.claude/\n');
+  const folder = `${project}/.claude/skills/local-format-guide`;
+  await Bun.write(
+    `${folder}/SKILL.md`,
+    '---\nname: local-format-guide\ndescription: Format project notes.\n---\n\nRead references/style.md.',
+  );
+  await Bun.write(`${folder}/references/style.md`, 'Keep headings short.');
+  expect(Bun.spawnSync(['git', 'init', '--quiet'], { cwd: project }).exitCode).toBe(0);
+  const ignored = Bun.spawnSync(
+    ['git', 'check-ignore', '--', '.claude/skills/local-format-guide/SKILL.md'],
+    { cwd: project },
+  );
+  expect(ignored.exitCode).toBe(0);
+  expect((await search()).total).toBe(0);
+  await scan(store, { roots: [project], globals: false, home });
+  const projectId = store.projects().find((item) => item.path === project)!.id;
+  const first = await search(projectId);
+  expect(first.total).toBe(1);
+  expect(first.items[0].projectIds).toContain(projectId);
+  const entryId = first.items[0].entryId;
+  expect(store.fileMetadata(entryId).map((item) => item.path)).toContain('references/style.md');
+  await scan(store, { roots: [project], globals: false, home });
+  expect((await search(projectId)).items.map((item) => item.entryId)).toEqual([entryId]);
+});
+
 test('catalog revalidation returns a same-length edit and skips unrelated records', async () => {
   const { base, token, store } = await serverFixture();
   const entry = sampleSkill(store);

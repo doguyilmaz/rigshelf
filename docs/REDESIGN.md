@@ -39,16 +39,17 @@ Rigshelf already covers a long request ledger (R01–R50 below), but daily use i
 
 The interface was checked against these skills: `frontend-design` (direction and tokens), `emil-design-eng` (press feedback, easing, soft surfaces), `web-design-guidelines` (labels, focus, long-list rendering, placeholders, confirmation before deleting, `theme-color`), `ui-ux-pro-max` (pre-delivery checklist, 44px touch targets; its landing-page style suggestion was not adopted for a daily tool), `theme-factory` (accent palettes: Arctic Frost, Ocean Depths, Golden Hour, Desert Rose; neutral stays default), `break-ui` (worst-case names, scripts, counts and empty states; no overflow at 390px), `review-animations` (removed the per-navigation page fade, anchored the attach popover), `apple-design` (translucent narrow-screen bar, `prefers-contrast` and `prefers-reduced-transparency`), and `interface-design` + `better-ui` (one-surface sidebar, inset inputs, hover only on hover-capable pointers, icon stroke matched to text). New skills were looked up with `find-skills` (`bunx skills find`).
 
+## Delivered after the first slices
+
+The Library supports embedding-based semantic search, “Update this project” and “Add to a kit” from Library rows. Settings → AI providers configures the search model. The Assistant can draft Plugin packages, and discovery includes T3 Code provider homes.
+
+**Revise a review directive** lets the owner select a Directive, give the Assistant feedback, review the proposed text and scope, and apply it to the reviewed revision. The editor can load the previous text into a draft.
+
+Implementation choices for storage, local services, long lists and diffs are recorded in [the stack notes](RESEARCH-INFRA.md#stack-notes-checked-against-rigshelf).
+
 ## Later (not built now)
 
 Export/import improvements, optional database, offline-first sync with an open-source sync engine, a global overnight-run skill.
-
-The mobile project brief includes one future integration:
-
-- **Mobile release insights** is available in Kits. Its selectors match locally saved Expo/EAS, Firebase, Instana, App Store Connect and Google Play assets. Existing catalogs receive it once, preserving an authored kit at the same ID and later deletions. A live report on update adoption, store release status and runtime health remains future work. Each integration needs owner-selected read access and verified metrics.
-Implemented from the same brief: **Revise a review directive** attaches the selected Directive and feedback to a follow-up. Its reply offers edits only for that Directive. Review shows the scope and diff. Apply checks the reviewed revision. The Directive editor can load the text before the last Assistant edit into a draft for an explicit save.
-
-Built beyond the first slices: embedding-based semantic search (Settings → AI providers), Plugin packages from the Assistant, T3 Code provider homes in discovery, project-scoped “Update this project”, “Add to a kit” from Library rows.
 
 ## Superseded decisions
 
