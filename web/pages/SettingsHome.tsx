@@ -393,7 +393,6 @@ export function SettingsHome(props: ShellProps): ReactNode {
       <header className="rs-page-head">
         <div>
           <h1>{t('Settings')}</h1>
-          <p>{t('How Rigshelf looks, which AI it uses and how it keeps your assets current.')}</p>
         </div>
       </header>
       <div className="rs-settings-layout">

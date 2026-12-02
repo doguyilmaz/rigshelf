@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+import { saveSkill } from '../src/core/ingest';
 import { scan } from '../src/core/scanner';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
@@ -11,15 +12,20 @@ data.store.put('settings', { id: 'main', ...data.store.settings(), roots: [], sc
 const skill = sampleSkill(data.store, 'redesign-guide');
 const sharedName = 'fixture-format-reviewer';
 const peer = join(data.root, 'second-app');
-for (const [project, provider, body] of [
+const copies = [
   [data.project, 'claude', 'First content'],
   [data.project, 'gemini', 'First content'],
   [peer, 'claude', 'Second content'],
-] as const) {
+  ...Array.from({ length: 19 }, (_, index) => [
+    join(data.root, `fixture-app-${Math.floor(index / 3)}`),
+    ['claude', 'gemini', 'opencode'][index % 3]!,
+    'First content',
+  ]),
+];
+for (const [project, provider, body] of copies) {
   await Bun.write(join(project, 'package.json'), '{}');
   await Bun.write(join(project, `.${provider}`, 'agents', `${sharedName}.md`), body);
 }
-await scan(data.store, { roots: [data.project, peer], globals: false, home: data.home });
 const server = startServer(data.store, 48027);
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({
@@ -63,8 +69,22 @@ try {
   await expect(page).toHaveURL(/#inbox$/);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+  await expect(page.getByText('Nothing new since your last visit.')).toBeVisible();
+  await scan(data.store, {
+    roots: [...new Set(copies.map(([project]) => project))],
+    globals: false,
+    home: data.home,
+  });
+  await page.reload();
+  const inboxRow = page.locator('.rs-inbox .rs-asset').filter({ hasText: sharedName });
+  await expect(inboxRow).toHaveCount(1);
+  await expect(inboxRow).toContainText('22 locations');
   await assertNeutralTheme(page, 'Inbox with the default accent');
   await page.screenshot({ path: join(directory, 'inbox.png') });
+  await inboxRow.click();
+  const inboxVariants = page.getByRole('dialog', { name: sharedName, exact: true });
+  await expect(inboxVariants.locator('.rs-variant')).toHaveCount(2);
+  await inboxVariants.getByRole('button', { name: 'Close dialog', exact: true }).click();
 
   await open('Projects', 'projects', 'Your projects');
   await open('Assistant', 'assistant');
@@ -97,11 +117,17 @@ try {
   await search.fill(sharedName);
   const familyRow = page.locator('.rs-library-main .rs-asset');
   await expect(familyRow).toHaveCount(1);
-  await expect(familyRow).toContainText('3 locations');
+  await expect(familyRow).toContainText('22 locations');
+  await page.screenshot({ path: join(directory, 'library-grouped.png'), animations: 'disabled' });
   await familyRow.click();
   const familyDialog = page.getByRole('dialog', { name: sharedName, exact: true });
   await expect(familyDialog.locator('.rs-variant')).toHaveCount(2);
-  await expect(familyDialog.locator('.rs-asset')).toHaveCount(3);
+  await expect(familyDialog.locator('.rs-asset')).toHaveCount(22);
+  const sharedVariant = familyDialog.locator('.rs-variant').filter({ hasText: '21 files' });
+  await expect(sharedVariant.locator('.rs-asset').first()).toBeHidden();
+  await page.screenshot({ path: join(directory, 'library-variants.png'), animations: 'disabled' });
+  await sharedVariant.locator('summary').first().click();
+  await expect(sharedVariant.locator('.rs-asset').first()).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await familyDialog.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(
     true,
@@ -124,6 +150,17 @@ try {
   await sourceNav.getByRole('button', { name: /Custom skills/ }).click();
   await expect(page.locator('.rs-library-main .rs-asset')).toHaveCount(1);
   await expect(page.locator('.rs-library-main .rs-asset')).toContainText(skill.name);
+  await search.fill('nonexistent term');
+  await expect(page.getByText('Nothing matches these filters.')).toBeVisible();
+  await expect(sourceNav.getByRole('button', { name: /Custom skills/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(sourceNav.getByRole('button', { name: 'All sources' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await page.locator('.rs-browse-switch').getByRole('button', { name: 'Categories' }).click();
   await skills.click();
   await expect(skills).toHaveAttribute('aria-selected', 'true');
@@ -135,6 +172,22 @@ try {
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await expect(detail).toHaveCount(0);
 
+  const customRevision = sampleSkill(data.store, 'fixture-kit-revisions');
+  const body = `---\nname: ${customRevision.name}\ndescription: Fixture copy from another source.\n---\nRun the alternate checks.\n`;
+  const alternate = saveSkill(
+    data.store,
+    body,
+    [{ path: 'SKILL.md', content: Buffer.from(body).toString('base64'), executable: false }],
+    {
+      id: 'other-source',
+      name: 'Team guides',
+      type: 'local',
+      url: '',
+      recipe: '',
+      status: 'unchecked',
+      notes: '',
+    },
+  );
   await open('Kits', 'presets');
   const kits = page.locator('.rs-kit-grid');
   await expect(kits.getByRole('button', { name: /^Essentials\b/ })).toBeVisible();
@@ -144,6 +197,16 @@ try {
   await expect(page.getByRole('heading', { level: 2, name: 'Expo + React Native' })).toBeVisible();
   await page.getByRole('button', { name: 'Add items' }).click();
   const chooser = page.getByRole('dialog', { name: 'Add to Expo + React Native' });
+  await chooser.getByPlaceholder('Search Skills and MCP servers…').fill(customRevision.name);
+  await expect(chooser.getByText(customRevision.name, { exact: true })).toHaveCount(1);
+  await chooser.getByRole('button', { name: 'Choose a Snapshot' }).click();
+  const alternateRow = chooser.getByRole('listitem').filter({ hasText: 'Team guides' });
+  await alternateRow.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(alternateRow.getByRole('button', { name: 'Added' })).toBeDisabled();
+  const pinned = data.store.get<{ entryIds: string[] }>('preset', 'expo')?.entryIds;
+  expect(pinned).toContain(alternate.id);
+  expect(pinned).not.toContain(customRevision.id);
+  await chooser.getByRole('button', { name: 'Back to results' }).click();
   await chooser.getByPlaceholder('Search Skills and MCP servers…').fill(skill.name);
   await chooser.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(chooser.getByRole('button', { name: 'Added', exact: true })).toBeDisabled();
@@ -162,6 +225,16 @@ try {
   await open('Assistant', 'assistant');
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeEditable();
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Attach from library' }).click();
+  await page.getByPlaceholder('Find a Skill, rule or file…').fill(sharedName);
+  const suggestion = page.locator('.rs-attach-picker li button');
+  await expect(suggestion).toHaveCount(1);
+  await expect(suggestion).toContainText('22 locations');
+  await suggestion.click();
+  await expect(familyDialog.getByText('Choose a copy to attach')).toBeVisible();
+  await familyDialog.locator('.rs-asset').filter({ hasText: 'second-app' }).click();
+  await expect(page.getByRole('button', { name: `Remove ${sharedName}` })).toBeVisible();
+  await expect(page.locator('.rs-attached > span')).toHaveAttribute('title', /second-app/);
 
   await open('Settings', 'settings');
   const theme = page.getByRole('radiogroup', { name: 'Theme', exact: true });

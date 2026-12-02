@@ -39,7 +39,6 @@ export function Directives(props: ShellProps): ReactNode {
   return (
     <>
       <PageHeader
-        eyebrow={t('YOUR WAY OF WORKING')}
         title={t('Directives')}
         description={t('Small, scoped instructions. In your voice, in the right projects.')}
         action={

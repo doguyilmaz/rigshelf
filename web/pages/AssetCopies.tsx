@@ -1,14 +1,11 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetSummary } from '../../src/services/asset-model';
-import { call } from '../app/client';
 import { Button, Modal, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
 import { AssetRow, where } from './AssetRow';
-
-type Criteria = NonNullable<Parameters<typeof call<'GET /api/v2/assets'>>[1]>;
+import { type MemberCriteria, useAssetMembers } from './useAssetMembers';
 
 export function AssetCopies({
   family,
@@ -19,34 +16,19 @@ export function AssetCopies({
   onInstall,
   onAddToKit,
   onAsk,
+  subtitle,
 }: {
   family: AssetSummary;
-  criteria: Criteria;
+  criteria: MemberCriteria;
   projects: ProjectSummary[];
   onClose: () => void;
   onOpen: (asset: AssetSummary) => void;
-  onInstall: (asset: AssetSummary) => void;
-  onAddToKit: (asset: AssetSummary) => void;
-  onAsk: (asset: AssetSummary) => void;
+  onInstall?: (asset: AssetSummary) => void;
+  onAddToKit?: (asset: AssetSummary) => void;
+  onAsk?: (asset: AssetSummary) => void;
+  subtitle?: string;
 }): ReactNode {
-  const query = useInfiniteQuery({
-    queryKey: ['assets', 'members', family.id, criteria],
-    initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) =>
-      call(
-        'GET /api/v2/assets',
-        {
-          ...criteria,
-          family: family.id,
-          view: 'members',
-          offset: pageParam,
-          limit: 40,
-        },
-        { signal },
-      ),
-    getNextPageParam: (page) =>
-      page.offset + page.items.length < page.total ? page.offset + page.items.length : undefined,
-  });
+  const query = useAssetMembers(family.id, criteria);
   const variants = new Map<string, AssetSummary[]>();
   for (const page of query.data?.pages ?? [])
     for (const item of page.items) {
@@ -56,7 +38,7 @@ export function AssetCopies({
       variants.set(key, members);
     }
   return (
-    <Modal title={family.name} subtitle={t('Versions and locations')} onClose={onClose} wide>
+    <Modal title={family.name} subtitle={subtitle ?? t('Versions and locations')} onClose={onClose}>
       {query.isPending && <Spinner text={t('Loading…')} />}
       {query.isError && (
         <div role="alert">
@@ -65,14 +47,26 @@ export function AssetCopies({
         </div>
       )}
       {query.isSuccess && !variants.size && <p>{t('Nothing matches these filters.')}</p>}
+      {query.hasNextPage && query.data && (
+        <p className="rs-muted">
+          {t('Showing {{count}} of {{total}}', {
+            count: query.data.pages.reduce((total, page) => total + page.items.length, 0),
+            total: query.data.pages[0].total,
+          })}
+        </p>
+      )}
       {[...variants].map(([key, members], order) => (
-        <section className="rs-variant" key={key}>
-          <h3>
-            {members[0]?.digest
-              ? t('Variant {{number}}', { number: order + 1 })
-              : t('Content unavailable')}
-            {members[0]?.digest && <small className="rs-tag">{key.slice(0, 12)}</small>}
-          </h3>
+        <details className="rs-variant" key={key} open={members.length === 1}>
+          <summary>
+            <strong>
+              {members[0]?.digest
+                ? t('Variant {{number}}', { number: order + 1 })
+                : t('Content unavailable')}
+            </strong>
+            <span>{countText(members.length, members[0]?.documentId ? 'file' : 'record')}</span>
+            {members[0]?.revisionLabel && <span>{members[0].revisionLabel}</span>}
+            {members[0]?.digest && <code title={key}>{key.slice(0, 8)}</code>}
+          </summary>
           <ul className="rs-asset-list">
             {members.map((member) => {
               const title = member.documentId
@@ -96,9 +90,9 @@ export function AssetCopies({
                   }}
                   projects={projects}
                   onOpen={() => onOpen(member)}
-                  onInstall={() => onInstall(member)}
-                  onAddToKit={() => onAddToKit(member)}
-                  onAsk={() => onAsk(member)}
+                  onInstall={onInstall && (() => onInstall(member))}
+                  onAddToKit={onAddToKit && (() => onAddToKit(member))}
+                  onAsk={onAsk && (() => onAsk(member))}
                 >
                   {places.length > (member.documentId ? 1 : 0) && (
                     <details>
@@ -121,7 +115,7 @@ export function AssetCopies({
               );
             })}
           </ul>
-        </section>
+        </details>
       ))}
       {query.hasNextPage && (
         <Button disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>

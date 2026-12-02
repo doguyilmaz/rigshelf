@@ -50,7 +50,7 @@ try {
   await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
   await expect(
-    page.getByText('The right Skills, MCP and guidance. Ready for the agents you use.'),
+    page.getByText('We inspect first. You review every change before applying.'),
   ).toBeVisible();
   await page.getByLabel('Project directory', { exact: true }).fill(data.project);
   await page.getByLabel('Project directory', { exact: true }).press('Escape');

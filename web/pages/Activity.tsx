@@ -50,7 +50,6 @@ export function Activity({ state, refresh, notify, navigate }: PageProps): React
   return (
     <>
       <PageHeader
-        eyebrow={t('CHANGES YOU CAN TRACE')}
         title={t('Activity')}
         description={t('Setup plans, library changes, and a way back when you need one.')}
       />

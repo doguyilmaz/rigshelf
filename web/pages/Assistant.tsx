@@ -14,8 +14,11 @@ import {
 } from '../assistant/Proposals';
 import { parseReply, streamChat } from '../assistant/stream';
 import { Button, Modal, SearchBox, Spinner } from '../components';
+import { countText } from '../format';
 import { t } from '../i18n';
 import { Select } from '../Select';
+import { AssetCopies } from './AssetCopies';
+import { where } from './AssetRow';
 
 const starters = [
   'Which of my Skills fit this project, and which are missing?',
@@ -120,16 +123,31 @@ function Reply({
 function AttachPicker({
   onPick,
   onClose,
+  projects,
 }: {
   onPick: (asset: AssetSummary) => void;
   onClose: () => void;
+  projects: ShellProps['state']['projects'];
 }): ReactNode {
   const [query, setQuery] = useState('');
+  const [family, setFamily] = useState<AssetSummary>();
   const results = useQuery({
     queryKey: ['attach-search', query],
-    queryFn: ({ signal }) => call('GET /api/v2/assets', { q: query, limit: 12 }, { signal }),
+    queryFn: ({ signal }) =>
+      call('GET /api/v2/assets', { q: query, view: 'families', limit: 12 }, { signal }),
     enabled: query.trim().length > 1,
   });
+  if (family)
+    return (
+      <AssetCopies
+        family={family}
+        criteria={{ q: query }}
+        projects={projects}
+        subtitle={t('Choose a copy to attach')}
+        onClose={() => setFamily(undefined)}
+        onOpen={onPick}
+      />
+    );
   return (
     <div className="rs-attach-picker">
       <div className="rs-attach-head">
@@ -145,13 +163,25 @@ function AttachPicker({
       <ul>
         {results.data?.items.map((asset) => (
           <li key={asset.id}>
-            <button type="button" onClick={() => onPick(asset)}>
+            <button
+              type="button"
+              onClick={() => (asset.familyId ? setFamily(asset) : onPick(asset))}
+            >
               <strong>{asset.name}</strong>
-              <small>{asset.description}</small>
+              <small>
+                {asset.familyId
+                  ? asset.installCount
+                    ? countText(asset.installCount, 'location')
+                    : countText(asset.versionCount, 'version')
+                  : asset.description}
+              </small>
             </button>
           </li>
         ))}
       </ul>
+      {results.isSuccess && !results.data.items.length && (
+        <p>{t('Nothing matches these filters.')}</p>
+      )}
     </div>
   );
 }
@@ -482,7 +512,19 @@ export function Assistant(props: ShellProps): ReactNode {
           {attached.length > 0 && (
             <div className="rs-attached">
               {attached.map((asset) => (
-                <span key={asset.id}>
+                <span
+                  key={asset.id}
+                  title={
+                    [
+                      asset.documentId ? where(asset, state.projects) : asset.source?.name,
+                      asset.path,
+                      asset.revisionLabel,
+                      asset.digest?.slice(0, 10),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || undefined
+                  }
+                >
                   {asset.name}
                   <button
                     type="button"
@@ -499,6 +541,7 @@ export function Assistant(props: ShellProps): ReactNode {
           )}
           {picking && (
             <AttachPicker
+              projects={state.projects}
               onClose={() => setPicking(false)}
               onPick={(asset) => {
                 setAttached((current) =>

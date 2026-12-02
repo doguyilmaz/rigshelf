@@ -263,26 +263,30 @@ export function UpdatesPanel({
       <div className="rs-section-head">
         <h2>
           {projectId ? t('Updates in this project') : t('Updates')}{' '}
-          {data && <small>{data.counts.update}</small>}
+          {Boolean(data?.counts.update) && <small>{data?.counts.update}</small>}
         </h2>
-        <span className="rs-muted">
-          {data?.lastCheck
-            ? t('Checked {{date}}', { date: new Date(data.lastCheck.at).toLocaleString() })
-            : t('Not checked yet')}
-        </span>
+        {data && (
+          <span className="rs-muted">
+            {data?.lastCheck
+              ? t('Checked {{date}}', { date: new Date(data.lastCheck.at).toLocaleString() })
+              : t('Not checked yet')}
+          </span>
+        )}
         <span className="rs-spacer" />
         <Button variant="ghost" disabled={check.isPending} onClick={() => check.mutate()}>
           <RefreshCw size={15} className={check.isPending ? 'rs-spin' : undefined} />{' '}
           {check.isPending ? t('Checking…') : t('Check now')}
         </Button>
-        <Button
-          disabled={!outdated?.length || apply.isPending}
-          onClick={() =>
-            outdated && (projectId ? apply.mutate({ paths: outdated }) : setConfirming(true))
-          }
-        >
-          {projectId ? t('Update this project') : t('Update all')}
-        </Button>
+        {Boolean(outdated?.length) && (
+          <Button
+            disabled={apply.isPending}
+            onClick={() =>
+              outdated && (projectId ? apply.mutate({ paths: outdated }) : setConfirming(true))
+            }
+          >
+            {projectId ? t('Update this project') : t('Update all')}
+          </Button>
+        )}
       </div>
       {receipt && (
         <div className="rs-receipt" role="status">
@@ -297,7 +301,9 @@ export function UpdatesPanel({
       ) : list.isError ? (
         <p role="alert">{list.error.message}</p>
       ) : !data || data.groups.length === 0 ? (
-        <p className="rs-muted">{t('Every installed Skill matches its latest saved revision.')}</p>
+        data?.lastCheck && (
+          <p className="rs-muted">{t('No available updates in the saved inventory.')}</p>
+        )
       ) : (
         (() => {
           const outdatedGroups = data.groups.filter((group) => group.state === 'update');

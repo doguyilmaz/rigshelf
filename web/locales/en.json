@@ -1053,6 +1053,7 @@
   "Back to files": "Back to files",
   "Return to reading": "Return to reading",
   "Choose a file to read": "Choose a file to read",
+  "Choose a copy to attach": "Choose a copy to attach",
   "Search or browse the files on the left. Selected content opens here.": "Search or browse the files on the left. Selected content opens here.",
   "Search AI files": "Search AI files",
   "AI file list": "AI file list",
@@ -1648,5 +1649,13 @@
   "Content unavailable": "Content unavailable",
   "location": "location",
   "locations": "locations",
-  "Variant {{number}}": "Variant {{number}}"
+  "Variant {{number}}": "Variant {{number}}",
+  "Showing {{count}} of {{total}}": "Showing {{count}} of {{total}}",
+  "No available updates in the saved inventory.": "No available updates in the saved inventory.",
+  "Choose a Snapshot": "Choose a Snapshot",
+  "Back to results": "Back to results",
+  "Find a source": "Find a source",
+  "No matching sources.": "No matching sources.",
+  "record": "record",
+  "records": "records"
 }

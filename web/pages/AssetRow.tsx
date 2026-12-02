@@ -122,17 +122,19 @@ export function AssetRow({
               : asset.description || asset.path}
           </span>
         </span>
-        <span className="rs-asset-meta">
-          <span>
-            {asset.providers?.length
-              ? asset.providers.join(', ')
-              : (asset.source?.name ?? where(asset, projects))}
+        {!title && (
+          <span className="rs-asset-meta">
+            <span>
+              {asset.providers?.length
+                ? asset.providers.join(', ')
+                : (asset.source?.name ?? where(asset, projects))}
+            </span>
+            <small>
+              {asset.source ? where(asset, projects) : t(kindNames[asset.kind])}
+              {asset.versionCount > 1 && `, ${countText(asset.versionCount, 'version')}`}
+            </small>
           </span>
-          <small>
-            {asset.source ? where(asset, projects) : t(kindNames[asset.kind])}
-            {asset.versionCount > 1 && `, ${countText(asset.versionCount, 'version')}`}
-          </small>
-        </span>
+        )}
       </button>
       {(onInstall || onAsk) && (
         <span className="rs-row-actions">

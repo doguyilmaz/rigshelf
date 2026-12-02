@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderPlus, Plus, X } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
+import type { AssetSummary } from '../../src/services/asset-model';
 import type { KitSummary } from '../../src/services/Kits';
 import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
@@ -11,8 +12,69 @@ import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import { Select } from '../Select';
 import { kindNames } from './AssetRow';
+import { useAssetMembers } from './useAssetMembers';
 
 const Presets = lazy(() => import('./Presets').then((module) => ({ default: module.Presets })));
+
+function KitVersions({
+  family,
+  query,
+  pinned,
+  busy,
+  onPin,
+}: {
+  family: AssetSummary;
+  query: string;
+  pinned: string[];
+  busy: boolean;
+  onPin: (id: string) => void;
+}): ReactNode {
+  const members = useAssetMembers(family.id, { q: query, kitEligible: 'true' });
+  return (
+    <>
+      <ul className="rs-pick-list">
+        {members.data?.pages
+          .flatMap((page) => page.items)
+          .map((member) => (
+            <li key={member.id}>
+              <span>
+                <strong>{member.name}</strong>
+                <small>
+                  {[member.source?.name, member.revisionLabel, member.digest?.slice(0, 10)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
+              </span>
+              {member.entryId && (
+                <Button
+                  variant="secondary"
+                  disabled={busy || pinned.includes(member.entryId)}
+                  onClick={() => onPin(member.entryId!)}
+                >
+                  {pinned.includes(member.entryId) ? t('Added') : t('Add')}
+                </Button>
+              )}
+            </li>
+          ))}
+      </ul>
+      {members.isPending && <Spinner />}
+      {members.isError && (
+        <p role="alert">
+          {members.error.message}{' '}
+          <Button onClick={() => void members.refetch()}>{t('Try again')}</Button>
+        </p>
+      )}
+      {members.isSuccess && !members.data.pages[0]?.total && (
+        <p>{t('No matching Skills or MCP servers.')}</p>
+      )}
+      {members.hasNextPage && (
+        <Button disabled={members.isFetchingNextPage} onClick={() => void members.fetchNextPage()}>
+          {t('Show more')}
+        </Button>
+      )}
+    </>
+  );
+}
 
 function AddItems({
   kit,
@@ -25,12 +87,13 @@ function AddItems({
 }): ReactNode {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
+  const [family, setFamily] = useState<AssetSummary>();
   const results = useInfiniteQuery({
     queryKey: ['kit-add-search', query.trim()],
     queryFn: ({ signal, pageParam }) =>
       call(
         'GET /api/v2/assets',
-        { q: query.trim(), kitEligible: 'true', offset: pageParam, limit: 20 },
+        { q: query.trim(), view: 'families', kitEligible: 'true', offset: pageParam, limit: 20 },
         { signal },
       ),
     initialPageParam: 0,
@@ -49,46 +112,70 @@ function AddItems({
   const items = results.data?.pages.flatMap((page) => page.items);
   return (
     <Modal title={t('Add to {{name}}', { name: kit.name })} onClose={onClose}>
-      <SearchBox
-        value={query}
-        onChange={setQuery}
-        placeholder={t('Search Skills and MCP servers…')}
-      />
-      <ul className="rs-pick-list">
-        {items?.map((item) => (
-          <li key={item.id}>
-            <span>
-              <strong>{item.name}</strong>
-              <small>{item.description}</small>
-            </span>
+      {family ? (
+        <>
+          <Button variant="ghost" onClick={() => setFamily(undefined)}>
+            {t('Back to results')}
+          </Button>
+          <h3>{t('Choose a Snapshot')}</h3>
+          <KitVersions
+            family={family}
+            query={query.trim()}
+            pinned={pinned}
+            busy={pin.isPending}
+            onPin={(id) => pin.mutate(id)}
+          />
+        </>
+      ) : (
+        <>
+          <SearchBox
+            value={query}
+            onChange={setQuery}
+            placeholder={t('Search Skills and MCP servers…')}
+          />
+          <ul className="rs-pick-list">
+            {items?.map((item) => (
+              <li key={item.id}>
+                <span>
+                  <strong>{item.name}</strong>
+                  <small>{item.description}</small>
+                </span>
+                {item.familyId ? (
+                  <Button variant="secondary" onClick={() => setFamily(item)}>
+                    {t('Choose a Snapshot')}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    disabled={pin.isPending || pinned.includes(item.entryId ?? '')}
+                    onClick={() => item.entryId && pin.mutate(item.entryId)}
+                  >
+                    {pinned.includes(item.entryId ?? '') ? t('Added') : t('Add')}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {results.isPending && <Spinner />}
+          {results.isError && (
+            <div role="alert">
+              <p>{results.error.message}</p>
+              <Button variant="secondary" onClick={() => void results.refetch()}>
+                {t('Try again')}
+              </Button>
+            </div>
+          )}
+          {results.isSuccess && !items?.length && <p>{t('No matching Skills or MCP servers.')}</p>}
+          {results.hasNextPage && (
             <Button
               variant="secondary"
-              disabled={pin.isPending || pinned.includes(item.entryId ?? '')}
-              onClick={() => item.entryId && pin.mutate(item.entryId)}
+              disabled={results.isFetchingNextPage}
+              onClick={() => void results.fetchNextPage()}
             >
-              {pinned.includes(item.entryId ?? '') ? t('Added') : t('Add')}
+              {t('Show more')}
             </Button>
-          </li>
-        ))}
-      </ul>
-      {results.isPending && <Spinner />}
-      {results.isError && (
-        <div role="alert">
-          <p>{results.error.message}</p>
-          <Button variant="secondary" onClick={() => void results.refetch()}>
-            {t('Try again')}
-          </Button>
-        </div>
-      )}
-      {results.isSuccess && !items?.length && <p>{t('No matching Skills or MCP servers.')}</p>}
-      {results.hasNextPage && (
-        <Button
-          variant="secondary"
-          disabled={results.isFetchingNextPage}
-          onClick={() => void results.fetchNextPage()}
-        >
-          {t('Show more')}
-        </Button>
+          )}
+        </>
       )}
       {pin.isError && <p role="alert">{pin.error.message}</p>}
     </Modal>

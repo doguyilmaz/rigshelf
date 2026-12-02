@@ -120,7 +120,6 @@ export function Modal({
     >
       <div className="modal-head">
         <div>
-          <p className="eyebrow">{t('WORKBENCH')}</p>
           <h2 title={title}>{title}</h2>
           {subtitle && <p className="muted">{subtitle}</p>}
         </div>
@@ -275,22 +274,19 @@ export function Spinner({ text = t('Working…') }: { text?: string }): ReactNod
   );
 }
 export function PageHeader({
-  eyebrow,
   title,
   description,
   action,
 }: {
-  eyebrow: string;
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
 }): ReactNode {
   return (
     <header className="page-header">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
-        <p className="page-description">{description}</p>
+        {description && <p className="page-description">{description}</p>}
       </div>
       {action}
     </header>

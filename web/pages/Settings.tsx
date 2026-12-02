@@ -121,11 +121,7 @@ export function Settings({ state, refresh, notify, navigate }: ShellProps): Reac
   }
   return (
     <>
-      <PageHeader
-        eyebrow={t('ON YOUR TERMS')}
-        title={t('Settings')}
-        description={t('Local storage, deliberate automation, and no account to manage.')}
-      />
+      <PageHeader title={t('Settings')} />
       <div className="settings-layout">
         <form onSubmit={(event) => void save(event)} className="settings-main editor-form">
           <section className="settings-section">

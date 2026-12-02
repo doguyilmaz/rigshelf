@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, BookOpen, FolderOpen, ScanLine } from 'lucide-react';
+import { ArrowRight, FolderOpen, ScanLine } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { shortPath } from '../api';
 import type { ShellProps } from '../app/CatalogPage';
@@ -62,9 +62,7 @@ export function ProjectLaunchpad({
   return (
     <div className="project-launchpad">
       <div className="launchpad-intro">
-        <p className="launchpad-eyebrow">{t('A fresh start for every project')}</p>
         <h1>{t('Set up a project')}</h1>
-        <p>{t('The right Skills, MCP and guidance. Ready for the agents you use.')}</p>
       </div>
       {setup.recoveryDraft && (
         <section className="launchpad-recovery" aria-label={t('Unfinished project kit')}>
@@ -237,17 +235,6 @@ export function ProjectLaunchpad({
             <button type="button" className="inline-button" onClick={() => navigate('settings')}>
               {t('Choose folders to scan')}
             </button>
-          </div>
-          <div className="launchpad-how">
-            <BookOpen size={18} />
-            <div>
-              <strong>{t('A kit, not a global install')}</strong>
-              <p>
-                {t(
-                  'Keep everything in Library. Give each project only what it needs, in each agent’s own format.',
-                )}
-              </p>
-            </div>
           </div>
         </aside>
       </div>

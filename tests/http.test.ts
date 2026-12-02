@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { randomInt } from 'node:crypto';
 import { createMcpEntry } from '../src/core/entries';
+import { createCustomSkill } from '../src/core/ingest';
 import type { Preset, Source } from '../src/core/model';
 import { savePluginReference } from '../src/core/plugin-records';
 import { scan } from '../src/core/scanner';
@@ -800,4 +801,69 @@ test('package checks use only the reviewed npm name for an MCP or an npm Plugin'
   } finally {
     mockFetch.mockRestore();
   }
+});
+
+test('Inbox counts a shared Agent once as its first, additional and last copies arrive or leave', async () => {
+  const { base, token, store, project, home } = await serverFixture();
+  const headers = { 'x-rigshelf-token': token, 'content-type': 'application/json' };
+  const seen = async () =>
+    expect(
+      (await fetch(`${base}/api/v2/inbox/seen`, { method: 'POST', headers, body: '{}' })).status,
+    ).toBe(200);
+  const inbox = async () => {
+    const response = await fetch(`${base}/api/v2/inbox`, { headers });
+    expect(response.status).toBe(200);
+    return (await response.json()) as import('../src/api/schemas').ChangeSet;
+  };
+  await Bun.write(`${project}/package.json`, '{}');
+  const rescan = () => scan(store, { roots: [project], globals: false, home });
+  await rescan();
+  await seen();
+  const path = (provider: string) => `${project}/.${provider}/agents/fixture-check.md`;
+  for (const provider of ['claude', 'gemini']) await Bun.write(path(provider), 'Same content.');
+  await rescan();
+  const added = await inbox();
+  expect(added.added.filter((item) => item.name === 'fixture-check')).toMatchObject([
+    { installCount: 2, kind: 'agent' },
+  ]);
+  await seen();
+  await Bun.write(path('opencode'), 'A variant.');
+  await rescan();
+  const more = await inbox();
+  expect(more.added).toHaveLength(0);
+  expect(more.changed.filter((item) => item.name === 'fixture-check')).toMatchObject([
+    { installCount: 3 },
+  ]);
+  await seen();
+  await Bun.file(path('gemini')).delete();
+  await rescan();
+  const fewer = await inbox();
+  expect(fewer.removed).toHaveLength(0);
+  expect(fewer.changed.filter((item) => item.name === 'fixture-check')).toMatchObject([
+    { installCount: 2 },
+  ]);
+  await seen();
+  for (const provider of ['claude', 'opencode']) await Bun.file(path(provider)).delete();
+  await rescan();
+  expect((await inbox()).removed.filter((item) => item.name === 'fixture-check')).toHaveLength(1);
+});
+
+test('Inbox reports a second saved revision of an uninstalled Skill as one changed item', async () => {
+  const { base, token, store } = await serverFixture();
+  const original = sampleSkill(store, 'fixture-revisions');
+  const headers = { 'x-rigshelf-token': token, 'content-type': 'application/json' };
+  expect(
+    (await fetch(`${base}/api/v2/inbox/seen`, { method: 'POST', headers, body: '{}' })).status,
+  ).toBe(200);
+  createCustomSkill(store, {
+    name: original.name,
+    description: original.description,
+    body: 'Use the second workflow.',
+    tags: [],
+  });
+  const response = await fetch(`${base}/api/v2/inbox`, { headers });
+  expect(response.status).toBe(200);
+  const inbox = (await response.json()) as import('../src/api/schemas').ChangeSet;
+  expect(inbox.counts).toEqual({ added: 0, changed: 1, removed: 0 });
+  expect(inbox.changed).toMatchObject([{ name: original.name, versionCount: 2, installCount: 0 }]);
 });

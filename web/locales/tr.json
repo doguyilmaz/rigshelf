@@ -1053,6 +1053,7 @@
   "Back to files": "Dosyalara dön",
   "Return to reading": "Okumaya dön",
   "Choose a file to read": "Okumak için dosya seçin",
+  "Choose a copy to attach": "Eklemek istediğiniz kopyayı seçin",
   "Search or browse the files on the left. Selected content opens here.": "Dosyalar arasında arama yapın veya listeyi inceleyin. Seçtiğiniz içerik burada açılır.",
   "Search AI files": "AI dosyalarında ara",
   "AI file list": "AI dosya listesi",
@@ -1648,5 +1649,13 @@
   "Content unavailable": "İçeriğe erişilemiyor",
   "location": "konum",
   "locations": "konum",
-  "Variant {{number}}": "Varyant {{number}}"
+  "Variant {{number}}": "Varyant {{number}}",
+  "Showing {{count}} of {{total}}": "{{total}} öğeden {{count}} tanesi gösteriliyor",
+  "No available updates in the saved inventory.": "Kayıtlı envanterde uygulanabilir güncelleme yok.",
+  "Choose a Snapshot": "Snapshot seç",
+  "Back to results": "Sonuçlara dön",
+  "Find a source": "Kaynak ara",
+  "No matching sources.": "Eşleşen kaynak yok.",
+  "record": "kayıt",
+  "records": "kayıt"
 }

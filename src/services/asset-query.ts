@@ -3,6 +3,38 @@ import { displayPath, type IndexedAsset } from './asset-index';
 import type { AssetPage, AssetQuery, AssetSummary } from './asset-model';
 
 const MAX_PAGE = 200;
+type Place = NonNullable<IndexedAsset['installations']>[number];
+function matchesPlace(place: Place, query: AssetQuery) {
+  return (
+    (!query.project || place.projectId === query.project) &&
+    (!query.provider || place.provider === query.provider) &&
+    (!query.scope || query.scope === 'all' || place.scope === query.scope)
+  );
+}
+function matchingLocations(member: IndexedAsset, query: AssetQuery): IndexedAsset {
+  const all = member.installations;
+  if (
+    !all?.length ||
+    (!query.project && !query.provider && (!query.scope || query.scope === 'all'))
+  )
+    return member;
+  const places = all.filter((place) => matchesPlace(place, query));
+  if (places.length === all.length) return member;
+  const projectIds = [...new Set(places.flatMap((place) => place.projectId ?? []))];
+  const providers = [...new Set(places.map((place) => place.provider))];
+  return {
+    ...member,
+    installations: places,
+    summary: {
+      ...member.summary,
+      projectIds,
+      provider: providers.length === 1 ? providers[0] : undefined,
+      providers,
+      installCount: places.length,
+      scope: places.some((place) => place.scope === 'global') ? 'global' : 'project',
+    },
+  };
+}
 
 function matches(asset: IndexedAsset, query: AssetQuery, terms: string[]) {
   const item = asset.summary;
@@ -16,15 +48,7 @@ function matches(asset: IndexedAsset, query: AssetQuery, terms: string[]) {
   ) {
     if (query.scope === 'library') {
       if (asset.installations.length || query.project || query.provider) return false;
-    } else if (
-      !asset.installations.some(
-        (location) =>
-          (!query.project || location.projectId === query.project) &&
-          (!query.provider || location.provider === query.provider) &&
-          (!query.scope || query.scope === 'all' || location.scope === query.scope),
-      )
-    )
-      return false;
+    } else if (!asset.installations.some((place) => matchesPlace(place, query))) return false;
   } else {
     if (query.project && !item.projectIds.includes(query.project)) return false;
     if (query.provider && item.provider !== query.provider) return false;
@@ -70,7 +94,7 @@ export function queryAssets(index: IndexedAsset[], query: AssetQuery): AssetPage
 const localFiles = { id: 'inventory:local-files', name: 'Local files' };
 const savedDirectives = { id: 'inventory:directives', name: 'Saved directives' };
 
-function familySummary(id: string, members: IndexedAsset[]): AssetSummary {
+export function familySummary(id: string, members: IndexedAsset[]): AssetSummary {
   const first = members[0]!.summary;
   if (members.length === 1 && first.installCount <= 1) return first;
   const summaries = members.map((member) => member.summary);
@@ -129,9 +153,13 @@ function queryLibrary(
     for (const member of asset.snapshots ?? [asset]) {
       const family = member.family ?? member.summary.id;
       if (query.view === 'members' && family !== query.family) continue;
+      const origins = member.origins ?? [member.summary.ruleId ? savedDirectives : localFiles];
+      if (query.view === 'families' && query.source && !sourceFamilies.has(query.source)) {
+        const selected = origins.find((origin) => origin.id === query.source);
+        if (selected) sourceFamilies.set(selected.id, { ...selected, families: new Set() });
+      }
       if (!matches(member, query, terms)) continue;
       const { kind, shelves } = member.summary;
-      const origins = member.origins ?? [member.summary.ruleId ? savedDirectives : localFiles];
       const matchSource = !query.source || origins.some((origin) => origin.id === query.source);
       const matchKind = !query.kind || query.kind === 'all' || query.kind === kind;
       const matchShelf = !query.shelf || query.shelf === 'all' || shelves.includes(query.shelf);
@@ -151,7 +179,7 @@ function queryLibrary(
       }
       if (!matchSource || !matchKind || !matchShelf) continue;
       const members = families.get(family) ?? [];
-      members.push(member);
+      members.push(matchingLocations(member, query));
       families.set(family, members);
     }
   }
@@ -168,7 +196,11 @@ function queryLibrary(
           path: displayPath(path),
         })),
       }))
-    : [...families].slice(offset, offset + limit).map(([id, group]) => familySummary(id, group));
+    : [...families]
+        .slice(offset, offset + limit)
+        .map(([id, group]) =>
+          query.kitEligible && group.length === 1 ? group[0]!.summary : familySummary(id, group),
+        );
   return {
     items,
     total: members?.length ?? families.size,

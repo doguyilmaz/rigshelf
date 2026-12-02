@@ -90,6 +90,7 @@ const kindOrder: AssetKind[] = [
 export function AssetLibrary(props: ShellProps): ReactNode {
   const { state, refresh, notify } = props;
   const [filters, setFilters] = useState<Filters>(storedFilters);
+  const [sourceSearch, setSourceSearch] = useState('');
   const [query, setQuery] = useState(filters.q);
   const [family, setFamily] = useState<AssetSummary>();
   const DetailPresence = family ? Fragment : ModalPresence;
@@ -113,6 +114,7 @@ export function AssetLibrary(props: ShellProps): ReactNode {
   }, [filters]);
   const filtered = Boolean(
     query ||
+      filters.bundled ||
       filters.source ||
       filters.project ||
       filters.scope !== 'all' ||
@@ -121,7 +123,8 @@ export function AssetLibrary(props: ShellProps): ReactNode {
   );
   const clearFilters = () => {
     setQuery('');
-    setFilters(initialFilters);
+    setSourceSearch('');
+    setFilters({ ...initialFilters, browse: filters.browse });
   };
   const update = (patch: Partial<Filters>) => setFilters((value) => ({ ...value, ...patch }));
   const shelvesQuery = useQuery({
@@ -153,6 +156,12 @@ export function AssetLibrary(props: ShellProps): ReactNode {
   });
   const first = assets.data?.pages[0];
   const items = assets.data?.pages.flatMap((page) => page.items) ?? [];
+  const sources = first?.sources ?? [];
+  const visibleSources = sources.filter(
+    (source) =>
+      source.id === filters.source ||
+      source.name.toLocaleLowerCase().includes(sourceSearch.trim().toLocaleLowerCase()),
+  );
   const shelfList = shelvesQuery.data ?? [];
   const allCount = Object.values(first?.counts.kinds ?? {}).reduce((sum, value) => sum + value, 0);
   const scan = async () => {
@@ -169,7 +178,6 @@ export function AssetLibrary(props: ShellProps): ReactNode {
       <header className="rs-page-head">
         <div>
           <h1>{t('Library')}</h1>
-          <p>{t('Everything your agents use, grouped by what it is for.')}</p>
         </div>
         <div className="rs-head-actions">
           <Button
@@ -190,7 +198,10 @@ export function AssetLibrary(props: ShellProps): ReactNode {
             <button
               type="button"
               aria-pressed={filters.browse === 'categories'}
-              onClick={() => update({ browse: 'categories', source: '' })}
+              onClick={() => {
+                setSourceSearch('');
+                update({ browse: 'categories', source: '' });
+              }}
             >
               {t('Categories')}
             </button>
@@ -225,26 +236,45 @@ export function AssetLibrary(props: ShellProps): ReactNode {
               ))}
             </nav>
           ) : (
-            <nav className="rs-shelves" aria-label={t('Sources')}>
-              <button
-                type="button"
-                aria-pressed={!filters.source}
-                onClick={() => update({ source: '' })}
-              >
-                {t('All sources')}
-              </button>
-              {(first?.sources ?? []).map((source) => (
+            <div>
+              {(sources.length > 8 || sourceSearch) && (
+                <SearchBox
+                  label={t('Find a source')}
+                  placeholder={t('Find a source')}
+                  value={sourceSearch}
+                  onChange={setSourceSearch}
+                />
+              )}
+              <nav className="rs-shelves" aria-label={t('Sources')}>
                 <button
-                  key={source.id}
                   type="button"
-                  aria-pressed={source.id === filters.source}
-                  onClick={() => update({ source: source.id })}
+                  aria-pressed={!filters.source}
+                  onClick={() => update({ source: '' })}
                 >
-                  <span>{source.id.startsWith('inventory:') ? t(source.name) : source.name}</span>
-                  <small>{source.count}</small>
+                  {t('All sources')}
                 </button>
-              ))}
-            </nav>
+                {filters.source && !sources.some((source) => source.id === filters.source) && (
+                  <button type="button" aria-pressed="true" disabled>
+                    <span>{t('Unavailable source')}</span>
+                    <small>0</small>
+                  </button>
+                )}
+                {visibleSources.map((source) => (
+                  <button
+                    key={source.id}
+                    type="button"
+                    aria-pressed={source.id === filters.source}
+                    onClick={() => update({ source: source.id })}
+                  >
+                    <span>{source.id.startsWith('inventory:') ? t(source.name) : source.name}</span>
+                    <small>{source.count}</small>
+                  </button>
+                ))}
+              </nav>
+              {sourceSearch && !visibleSources.length && (
+                <p className="rs-muted">{t('No matching sources.')}</p>
+              )}
+            </div>
           )}
         </aside>
         <section className="rs-library-main">
@@ -340,7 +370,11 @@ export function AssetLibrary(props: ShellProps): ReactNode {
             </div>
           ) : (
             <>
-              <ul className="rs-asset-list">
+              <ul
+                className="rs-asset-list"
+                inert={assets.isPlaceholderData || query !== filters.q}
+                aria-busy={assets.isPlaceholderData || query !== filters.q}
+              >
                 {items.map((asset) => (
                   <AssetRow
                     key={asset.id}

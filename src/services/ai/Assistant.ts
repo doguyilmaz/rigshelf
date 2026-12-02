@@ -188,7 +188,11 @@ export class Assistant extends Context.Service<
           ? store.get<Project>('project', conversation.projectId)
           : undefined;
         if (project) {
-          const installed = (yield* assets.query({ project: project.id, limit: 120 })).items;
+          const installed = (yield* assets.query({
+            view: 'families',
+            project: project.id,
+            limit: 120,
+          })).items;
           parts.push(
             `## Current project\n${project.name} (${project.path})\nStacks: ${project.stacks.join(', ') || 'unknown'}\nDependencies: ${project.dependencies.slice(0, 40).join(', ')}\nAlready installed: ${installed.map((item) => `${item.name} [${item.kind}]`).join(', ') || 'nothing yet'}`,
           );

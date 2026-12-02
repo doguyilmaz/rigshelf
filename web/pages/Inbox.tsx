@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCheck, FolderPlus, Link2, MessageSquare, RefreshCw } from 'lucide-react';
-import { lazy, type ReactNode, Suspense, useState } from 'react';
+import { Fragment, lazy, type ReactNode, Suspense, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
 import { shortPath } from '../api';
 import { CatalogPage, type ShellProps } from '../app/CatalogPage';
@@ -8,6 +8,7 @@ import { call, invalidateCatalog } from '../app/client';
 import { Button, Modal, Spinner } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
+import { AssetCopies } from './AssetCopies';
 import { AssetRow, kindNames } from './AssetRow';
 import { HealthPanel } from './HealthPanel';
 import { UpdatesPanel } from './UpdatesPanel';
@@ -34,8 +35,10 @@ function Section({
   items,
   projects,
   onOpen,
+  total,
 }: {
   title: string;
+  total: number;
   items: readonly AssetSummary[];
   projects: ShellProps['state']['projects'];
   onOpen: (asset: AssetSummary) => void;
@@ -44,8 +47,11 @@ function Section({
   return (
     <section className="rs-inbox-section">
       <h2>
-        {title} <small>{items.length}</small>
+        {title} <small>{total}</small>
       </h2>
+      {items.length < total && (
+        <p>{t('Showing {{count}} of {{total}}', { count: items.length, total })}</p>
+      )}
       <ul className="rs-asset-list">
         {items.map((asset) => (
           <AssetRow key={asset.id} asset={asset} projects={projects} onOpen={() => onOpen(asset)} />
@@ -57,6 +63,8 @@ function Section({
 
 export function Inbox(props: ShellProps): ReactNode {
   const { state, notify, navigate, refresh } = props;
+  const [family, setFamily] = useState<AssetSummary>();
+  const DetailPresence = family ? Fragment : ModalPresence;
   const [open, setOpen] = useState<AssetSummary>();
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(false);
@@ -81,6 +89,7 @@ export function Inbox(props: ShellProps): ReactNode {
       notify(error instanceof Error ? error.message : 'Scan failed', true);
     }
   };
+  const inspect = (item: AssetSummary) => (item.familyId ? setFamily(item) : setOpen(item));
   const openRule = open?.ruleId ? state.rules.find((rule) => rule.id === open.ruleId) : undefined;
   const data = inbox.data;
   const total = data ? data.counts.added + data.counts.changed + data.counts.removed : 0;
@@ -106,32 +115,33 @@ export function Inbox(props: ShellProps): ReactNode {
         </div>
       </header>
       <div className="rs-quick-actions">
-        <button type="button" onClick={() => setLinking(true)}>
-          <Link2 size={18} />
-          <strong>{t('Add from a link')}</strong>
-          <span>{t('GitHub, skills.sh, a post or a name')}</span>
-        </button>
-        <button type="button" onClick={() => void scan()} disabled={state.scan.state === 'running'}>
-          <RefreshCw size={18} />
-          <strong>{t('Scan this machine')}</strong>
-          <span>
-            {state.lastScan
+        <Button variant="secondary" onClick={() => setLinking(true)}>
+          <Link2 size={15} />
+          {t('Add from a link')}
+        </Button>
+        <Button
+          variant="secondary"
+          title={
+            state.lastScan
               ? t('Last scan {{date}}', {
-                  date: new Date(state.lastScan.completedAt).toLocaleDateString(),
+                  date: new Date(state.lastScan.completedAt).toLocaleString(),
                 })
-              : t('Find what your agents already use')}
-          </span>
-        </button>
-        <button type="button" onClick={() => navigate('setup')}>
-          <FolderPlus size={18} />
-          <strong>{t('Set up a project')}</strong>
-          <span>{t('Pick a kit for a folder')}</span>
-        </button>
-        <button type="button" onClick={() => navigate('assistant')}>
-          <MessageSquare size={18} />
-          <strong>{t('Ask the assistant')}</strong>
-          <span>{t('Review, compare or write assets')}</span>
-        </button>
+              : undefined
+          }
+          onClick={() => void scan()}
+          disabled={state.scan.state === 'running'}
+        >
+          <RefreshCw size={15} />
+          {t('Scan this machine')}
+        </Button>
+        <Button variant="ghost" onClick={() => navigate('setup')}>
+          <FolderPlus size={15} />
+          {t('Set up a project')}
+        </Button>
+        <Button variant="ghost" onClick={() => navigate('assistant')}>
+          <MessageSquare size={15} />
+          {t('Ask the assistant')}
+        </Button>
       </div>
       {(state.recoveries?.length ?? 0) > 0 && (
         <div className="rs-attention" role="alert">
@@ -185,12 +195,19 @@ export function Inbox(props: ShellProps): ReactNode {
         </div>
       ) : (
         <>
-          <Section title={t('New')} items={data.added} projects={state.projects} onOpen={setOpen} />
+          <Section
+            title={t('New')}
+            items={data.added}
+            total={data.counts.added}
+            projects={state.projects}
+            onOpen={inspect}
+          />
           <Section
             title={t('Changed')}
             items={data.changed}
+            total={data.counts.changed}
             projects={state.projects}
-            onOpen={setOpen}
+            onOpen={inspect}
           />
           {data.removed.length > 0 && (
             <section className="rs-inbox-section">
@@ -208,7 +225,16 @@ export function Inbox(props: ShellProps): ReactNode {
           )}
         </>
       )}
-      <ModalPresence>
+      {family && !open && (
+        <AssetCopies
+          family={family}
+          criteria={{ bundled: 'true', archived: 'true' }}
+          projects={state.projects}
+          onClose={() => setFamily(undefined)}
+          onOpen={setOpen}
+        />
+      )}
+      <DetailPresence>
         {openRule && (
           <Modal title={openRule.name} wide onClose={() => setOpen(undefined)}>
             <Suspense fallback={<Spinner />}>
@@ -216,8 +242,8 @@ export function Inbox(props: ShellProps): ReactNode {
             </Suspense>
           </Modal>
         )}
-      </ModalPresence>
-      <ModalPresence>
+      </DetailPresence>
+      <DetailPresence>
         {open?.entryId && (
           <Suspense fallback={null}>
             <CatalogPage shell={props}>
@@ -227,14 +253,14 @@ export function Inbox(props: ShellProps): ReactNode {
             </CatalogPage>
           </Suspense>
         )}
-      </ModalPresence>
-      <ModalPresence>
+      </DetailPresence>
+      <DetailPresence>
         {open?.documentId && (
           <Suspense fallback={null}>
             <DocumentPanel asset={open} notify={notify} onClose={() => setOpen(undefined)} />
           </Suspense>
         )}
-      </ModalPresence>
+      </DetailPresence>
       <ModalPresence>
         {linking && (
           <Suspense fallback={null}>

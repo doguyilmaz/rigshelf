@@ -137,7 +137,6 @@ export function Library(props: PageProps): ReactNode {
   return (
     <div className="library-explorer">
       <PageHeader
-        eyebrow=""
         title={t('Library')}
         description={t('Find saved items by type, platform, technology or task.')}
         action={

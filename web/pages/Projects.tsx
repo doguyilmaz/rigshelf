@@ -47,9 +47,7 @@ export function Projects(props: ShellProps): ReactNode {
   return (
     <>
       <PageHeader
-        eyebrow={t('A HOME FOR EVERY KIT')}
         title={t('Your projects')}
-        description={t('Different stacks. Different agents. The right setup for each one.')}
         action={
           <Button onClick={() => navigate('setup', '')}>
             <Plus size={16} />

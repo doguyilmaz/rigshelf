@@ -194,8 +194,7 @@ body {
 }
 .rs-page-head h1,
 .rs-kit-grid strong,
-.rs-kit-detail h2,
-.rs-quick-actions strong {
+.rs-kit-detail h2 {
   overflow-wrap: anywhere;
 }
 .rs-head-actions .button svg,
@@ -426,41 +425,10 @@ body {
 
 /* Inbox */
 .rs-quick-actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 24px;
-}
-.rs-quick-actions button {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 10px;
-  row-gap: 2px;
-  align-items: center;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-l);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 120ms var(--ease-out);
-}
-.rs-quick-actions button:hover {
-  border-color: var(--line-strong);
-}
-.rs-quick-actions button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.rs-quick-actions svg {
-  grid-row: span 2;
-  color: var(--accent);
-}
-.rs-quick-actions span {
-  color: var(--muted);
-  font-size: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
 }
 .rs-inbox-section {
   margin-bottom: 24px;
@@ -614,9 +582,6 @@ body {
   .rs-toolbar > :first-child {
     grid-column: 1 / -1;
   }
-  .rs-quick-actions {
-    grid-template-columns: 1fr 1fr;
-  }
   .rs-asset {
     grid-template-columns: 30px minmax(0, 1fr);
   }
@@ -629,9 +594,6 @@ body {
   }
 }
 @media (max-width: 560px) {
-  .rs-quick-actions {
-    grid-template-columns: 1fr;
-  }
   .rs-segmented {
     flex-wrap: wrap;
   }
@@ -880,7 +842,6 @@ body {
 }
 .rs-asset-list,
 .rs-update-list,
-.rs-quick-actions button,
 .rs-caught-up {
   box-shadow: var(--shadow-card);
 }
@@ -892,18 +853,6 @@ body {
     background-color 120ms ease,
     color 120ms ease,
     transform 160ms var(--ease-out);
-}
-.rs-quick-actions button {
-  transition:
-    border-color 150ms ease,
-    box-shadow 150ms ease,
-    transform 160ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .rs-quick-actions button:hover:not(:disabled) {
-    box-shadow: var(--shadow-pop);
-    border-color: var(--line);
-  }
 }
 .rs-shell input:not([type="checkbox"]):focus-visible,
 .rs-shell textarea:focus-visible,
@@ -2116,12 +2065,33 @@ body {
 .rs-library-browse .rs-shelves span {
   overflow-wrap: anywhere;
 }
-.rs-variant h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  margin: 18px 0 8px;
+.rs-variant {
+  border-bottom: 1px solid var(--line);
+}
+.rs-variant > summary {
+  padding: 12px 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.rs-variant > summary span,
+.rs-variant > summary code {
+  margin-inline-start: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.rs-variant > summary code {
+  display: inline;
+}
+.rs-variant[open] > .rs-asset-list {
+  margin-bottom: 12px;
+}
+.rs-variant .rs-asset {
+  grid-template-columns: 30px minmax(0, 1fr);
+}
+.rs-variant .rs-asset-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: block;
 }
 .rs-variant .rs-asset-desc {
   white-space: normal;

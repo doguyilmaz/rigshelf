@@ -209,7 +209,6 @@ export function Machines({ notify }: ShellProps): ReactNode {
   return (
     <>
       <PageHeader
-        eyebrow={t('YOUR SERVERS')}
         title={t('Machines')}
         description={t(
           'Compare and sync project kits with a server over your own SSH. Nothing changes there until you apply a reviewed plan.',

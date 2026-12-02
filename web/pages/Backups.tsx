@@ -173,7 +173,6 @@ export function Backups({ notify, navigate, refresh }: ShellProps) {
   return (
     <div className="backups-page">
       <PageHeader
-        eyebrow={t('PRIVATE LIBRARY')}
         title={t('Backups')}
         description={t('Review changes, save one Snapshot, restore when you need it.')}
         action={

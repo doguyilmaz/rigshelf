@@ -392,12 +392,6 @@ textarea {
   margin: 12px auto 36px;
   max-width: 720px;
 }
-.launchpad-eyebrow {
-  font-size: 11px;
-  letter-spacing: 0.025em;
-  color: var(--muted);
-  margin-bottom: 16px;
-}
 .experience-shell .launchpad-intro h1 {
   font-family: var(--font-editorial);
   font-size: clamp(38px, 4vw, 54px);
@@ -405,11 +399,6 @@ textarea {
   letter-spacing: -0.04em;
   line-height: 1.1;
   margin: 0 0 16px;
-}
-.launchpad-intro > p:last-child {
-  font-size: 15px;
-  line-height: 1.65;
-  color: var(--muted);
 }
 .launchpad-folder {
   max-width: 800px;
@@ -591,27 +580,6 @@ textarea {
   margin: 14px auto 0;
   color: var(--muted);
   font-size: 11px;
-}
-.launchpad-how {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 24px 4px;
-}
-.launchpad-how > svg {
-  flex: 0 0 auto;
-  color: var(--muted);
-  margin-top: 1px;
-}
-.launchpad-how strong {
-  font-size: 12px;
-  font-weight: 500;
-}
-.launchpad-how p {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.7;
-  margin-top: 7px;
 }
 .launchpad-empty {
   padding: 28px 0;

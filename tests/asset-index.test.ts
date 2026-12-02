@@ -147,6 +147,22 @@ test('Library picks an active snapshot, searches installed paths and matches sco
   ).toBe('active');
   expect(queryAssets(index, { scope: 'global', project: 'app' }).total).toBe(0);
   expect(queryAssets(index, { scope: 'project', provider: 'claude' }).total).toBe(0);
+  const grouped = queryAssets(index, { view: 'families', project: 'app' });
+  expect(grouped.items).toMatchObject([
+    {
+      scope: 'project',
+      projectIds: ['app'],
+      providers: ['codex'],
+      installCount: 1,
+      entryId: entry.id,
+    },
+  ]);
+  const anywhere = queryAssets(index, { view: 'families' }).items[0]!;
+  expect(anywhere.installCount).toBe(2);
+  const globalOnly = queryAssets(index, { view: 'members', family: anywhere.id, scope: 'global' });
+  expect(globalOnly.items[0]?.places).toEqual([
+    { projectId: null, provider: 'claude', path: global.path },
+  ]);
 });
 
 test('Library counts named families before pagination and retains exact source, snapshot and copy targets', () => {
@@ -259,6 +275,10 @@ test('two saved sources for one GitHub repository share a source group and retai
   });
   const page = queryAssets(index, { view: 'families' });
   expect(page.sources).toEqual([{ id: 'repo:fixture/tools', name: 'fixture/tools', count: 1 }]);
+  expect(
+    queryAssets(index, { view: 'families', source: 'repo:fixture/tools', q: 'absent fixture' })
+      .sources,
+  ).toEqual([{ id: 'repo:fixture/tools', name: 'fixture/tools', count: 0 }]);
   const members = queryAssets(index, {
     view: 'members',
     source: 'repo:fixture/tools',

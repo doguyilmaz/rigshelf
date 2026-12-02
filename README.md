@@ -30,7 +30,7 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 - **Inbox.** See what appeared or changed since your last visit, what your agents reported, and which installed Skills have a newer upstream revision. Update one copy, every copy of a Skill, or everything in a project in one click; each update can be undone.
 - **Library.** Browse by category or source, then filter by type or project. An Agent installed across several projects appears once. Open its row to see which locations share the same content and select the copy to edit. Skills also keep their saved Snapshots and installation locations.
 - **Add from a link.** Paste GitHub or skills.sh links, an X post, an awesome list, `bunx skills add …`, or just a name like `figma mcp`. Rigshelf finds the repositories, Skills and MCP servers behind them and imports what you pick.
-- **Kits.** Ready-made selections per kind of project. Add the Skills and MCP servers you want to a kit, then use it when you set a project up.
+- **Kits.** Save the Skills and MCP servers you use together. If a Skill has several revisions or comes from multiple sources, select the exact Snapshot to pin to the kit.
 - **Assistant.** Chat with Claude Code, Codex, OpenCode, Antigravity, Grok, Kiro or Gemini through their CLIs (your existing logins), or with Anthropic, OpenAI, Gemini, OpenRouter or Ollama through an API key kept in the system keychain. It knows your library, proposes edits and new Skills or MCP servers, and applies them only when you confirm. **Improve with AI** rewrites any file you are editing.
 - **Set up a project.** Pick a folder and a kit, choose the agents you use, review the exact file changes, apply, and roll back if needed.
 

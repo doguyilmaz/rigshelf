@@ -54,9 +54,7 @@ export function Presets(props: PageProps): ReactNode {
   return (
     <>
       <PageHeader
-        eyebrow={t('GOOD DEFAULTS, ON REPEAT')}
         title={t('Presets')}
-        description={t('Build a small foundation once. Adapt it for every kind of project.')}
         action={
           <Button onClick={() => setEditing(fresh())}>
             <Plus size={16} />
