@@ -189,12 +189,12 @@ try {
       await navigateTo(page, 'Library');
       const row = page.locator('.rs-asset-item').filter({ hasText: name });
       await expect(row).toHaveCount(1);
-      await expect(row).toContainText('10 clients');
-      const clients = page.getByLabel('Client', { exact: true });
+      await expect(row).toContainText('10 agents');
+      const clients = page.getByLabel('Used by', { exact: true });
       await clients.click();
       await page.getByRole('option', { name: 'Codex', exact: true }).click();
       await expect(row).toContainText('Codex');
-      await expect(row).not.toContainText('10 clients');
+      await expect(row).not.toContainText('10 agents');
       await page.reload();
       await expect(clients).toHaveText('Codex');
       const alternate = {
@@ -236,6 +236,61 @@ try {
       expect(await content(alternateInstall)).toBe(forkLatest);
       expect(await content(shared)).toBe(installed);
       expect(await content(claude)).toBe(local);
+      const grouped = ['guide-one', 'guide-two'];
+      const guide = (skill: string, line: string) =>
+        ['---', `name: ${skill}`, 'description: Follow a guide.', '---', '', line, ''].join('\n');
+      const guidePath = (skill: string) => join(data.home, '.agents', 'skills', skill);
+      for (const skill of grouped) {
+        for (const [line, tag, at] of [
+          ['Follow the first edition.', 'v1.0.0', '2026-01-01'],
+          ['Follow the second edition.', 'v2.0.0', '2026-05-01'],
+        ] as const) {
+          const text = guide(skill, line);
+          const snapshot = saveSkill(
+            data.store,
+            text,
+            [
+              {
+                path: 'SKILL.md',
+                executable: false,
+                content: Buffer.from(text).toString('base64'),
+              },
+            ],
+            source,
+            { upstreamRef: tag },
+          );
+          setUpdatedAt(data.store, snapshot.id, at);
+        }
+        await mkdir(guidePath(skill), { recursive: true });
+        await writeFile(
+          join(guidePath(skill), 'SKILL.md'),
+          guide(skill, 'Follow the first edition.'),
+        );
+      }
+      await scan(data.store, { roots: [], globals: true, home: data.home, environment: {} });
+      await page.reload();
+      const sourceGroup = updates
+        .locator('.rs-update-source')
+        .filter({ hasText: 'example/guides' });
+      await expect(sourceGroup).toHaveCount(1);
+      await expect(sourceGroup).toContainText('2 items have a newer version');
+      await expect(sourceGroup).toContainText('guide-one, guide-two');
+      await expect(sourceGroup.locator('.rs-update')).toHaveCount(0);
+      await sourceGroup.getByRole('button', { name: /example\/guides/ }).click();
+      await expect(sourceGroup.locator('.rs-update')).toHaveCount(2);
+      await expect(sourceGroup.locator('.rs-update').first()).toContainText('v1.0.0');
+      await sourceGroup.getByRole('button', { name: 'Update 2', exact: true }).click();
+      const confirm = page.getByRole('dialog', { name: 'Update 2 copies?' });
+      await expect(confirm).toContainText('guide-one');
+      await expect(confirm).toContainText('guide-two');
+      await expect(confirm).not.toContainText(name);
+      await confirm.getByRole('button', { name: 'Update', exact: true }).click();
+      await expect(
+        updates.getByRole('status').filter({ hasText: 'Updated 2 copies.' }),
+      ).toBeVisible();
+      for (const skill of grouped)
+        expect(await content(guidePath(skill))).toBe(guide(skill, 'Follow the second edition.'));
+      expect(await content(shared)).toBe(installed);
       await page.route('**/api/v2/updates', (route) =>
         route.fulfill({
           json: {

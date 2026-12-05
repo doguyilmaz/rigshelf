@@ -747,8 +747,20 @@ body {
   border-radius: var(--radius-l);
   background: var(--surface);
 }
-.rs-update + .rs-update {
+.rs-update-list > li + li {
   border-top: 1px solid var(--line);
+}
+.rs-update-nested {
+  margin: 0 0 0 26px;
+  border-width: 1px 0 0 1px;
+  border-radius: 0;
+  background: transparent;
+}
+.rs-update-source > .rs-update-head > .rs-update-toggle > .rs-disclosure {
+  transform: rotate(-90deg);
+}
+.rs-update-source[data-open="true"] > .rs-update-head > .rs-update-toggle > .rs-disclosure {
+  transform: rotate(0);
 }
 .rs-update-head,
 .rs-update-source-head,

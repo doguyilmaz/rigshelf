@@ -1,10 +1,18 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowRight, Check, ChevronRight, RefreshCw, Undo2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Library,
+  RefreshCw,
+  Undo2,
+} from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import type { ApplyUpdates, UpdateReceipt } from '../../src/api/schemas';
 import { updatedFolderCount } from '../../src/core/update-receipt';
 import type { ProjectSummary } from '../../src/core/workbench-state';
-import { formatDate } from '../api';
+import { formatDate, formatDay } from '../api';
 import { call, invalidateCatalog, queryClient } from '../app/client';
 import { useUpdates } from '../app/useUpdates';
 import { Button, Modal, Spinner } from '../components';
@@ -16,12 +24,82 @@ import { UpdateComparison } from './UpdateComparison';
 import {
   type AssetUpdates,
   eligibleFolders,
+  groupBySource,
   groupUpdates,
-  shortRevision,
+  isHash,
+  type SourceUpdates,
   type UpdateSelection,
 } from './update-versions';
 
 const PREVIEW = 6;
+const SOURCES_PREVIEW = 8;
+const NAMED_ITEMS = 4;
+
+interface Batch {
+  assets: AssetUpdates[];
+  count: number;
+  paths: string[];
+}
+
+function SourceUpdateGroup({
+  source,
+  projectId,
+  busy,
+  onUpdate,
+  children,
+}: {
+  source: SourceUpdates;
+  projectId?: string;
+  busy: boolean;
+  onUpdate: (assets: AssetUpdates[]) => void;
+  children: (asset: AssetUpdates) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const updatable = source.assets.filter(
+    (asset) => eligibleFolders(asset.sources, projectId).count > 0,
+  );
+  const names = source.assets.slice(0, NAMED_ITEMS).map((asset) => asset.name);
+  const more = source.assets.length - names.length;
+  return (
+    <li className="rs-update-source" data-open={open}>
+      <div className="rs-update-head">
+        <button
+          type="button"
+          className="rs-update-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <span className="rs-update-icon">
+            <Library size={19} aria-hidden />
+          </span>
+          <span className="rs-update-identity">
+            <strong>{source.name}</strong>
+            <small>
+              {[
+                t('{{count}} items have a newer version', { count: source.assets.length }),
+                source.savedAt &&
+                  t('available since {{date}}', { date: formatDay(source.savedAt) }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </small>
+            <small>
+              {names.join(', ')}
+              {more > 0 && ` ${t('and {{count}} more', { count: more })}`}
+            </small>
+          </span>
+          <ChevronDown className="rs-disclosure" size={16} aria-hidden />
+        </button>
+        {updatable.length > 0 && (
+          <Button variant="secondary" disabled={busy} onClick={() => onUpdate(updatable)}>
+            {t('Update {{count}}', { count: updatable.length })}
+          </Button>
+        )}
+      </div>
+      {open && <ul className="rs-update-list rs-update-nested">{source.assets.map(children)}</ul>}
+    </li>
+  );
+}
 
 const hasState = (asset: AssetUpdates, wanted: (state: string) => boolean) =>
   asset.sources.some((source) => source.versions.some((version) => wanted(version.state)));
@@ -59,9 +137,9 @@ export function UpdatesPanel({
   };
   const [selection, setSelection] = useState<UpdateSelection>();
   const [applyError, setApplyError] = useState<string>();
-  const [pageSize, setPageSize] = useState(PREVIEW);
+  const [pageSize, setPageSize] = useState(SOURCES_PREVIEW);
   const [otherSize, setOtherSize] = useState(PREVIEW);
-  const [batch, setBatch] = useState<ReturnType<typeof eligibleFolders>>();
+  const [batch, setBatch] = useState<Batch>();
   const check = useMutation({
     mutationFn: () => call('POST /api/v2/updates/check', {}),
     onSuccess: async (summary) => {
@@ -70,14 +148,14 @@ export function UpdatesPanel({
           ? `${summary.failed[0].source} · ${summary.failed[0].error}`
           : summary.applied
             ? t(
-                'Checked {{sources}} sources, {{count}} new revisions, {{updated}} updated automatically.',
+                'Checked {{sources}} sources, {{count}} new versions, {{updated}} updated automatically.',
                 {
                   sources: summary.sources,
                   count: summary.imported,
                   updated: countText(summary.applied, 'folder'),
                 },
               )
-            : t('Checked {{sources}} sources, {{count}} new revisions.', {
+            : t('Checked {{sources}} sources, {{count}} new versions.', {
                 sources: summary.sources,
                 count: summary.imported,
               }),
@@ -130,17 +208,31 @@ export function UpdatesPanel({
   );
   const current = assets.length - newer.length - differing.length;
   const updatable = newer.filter((asset) => eligibleFolders(asset.sources, projectId).count > 0);
-  const ready = eligibleFolders(
-    updatable.flatMap((asset) => asset.sources),
-    projectId,
+  const confirmBatch = (chosen: AssetUpdates[]) => {
+    setApplyError(undefined);
+    setBatch({
+      assets: chosen,
+      ...eligibleFolders(
+        chosen.flatMap((asset) => asset.sources),
+        projectId,
+      ),
+    });
+  };
+  const rows = useMemo(
+    () =>
+      groupBySource(newer).flatMap((source): (SourceUpdates | AssetUpdates)[] =>
+        source.key && source.assets.length > 1 ? [source] : source.assets,
+      ),
+    [newer],
   );
   const busy = apply.isPending || undo.isPending || check.isPending;
   const updated = receipt ? updatedFolderCount(receipt) : 0;
-  const card = (asset: AssetUpdates) =>
+  const card = (asset: AssetUpdates, grouped = false) =>
     data && (
       <UpdateAsset
         key={asset.key}
         asset={asset}
+        grouped={grouped}
         projects={projects}
         projectId={projectId}
         busy={busy}
@@ -178,14 +270,7 @@ export function UpdatesPanel({
           {t(check.isPending ? 'Checking…' : 'Check now')}
         </Button>
         {updatable.length > 1 && (
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              setApplyError(undefined);
-              setBatch(ready);
-            }}
-          >
+          <Button variant="secondary" disabled={busy} onClick={() => confirmBatch(updatable)}>
             {t(projectId ? 'Update this project' : 'Update all')} ({updatable.length})
           </Button>
         )}
@@ -213,11 +298,7 @@ export function UpdatesPanel({
         </p>
       ) : !data || (!newer.length && !differing.length) ? (
         <p className="rs-muted">
-          {t(
-            data?.lastCheck
-              ? 'Everything with a known source is on its newest saved version.'
-              : 'Not checked yet',
-          )}
+          {t(data?.lastCheck ? 'Everything with a known source is up to date.' : 'Not checked yet')}
         </p>
       ) : (
         <>
@@ -234,10 +315,26 @@ export function UpdatesPanel({
                   'Open one to see what changes. Copies you edited are kept until you replace them yourself.',
                 )}
               </p>
-              <ul className="rs-update-list">{newer.slice(0, pageSize).map(card)}</ul>
-              {pageSize < newer.length && (
-                <Button variant="ghost" onClick={() => setPageSize(pageSize + PREVIEW * 2)}>
-                  {t('Show more')} ({newer.length - pageSize})
+              <ul className="rs-update-list">
+                {rows.slice(0, pageSize).map((row) =>
+                  'assets' in row ? (
+                    <SourceUpdateGroup
+                      key={row.key}
+                      source={row}
+                      projectId={projectId}
+                      busy={busy}
+                      onUpdate={confirmBatch}
+                    >
+                      {(asset) => card(asset, true)}
+                    </SourceUpdateGroup>
+                  ) : (
+                    card(row)
+                  ),
+                )}
+              </ul>
+              {pageSize < rows.length && (
+                <Button variant="ghost" onClick={() => setPageSize(pageSize + SOURCES_PREVIEW * 2)}>
+                  {t('Show more')} ({rows.length - pageSize})
                 </Button>
               )}
             </>
@@ -246,7 +343,7 @@ export function UpdatesPanel({
             <details className="rs-update-others" open={!newer.length}>
               <summary>
                 <ChevronRight size={14} aria-hidden />
-                {t('Differs from its source, never updated automatically')}
+                {t('Different from the source, kept until you decide')}
                 <small>{differing.length}</small>
               </summary>
               <p className="rs-muted">
@@ -254,7 +351,9 @@ export function UpdatesPanel({
                   'These copies were edited on this machine, or only share a name with a known source. Compare one before replacing it.',
                 )}
               </p>
-              <ul className="rs-update-list">{differing.slice(0, otherSize).map(card)}</ul>
+              <ul className="rs-update-list">
+                {differing.slice(0, otherSize).map((asset) => card(asset))}
+              </ul>
               {otherSize < differing.length && (
                 <Button variant="ghost" onClick={() => setOtherSize(otherSize + PREVIEW * 2)}>
                   {t('Show more')} ({differing.length - otherSize})
@@ -285,21 +384,21 @@ export function UpdatesPanel({
           >
             <p>
               {t(
-                'Each unchanged older copy is replaced with the newest saved version from its source. Edited copies stay as they are, and you can undo right after.',
+                'Each unchanged older copy is replaced with the newest version from its source. Copies you edited stay as they are, and you can undo right after.',
               )}
             </p>
             <ul className="rs-batch-list">
-              {updatable.flatMap((asset) =>
+              {batch.assets.flatMap((asset) =>
                 asset.sources
                   .filter((source) => eligibleFolders([source], projectId).count > 0)
                   .map((source) => (
                     <li key={source.group.key}>
                       <strong>{asset.name}</strong>
                       <small>{source.group.source?.name}</small>
-                      {source.group.latestRevision && (
+                      {source.group.latestRevision && !isHash(source.group.latestRevision) && (
                         <span className="rs-version-ref">
                           <ArrowRight size={12} aria-hidden />
-                          <code>{shortRevision(source.group.latestRevision)}</code>
+                          <code>{source.group.latestRevision}</code>
                         </span>
                       )}
                     </li>

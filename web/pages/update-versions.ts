@@ -97,6 +97,33 @@ export function groupUpdates(
   );
 }
 
+export interface SourceUpdates {
+  key: string;
+  name?: string;
+  savedAt?: string;
+  assets: AssetUpdates[];
+}
+
+/** Assets that update from one source together; the rest stay on their own under an empty key. */
+export function groupBySource(assets: readonly AssetUpdates[]): SourceUpdates[] {
+  const groups = new Map<string, SourceUpdates>();
+  for (const asset of assets) {
+    const group = asset.sources.length === 1 ? asset.sources[0]!.group : undefined;
+    const key = group?.source?.id ?? '';
+    const bucket = groups.get(key) ?? { key, name: group?.source?.name, assets: [] };
+    bucket.assets.push(asset);
+    if (group && (!bucket.savedAt || group.latestUpdatedAt > bucket.savedAt))
+      bucket.savedAt = group.latestUpdatedAt;
+    groups.set(key, bucket);
+  }
+  return [...groups.values()].sort(
+    (a, b) =>
+      Number(!a.key) - Number(!b.key) ||
+      b.assets.length - a.assets.length ||
+      (a.name ?? '').localeCompare(b.name ?? ''),
+  );
+}
+
 export function eligibleFolders(sources: SourceVersions[], project?: string) {
   const folders = new Set<string>();
   const paths = new Set<string>();
@@ -127,8 +154,13 @@ export function clientList(locations: readonly InstallStatus[]) {
     .join(', ');
 }
 
+/** A content or commit hash, which says nothing to a reader; tags like v1.2.0 do. */
+export function isHash(ref: string) {
+  return /^[\da-f]{7,}$/i.test(ref);
+}
+
 export function shortRevision(ref: string) {
-  return /^[\da-f]{9,}$/i.test(ref) ? ref.slice(0, 8) : ref;
+  return isHash(ref) ? ref.slice(0, 8) : ref;
 }
 
 export interface UpdateSelection {

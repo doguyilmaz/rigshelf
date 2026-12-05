@@ -28,6 +28,7 @@ import {
   clientList,
   eligibleFolders,
   type InstalledVersion,
+  isHash,
   locationScope,
   type SourceVersions,
   shortRevision,
@@ -60,7 +61,7 @@ const outcomes = {
   current: {
     label: 'Up to date',
     icon: Check,
-    note: 'Already on the newest saved version.',
+    note: 'Already on the newest version.',
   },
 };
 
@@ -109,7 +110,7 @@ function VersionRow({
               <code title={ref}>{shortRevision(ref)}</code>
               {version.state === 'update' && latestRevision && (
                 <>
-                  <ArrowRight size={12} aria-label={t('Latest saved version')} />
+                  <ArrowRight size={12} aria-label={t('Newest version')} />
                   <code title={latestRevision}>{shortRevision(latestRevision)}</code>
                 </>
               )}
@@ -189,18 +190,15 @@ function sourceName(source: SourceVersions) {
 }
 
 /** One sentence for why this asset is listed. */
-function headline(source: SourceVersions): string {
+function headline(source: SourceVersions, grouped = false): string {
   const name = source.group.source?.name;
   if (!name) return t('No known source for this copy');
   const states = new Set(source.versions.map((version) => version.state));
   if (states.has('update')) {
     const saved = source.group.latestUpdatedAt;
-    return [
-      t('New version from {{source}}', { source: name }),
-      saved && t('saved {{date}}', { date: formatDay(saved) }),
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    const since = saved && t('available since {{date}}', { date: formatDay(saved) });
+    if (grouped) return since ? t('Newer version {{since}}', { since }) : t('Newer version');
+    return [t('New version from {{source}}', { source: name }), since].filter(Boolean).join(' · ');
   }
   if (states.has('edited'))
     return t('Edited on this machine, differs from {{source}}', { source: name });
@@ -245,22 +243,25 @@ function Route({
     .filter((version) => version.state !== 'update' && version.state !== 'current')
     .reduce((sum, version) => sum + version.folders.length, 0);
   const clients = [...new Set(locations.map((location) => location.provider))];
+  const from = ready.length === 1 ? ready[0]!.revision : undefined;
+  const to = source.group.latestRevision;
+  const named = Boolean(from && to && !isHash(from) && !isHash(to));
   return (
     <small className="rs-update-route">
-      <span className="rs-version-ref">
-        {ready.length === 1 ? (
-          <code>{shortRevision(ready[0]!.revision ?? ready[0]!.digest)}</code>
-        ) : (
-          countText(ready.length, 'version')
-        )}
-        <ArrowRight size={12} aria-label={t('Latest saved version')} />
-        {source.group.latestRevision && <code>{shortRevision(source.group.latestRevision)}</code>}
-      </span>
+      {named ? (
+        <span className="rs-version-ref">
+          <code>{from}</code>
+          <ArrowRight size={12} aria-label={t('Newest version')} />
+          <code>{to}</code>
+        </span>
+      ) : (
+        ready.length > 1 && <span>{countText(ready.length, 'older version')}</span>
+      )}
       {locations.length > 0 && (
         <span>
           {clients.length <= NAMED_CLIENTS
             ? clientList(locations)
-            : countText(clients.length, 'client')}{' '}
+            : countText(clients.length, 'agent')}{' '}
           · {scopeSummary(locations, projects)}
         </span>
       )}
@@ -286,7 +287,8 @@ export function UpdateAsset({
   onApply,
   onSelect,
   onAuto,
-}: Actions & { asset: AssetUpdates }) {
+  grouped = false,
+}: Actions & { asset: AssetUpdates; grouped?: boolean }) {
   const [open, setOpen] = useState(false);
   const oneSource = asset.sources.length === 1;
   const sourceCount = new Set(asset.sources.flatMap(({ group }) => group.source?.id ?? [])).size;
@@ -318,7 +320,7 @@ export function UpdateAsset({
             <strong>{asset.name}</strong>
             <small>
               {oneSource
-                ? headline(asset.sources[0]!)
+                ? headline(asset.sources[0]!, grouped)
                 : `${countText(sourceCount, 'source')} · ${scopeSummary(locations, projects)}`}
             </small>
             {oneSource && (
@@ -410,7 +412,7 @@ export function UpdateAsset({
                         {t(
                           globalAuto
                             ? 'Automatic updates are on in Settings.'
-                            : 'Automatically update copies that match a saved revision.',
+                            : 'Update this automatically when a newer version arrives.',
                         )}
                       </label>
                     </details>

@@ -92,7 +92,9 @@ export function UpdateComparison({
               <code title={source.latestRevision}>{shortRevision(source.latestRevision)}</code>
             )}
             {source.latestUpdatedAt && (
-              <small>{t('saved {{date}}', { date: formatDay(source.latestUpdatedAt) })}</small>
+              <small>
+                {t('available since {{date}}', { date: formatDay(source.latestUpdatedAt) })}
+              </small>
             )}
           </span>
         </div>
