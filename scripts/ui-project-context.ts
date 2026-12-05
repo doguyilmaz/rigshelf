@@ -140,6 +140,18 @@ try {
     .click();
   await expect(page.locator('.detection-result strong')).toHaveText('other-project');
   await expect(page.locator('.workspace-kit .kit-entry.selected')).toHaveCount(1);
+  await navigateTo(page, 'Library');
+  await page
+    .locator('.rs-asset-item')
+    .filter({ hasText: 'focused-guide' })
+    .locator('.rs-asset')
+    .click();
+  await page
+    .getByRole('button', { name: 'Add focused-guide to the other-project kit', exact: true })
+    .first()
+    .click();
+  await expect(page.locator('.detection-result strong')).toHaveText('other-project');
+  await expect(page.locator('.workspace-kit .kit-entry.selected')).toHaveCount(2);
   expect(data.store.list('approval')).toEqual([]);
   expect(data.store.list('trust')).toEqual([]);
   expect(await Bun.file(join(other, '.rigshelf/kit.json')).exists()).toBe(false);

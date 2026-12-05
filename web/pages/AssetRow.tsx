@@ -24,6 +24,7 @@ import { ClientMark } from '../ClientMark';
 import { clientLabel } from '../client-label';
 import { countText } from '../format';
 import { t } from '../i18n';
+import type { CurrentProject } from '../project-context';
 import { Tooltip } from '../Tooltip';
 
 export const kindLabels: Record<AssetKind, string> = {
@@ -91,6 +92,28 @@ export function where(asset: AssetSummary, projects: ProjectSummary[]): string {
   return t('Library only');
 }
 
+export interface KitTarget {
+  name: string;
+  selected: boolean;
+  add: () => void;
+}
+
+/** The add-to-kit action for a Skill or MCP row while a project is being set up. */
+export function kitTarget(
+  asset: AssetSummary,
+  project?: CurrentProject,
+  add?: (entryId: string) => void,
+): KitTarget | undefined {
+  const entryId = asset.entryId;
+  if (!project || !add || !entryId || (asset.kind !== 'skill' && asset.kind !== 'mcp'))
+    return undefined;
+  return {
+    name: project.name,
+    selected: project.entryIds.includes(entryId),
+    add: () => add(entryId),
+  };
+}
+
 export function AssetRow({
   asset,
   projects,
@@ -114,7 +137,7 @@ export function AssetRow({
   onAsk?: () => void;
   onAddToKit?: () => void;
   /** The project being set up, when this row can join its kit. */
-  project?: { name: string; selected: boolean; add: () => void };
+  project?: KitTarget;
 }): ReactNode {
   const Icon = kindIcons[asset.kind];
   const place = where(asset, projects);

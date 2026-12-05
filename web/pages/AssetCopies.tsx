@@ -5,7 +5,7 @@ import { clientLabel } from '../client-label';
 import { Button, Modal, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
-import { AssetRow, where } from './AssetRow';
+import { AssetRow, type KitTarget, where } from './AssetRow';
 import { shortRevision } from './update-versions';
 import { type MemberCriteria, useAssetMembers } from './useAssetMembers';
 
@@ -18,6 +18,7 @@ export function AssetCopies({
   onInstall,
   onAddToKit,
   onAsk,
+  projectFor,
   subtitle,
 }: {
   family: AssetSummary;
@@ -28,6 +29,7 @@ export function AssetCopies({
   onInstall?: (asset: AssetSummary) => void;
   onAddToKit?: (asset: AssetSummary) => void;
   onAsk?: (asset: AssetSummary) => void;
+  projectFor?: (asset: AssetSummary) => KitTarget | undefined;
   subtitle?: string;
 }): ReactNode {
   const query = useAssetMembers(family.id, criteria);
@@ -118,6 +120,7 @@ export function AssetCopies({
                   onInstall={onInstall && (() => onInstall(member))}
                   onAddToKit={onAddToKit && (() => onAddToKit(member))}
                   onAsk={onAsk && (() => onAsk(member))}
+                  project={projectFor?.(member)}
                 >
                   {places.length > (member.documentId ? 1 : 0) && (
                     <details>

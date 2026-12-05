@@ -15,7 +15,7 @@ import { ModalPresence } from '../ModalPresence';
 import { Select } from '../Select';
 import { AddToKitDialog } from './AddToKitDialog';
 import { AssetCopies } from './AssetCopies';
-import { AssetRow, kindLabels } from './AssetRow';
+import { AssetRow, kindLabels, kitTarget } from './AssetRow';
 import { CopyToProjectDialog, InstallDialog } from './InstallDialog';
 import { UpdatesPanel } from './UpdatesPanel';
 
@@ -418,18 +418,7 @@ export function AssetLibrary(props: ShellProps & { initialProject?: string }): R
                     onInstall={asset.familyId ? undefined : () => setInstalling(asset)}
                     onAsk={asset.familyId ? undefined : () => ask(asset)}
                     onAddToKit={() => setKitting(asset)}
-                    project={
-                      currentProject &&
-                      addToKit &&
-                      asset.entryId &&
-                      (asset.kind === 'skill' || asset.kind === 'mcp')
-                        ? {
-                            name: currentProject.name,
-                            selected: currentProject.entryIds.includes(asset.entryId),
-                            add: () => addToKit(asset.entryId!),
-                          }
-                        : undefined
-                    }
+                    project={kitTarget(asset, currentProject, addToKit)}
                   />
                 ))}
               </ul>
@@ -457,6 +446,7 @@ export function AssetLibrary(props: ShellProps & { initialProject?: string }): R
           onInstall={setInstalling}
           onAddToKit={setKitting}
           onAsk={ask}
+          projectFor={(asset) => kitTarget(asset, currentProject, addToKit)}
         />
       )}
       <DetailPresence>
