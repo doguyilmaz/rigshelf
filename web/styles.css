@@ -1199,11 +1199,35 @@ label {
   border-bottom: 1px solid var(--line);
 }
 .kit-snapshot-choice {
+  min-width: 0;
+  padding: 0 12px 8px 40px;
+  border-bottom: 1px solid var(--line);
+}
+.kit-snapshot-choice[open] {
   display: grid;
   gap: 6px;
-  min-width: 0;
-  padding: 10px 12px 14px;
-  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.kit-snapshot-choice > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.kit-snapshot-choice > summary::-webkit-details-marker {
+  display: none;
+}
+.kit-snapshot-choice > summary code {
+  font-size: 11.5px;
+}
+.kit-snapshot-choice > summary span {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .kit-snapshot-choice small {
   color: var(--muted);

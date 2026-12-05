@@ -169,12 +169,30 @@ function WorkspaceKit({
   inspect: (id: string) => void;
 }) {
   const extra = recommendations.filter((item) => !setup.selected.includes(item.entry.id));
+  const already = entries.filter(
+    (entry) =>
+      recommendations.find((item) => item.entry.id === entry.id)?.reasons[0] === PRESERVED_REASON,
+  ).length;
+  const added = entries.length - already;
   return (
     <section className="workspace-kit" aria-labelledby="project-kit-heading">
       <div className="workspace-section-title">
         <div>
           <h2 id="project-kit-heading">{t('Project kit')}</h2>
-          <p>{t('Only these selected items go into this project’s setup.')}</p>
+          <p>
+            {!entries.length
+              ? t('Only these selected items go into this project’s setup.')
+              : !added
+                ? t('Everything selected is already in this project.')
+                : already
+                  ? t(
+                      '{{added}} new for this project, {{already}} already here. Untick anything you do not want.',
+                      { added, already },
+                    )
+                  : t('{{added}} to add to this project. Untick anything you do not want.', {
+                      added,
+                    })}
+          </p>
         </div>
         <Button variant="secondary" onClick={() => add()}>
           <Plus size={14} />

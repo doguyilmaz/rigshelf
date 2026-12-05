@@ -189,6 +189,7 @@ try {
     'Navigating Library/Settings retains path, requirements, preset, Agents and the exact manually selected snapshot after catalog refresh.',
   );
 
+  await page.getByText('Choose another', { exact: true }).click();
   const snapshots = page.getByLabel('Snapshot for zebra-android-review', { exact: true });
   await snapshots.click();
   await page
@@ -203,6 +204,10 @@ try {
   expect(planRequests.at(-1)?.entryIds).toContain(latest.id);
   expect(planRequests.at(-1)?.entryIds).not.toContain(manual.id);
   await review.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(page.locator('.kit-snapshot-choice > summary')).toContainText(
+    'Using the newest saved version',
+  );
+  await page.getByText('Choose another', { exact: true }).click();
   await snapshots.click();
   await page
     .getByRole('option')

@@ -51,7 +51,7 @@ export function ProjectMaintenance({
           </p>
         </div>
         <Button onClick={onPrepare}>
-          {t('Prepare this project')}
+          {t('Set up this project')}
           <ArrowRight size={14} />
         </Button>
       </div>

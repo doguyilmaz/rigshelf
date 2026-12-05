@@ -197,7 +197,7 @@ function ProjectDetail({
           </Button>
           {view === 'files' && (
             <Button variant="secondary" onClick={() => navigate('setup', project.path)}>
-              {t('Prepare this project')}
+              {t('Set up this project')}
               <ArrowRight size={14} />
             </Button>
           )}

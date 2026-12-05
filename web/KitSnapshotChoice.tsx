@@ -25,8 +25,14 @@ export function KitSnapshotChoice({
     )
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   if (versions.length < 2) return null;
+  const newest = versions[0]!.id === entry.id;
   return (
-    <div className="kit-snapshot-choice">
+    <details className="kit-snapshot-choice">
+      <summary>
+        {t(newest ? 'Using the newest saved version' : 'Using an older saved version')}
+        <code>{entry.digest.slice(0, 10)}</code>
+        <span>{t('Choose another')}</span>
+      </summary>
       <label className="field-label" htmlFor={id}>
         {t('Snapshot for {{name}}', { name: entry.name })}
       </label>
@@ -48,6 +54,6 @@ export function KitSnapshotChoice({
           'Choose a saved Snapshot, then Review setup to inspect the file differences. No project files change here.',
         )}
       </small>
-    </div>
+    </details>
   );
 }

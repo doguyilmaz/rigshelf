@@ -147,6 +147,18 @@ export function PlanReview({
           }}
         />
       )}
+      {plan.status === 'planned' && plan.changes.length > 0 && (
+        <p className="plan-summary">
+          {t(
+            '{{added}} files added, {{modified}} changed, {{removed}} removed. Nothing is written until you apply, and Activity can roll it back.',
+            {
+              added: plan.changes.filter((item) => item.operation === 'create').length,
+              modified: plan.changes.filter((item) => item.operation === 'modify').length,
+              removed: plan.changes.filter((item) => item.operation === 'remove').length,
+            },
+          )}
+        </p>
+      )}
       <details className="plan-file-review" open={plan.status !== 'applied'}>
         <summary>{t('Inspect file changes')}</summary>
         <div className="plan-layout">

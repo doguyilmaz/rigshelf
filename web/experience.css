@@ -1336,6 +1336,13 @@ textarea {
   flex-wrap: wrap;
   gap: 8px;
 }
+.plan-summary {
+  max-width: 72ch;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
 .plan-file-review > summary {
   cursor: pointer;
   font-size: 13px;
