@@ -18,7 +18,7 @@ export function useUpdateDiff(install: InstallStatus, source: SourceGroup) {
 const fileStates = {
   changed: 'changed',
   added: 'new file',
-  removed: 'Removed',
+  removed: 'removed',
 } as const;
 
 function FileItem({ file }: { file: UpdateDiff['files'][number] }) {

@@ -78,6 +78,7 @@ export function Inbox(props: ShellProps): ReactNode {
   const [open, setOpen] = useState<AssetSummary>();
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [allRemoved, setAllRemoved] = useState(false);
   const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => call('GET /api/v2/inbox') });
   const reports = useQuery({
     queryKey: ['reports'],
@@ -222,12 +223,19 @@ export function Inbox(props: ShellProps): ReactNode {
                 {t('No longer found')} <small>{data.counts.removed}</small>
               </h2>
               <ul className="rs-plain-list">
-                {data.removed.map((item) => (
+                {(allRemoved ? data.removed : data.removed.slice(0, PREVIEW)).map((item) => (
                   <li key={item.id}>
                     {item.name} <small>{t(kindNames[item.kind])}</small>
                   </li>
                 ))}
               </ul>
+              {data.removed.length > PREVIEW && (
+                <Button variant="ghost" onClick={() => setAllRemoved(!allRemoved)}>
+                  {allRemoved
+                    ? t('Show fewer')
+                    : t('Show all {{count}}', { count: data.removed.length })}
+                </Button>
+              )}
             </section>
           )}
         </>
