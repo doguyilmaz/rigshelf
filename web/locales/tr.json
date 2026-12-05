@@ -1786,5 +1786,6 @@
   "Set up this project": "Bu projeyi kur",
   "removed": "kaldırıldı",
   "Add {{name}} to the {{project}} kit": "{{name}} öğesini {{project}} kitine ekle",
-  "Add to the {{project}} kit": "{{project}} kitine ekle"
+  "Add to the {{project}} kit": "{{project}} kitine ekle",
+  "Workbench refreshed": "Çalışma alanı yenilendi"
 }

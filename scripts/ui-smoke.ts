@@ -57,6 +57,8 @@ try {
   const agents = await Bun.file(join(data.project, 'AGENTS.md')).text();
   if (!agents.includes('Preserve this team guidance.') || !agents.includes('Active kit'))
     throw new Error('Setup failed to preserve/add guidance.');
+  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
+  await page.getByText('Workbench refreshed', { exact: true }).waitFor();
   const accessibility: Record<string, unknown> = {};
   for (const [nav, hash, heading] of [
     ['Library', 'library', 'Library'],
@@ -89,6 +91,16 @@ try {
     () => document.documentElement.scrollWidth > window.innerWidth,
   );
   if (overflow) throw new Error('Mobile layout overflows horizontally.');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const bar = page.locator('.rs-sidebar');
+    const setup = await bar
+      .getByRole('link', { name: 'Set up a project', exact: true })
+      .boundingBox();
+    const settings = await bar.getByRole('link', { name: 'Settings', exact: true }).boundingBox();
+    if (!setup || !settings || settings.x + settings.width > width)
+      throw new Error(`Compact navigation hides setup or settings at ${width}px.`);
+  }
   await Bun.write(
     join(directory, 'ui-report.json'),
     JSON.stringify({ errors, accessibility, overflow }, null, 2),

@@ -394,6 +394,11 @@ function App(): ReactNode {
         navigate={navigate}
         onSearch={() => setPalette(true)}
         onGuide={() => setOnboarding('guide')}
+        onRefresh={() =>
+          void refresh()
+            .then(() => notify(t('Workbench refreshed')))
+            .catch((failure) => notify(failure.message, true))
+        }
       />
       <div className="main-shell">
         <BuildUpdate />

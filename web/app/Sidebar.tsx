@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Moon,
   Plus,
+  RefreshCw,
   Search,
   Settings2,
   Shapes,
@@ -58,12 +59,14 @@ export function Sidebar({
   navigate,
   onSearch,
   onGuide,
+  onRefresh,
   remote,
 }: {
   page: Page;
   navigate: (page: Page) => void;
   onSearch: () => void;
   onGuide: () => void;
+  onRefresh: () => void;
   remote?: string;
 }): ReactNode {
   const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => call('GET /api/v2/inbox') });
@@ -130,6 +133,15 @@ export function Sidebar({
       </nav>
       <div className="rs-sidebar-foot">
         {link({ id: 'settings', name: 'Settings', icon: Settings2 })}
+        <button
+          type="button"
+          className="rs-icon-button rs-refresh"
+          aria-label={t('Refresh workbench')}
+          title={t('Refresh workbench')}
+          onClick={onRefresh}
+        >
+          <RefreshCw size={16} />
+        </button>
         <button
           type="button"
           className="rs-icon-button"

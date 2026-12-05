@@ -596,9 +596,14 @@ body {
   .rs-brand span,
   .rs-search-trigger span,
   .rs-search-trigger kbd,
-  .rs-nav-secondary,
+  .rs-nav-secondary > :not([href="#setup"]),
   .rs-nav-link span:not(.rs-nav-count) {
     display: none;
+  }
+  .rs-nav-secondary {
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
   .rs-search-trigger {
     margin: 0;
@@ -630,6 +635,9 @@ body {
     width: 34px;
     height: 34px;
     flex: none;
+  }
+  .rs-sidebar-foot .rs-refresh {
+    display: none;
   }
   .rs-shell .main-shell main {
     padding: 20px 16px 48px;
@@ -683,6 +691,11 @@ body {
     height: 32px;
     min-height: 32px;
     padding: 0;
+  }
+}
+@media (max-width: 360px) {
+  .rs-sidebar-foot .rs-icon-button {
+    display: none;
   }
 }
 @media (max-width: 560px) {

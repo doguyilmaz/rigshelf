@@ -1786,5 +1786,6 @@
   "Set up this project": "Set up this project",
   "removed": "removed",
   "Add {{name}} to the {{project}} kit": "Add {{name}} to the {{project}} kit",
-  "Add to the {{project}} kit": "Add to the {{project}} kit"
+  "Add to the {{project}} kit": "Add to the {{project}} kit",
+  "Workbench refreshed": "Workbench refreshed"
 }
