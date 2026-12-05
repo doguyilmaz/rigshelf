@@ -27,7 +27,7 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 
 ## What you can do
 
-- **Inbox.** See what changed since your last visit and which Skills have updates. Each Skill shows its installed versions and the clients that use them. Update all eligible folders together, or compare and replace a particular folder. Each update can be undone.
+- **Inbox.** See what changed since your last visit and which Skills have updates. Each update names its source, the installed and newer revision, where it is installed and what changes. Update all unchanged copies together, or compare and replace an edited one. Each update can be undone.
 - **Library.** Browse by category or source, then filter by type, project or client. An Agent installed across several projects appears once. Open its row to see which locations share the same content and select the copy to edit. Skills also keep their saved Snapshots and installation locations.
 - **Add from a link.** Paste GitHub or skills.sh links, an X post, an awesome list, `bunx skills add …`, or just a name like `figma mcp`. Rigshelf finds the repositories, Skills and MCP servers behind them and imports what you pick.
 - **Kits.** Save the Skills and MCP servers you use together. If a Skill has several revisions or comes from multiple sources, select the exact Snapshot to pin to the kit.

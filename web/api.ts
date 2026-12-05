@@ -106,5 +106,7 @@ export const formatDate = (date: string | undefined): string =>
         minute: '2-digit',
       })
     : t('Not checked');
+export const formatDay = (date: string): string =>
+  new Date(date).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' });
 export const shortPath = (path: string): string =>
   path.replace(/^\/Users\/[^/]+|^\/home\/[^/]+/, '~');

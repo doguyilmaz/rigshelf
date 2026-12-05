@@ -249,8 +249,8 @@ try {
           await expect(dialog.getByText(`+ ${newLine}`, { exact: true })).toBeVisible();
           await captureDialog(page, dialog, 'diff');
 
-          await dialog.getByRole('button', { name: 'Update this folder', exact: true }).click();
-          const receipt = updates.getByRole('status').filter({ hasText: 'Updated 1 folder.' });
+          await dialog.getByRole('button', { name: 'Update this copy', exact: true }).click();
+          const receipt = updates.getByRole('status').filter({ hasText: 'Updated 1 copy.' });
           await expect(receipt).toBeVisible();
           await assertBytes(updatePath, newer.body);
           await receipt.getByRole('button', { name: 'Undo', exact: true }).click();

@@ -16,14 +16,16 @@ import {
 import { useState } from 'react';
 import type { InstallStatus } from '../../src/api/schemas';
 import type { ProjectSummary } from '../../src/core/workbench-state';
-import { shortPath } from '../api';
+import { formatDay, shortPath } from '../api';
 import { ClientGroup, ClientMark } from '../ClientMark';
 import { clientLabel } from '../client-label';
 import { Button } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
+import { UpdatePreview } from './UpdateChanges';
 import {
   type AssetUpdates,
+  clientList,
   eligibleFolders,
   type InstalledVersion,
   locationScope,
@@ -32,46 +34,56 @@ import {
   type UpdateSelection,
 } from './update-versions';
 
-const versionStates = {
-  update: { label: 'Update available', icon: ArrowDownToLine },
-  edited: { label: 'Local version', icon: GitFork },
-  unknown: { label: 'Source unconfirmed', icon: CircleHelp },
-  conflict: { label: 'Scan needed', icon: TriangleAlert },
-  mixed: { label: 'Review version', icon: GitFork },
-  current: { label: 'Up to date', icon: Check },
+const NAMED_CLIENTS = 3;
+
+const outcomes = {
+  update: {
+    label: 'Will update',
+    icon: ArrowDownToLine,
+    note: 'An unchanged copy of an older version. Updating replaces it, and you can undo right after.',
+  },
+  edited: {
+    label: 'Edited here, kept as is',
+    icon: GitFork,
+    note: 'This copy was changed on this machine, so updates skip it.',
+  },
+  unknown: {
+    label: 'Not confirmed, kept as is',
+    icon: CircleHelp,
+    note: 'It has the same name, but nothing links this copy to that source, so updates skip it.',
+  },
+  conflict: {
+    label: 'Changed since the last scan',
+    icon: TriangleAlert,
+    note: 'Scan again to verify this folder before updating.',
+  },
+  current: {
+    label: 'Up to date',
+    icon: Check,
+    note: 'Already on the newest saved version.',
+  },
 };
 
-function versionNote(state: InstalledVersion['state'], canCompare: boolean): string {
-  switch (state) {
-    case 'update':
-      return 'Matches an earlier saved revision with no local edits.';
-    case 'edited':
-      return canCompare
-        ? 'Edited locally — automatic updates skip this copy; click Compare to inspect differences before replacing.'
-        : 'Edited locally — automatic updates skip this copy.';
-    case 'unknown':
-      return canCompare
-        ? 'Found on disk with the same name, not linked to a verified source — click Compare before replacing.'
-        : 'Found on disk without a verified upstream source.';
-    case 'conflict':
-      return 'Scan again to verify this folder before updating.';
-    case 'mixed':
-      return 'Copies in this group have different states — expand folders to review each copy.';
-    case 'current':
-      return 'Matches the latest saved revision from this source.';
-  }
+function Clients({ locations }: { locations: readonly InstallStatus[] }) {
+  const ids = [...new Set(locations.map((location) => location.provider))];
+  return (
+    <>
+      <ClientGroup clients={ids} />
+      {ids.length <= NAMED_CLIENTS && (
+        <span className="rs-client-names">{clientList(locations)}</span>
+      )}
+    </>
+  );
 }
 
 function VersionRow({
   version,
   projects,
-  singleScope,
   onCompare,
   latestRevision,
 }: {
   version: InstalledVersion;
   projects: ProjectSummary[];
-  singleScope: boolean;
   onCompare?: () => void;
   latestRevision?: string;
 }) {
@@ -83,28 +95,36 @@ function VersionRow({
     scoped.push(location);
     scopes.set(location.projectId, scoped);
   }
-  const { icon: Icon, label } = versionStates[version.state];
-  const explain = versionNote(version.state, Boolean(onCompare));
+  const { icon: Icon, label, note } = outcomes[version.state];
   const ref = version.revision ?? version.digest;
+  const comparable = version.state === 'edited' || version.state === 'unknown';
   return (
     <li className="rs-version-row" data-state={version.state}>
       <div className="rs-version-line">
         <Icon size={16} className="rs-version-symbol" aria-hidden />
         <div className="rs-version-info">
           <div className="rs-version-title">
-            <strong>{t(label)}</strong> <code title={ref}>{shortRevision(ref)}</code>
-            {version.state === 'update' && latestRevision && (
-              <>
-                <ArrowRight size={12} aria-label={t('Latest saved version')} />
-                <code title={latestRevision}>{shortRevision(latestRevision)}</code>
-              </>
-            )}
+            <strong>{t(label)}</strong>
+            <span className="rs-version-ref">
+              <code title={ref}>{shortRevision(ref)}</code>
+              {version.state === 'update' && latestRevision && (
+                <>
+                  <ArrowRight size={12} aria-label={t('Latest saved version')} />
+                  <code title={latestRevision}>{shortRevision(latestRevision)}</code>
+                </>
+              )}
+            </span>
           </div>
-          <p className="rs-version-note">{t(explain)}</p>
+          <p className="rs-version-note">
+            {t(note)}
+            {comparable &&
+              onCompare &&
+              ` ${t('Compare to see how it differs before replacing it.')}`}
+          </p>
           {Array.from(scopes, ([key, scoped]) => (
             <div key={key ?? ''} className="rs-version-clients">
-              {!singleScope && <b>{locationScope(scoped[0]!, projects)} · </b>}
-              <ClientGroup clients={scoped.map((location) => location.provider)} />
+              <b>{locationScope(scoped[0]!, projects)}</b>
+              <Clients locations={scoped} />
             </div>
           ))}
           <button
@@ -133,7 +153,6 @@ function VersionRow({
               <div>
                 <Folder size={14} aria-hidden />
                 <code>{shortPath(folder.path)}</code>
-                {version.state === 'mixed' && <span>{t(versionStates[folder.state].label)}</span>}
               </div>
               {folder.locations.map((location) => (
                 <div className="rs-client-path" key={location.path}>
@@ -165,12 +184,95 @@ interface Actions {
   onAuto: (key: string, enabled: boolean) => void;
 }
 
-function sourceLabel(source: SourceVersions) {
+function sourceName(source: SourceVersions) {
+  return source.group.source?.name ?? t('Unknown source');
+}
+
+/** One sentence for why this asset is listed. */
+function headline(source: SourceVersions): string {
   const name = source.group.source?.name;
-  if (!name) return t('Unknown source');
-  return source.versions.every((version) => version.state === 'unknown')
-    ? t('Compare with {{source}}', { source: name })
-    : name;
+  if (!name) return t('No known source for this copy');
+  const states = new Set(source.versions.map((version) => version.state));
+  if (states.has('update')) {
+    const saved = source.group.latestUpdatedAt;
+    return [
+      t('New version from {{source}}', { source: name }),
+      saved && t('saved {{date}}', { date: formatDay(saved) }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  if (states.has('edited'))
+    return t('Edited on this machine, differs from {{source}}', { source: name });
+  if (states.has('unknown'))
+    return t('Same name as an item in {{source}}, not confirmed', { source: name });
+  if (states.has('conflict')) return t('Changed since the last scan');
+  return t('Up to date with {{source}}', { source: name });
+}
+
+function scopeSummary(locations: readonly InstallStatus[], projects: ProjectSummary[]) {
+  const projectIds = new Set(
+    locations.filter((item) => item.scope === 'project').map((item) => item.projectId),
+  );
+  return [
+    locations.some((item) => item.scope === 'global') ? t('Global') : '',
+    projectIds.size === 1
+      ? locationScope(locations.find((item) => item.scope === 'project')!, projects)
+      : projectIds.size
+        ? countText(projectIds.size, 'project')
+        : '',
+  ]
+    .filter(Boolean)
+    .join(' + ');
+}
+
+/** From which version to which, and where, for the copies an update would replace. */
+function Route({
+  source,
+  projects,
+  projectId,
+}: {
+  source: SourceVersions;
+  projects: ProjectSummary[];
+  projectId?: string;
+}) {
+  const ready = source.versions.filter((version) => version.state === 'update');
+  if (!ready.length) return null;
+  const locations = ready
+    .flatMap((version) => version.folders.flatMap((folder) => folder.locations))
+    .filter((location) => !projectId || location.projectId === projectId);
+  const kept = source.versions
+    .filter((version) => version.state !== 'update' && version.state !== 'current')
+    .reduce((sum, version) => sum + version.folders.length, 0);
+  const clients = [...new Set(locations.map((location) => location.provider))];
+  return (
+    <small className="rs-update-route">
+      <span className="rs-version-ref">
+        {ready.length === 1 ? (
+          <code>{shortRevision(ready[0]!.revision ?? ready[0]!.digest)}</code>
+        ) : (
+          countText(ready.length, 'version')
+        )}
+        <ArrowRight size={12} aria-label={t('Latest saved version')} />
+        {source.group.latestRevision && <code>{shortRevision(source.group.latestRevision)}</code>}
+      </span>
+      {locations.length > 0 && (
+        <span>
+          {clients.length <= NAMED_CLIENTS
+            ? clientList(locations)
+            : countText(clients.length, 'client')}{' '}
+          · {scopeSummary(locations, projects)}
+        </span>
+      )}
+      {kept > 0 && (
+        <span>
+          {t(kept === 1 ? '1 other copy kept as is' : '{{count}} other copies kept as is', {
+            count: kept,
+          })}
+        </span>
+      )}
+    </small>
+  );
 }
 
 export function UpdateAsset({
@@ -189,29 +291,13 @@ export function UpdateAsset({
   const oneSource = asset.sources.length === 1;
   const sourceCount = new Set(asset.sources.flatMap(({ group }) => group.source?.id ?? [])).size;
   const locations = asset.sources.flatMap(({ group }) => group.installs);
-  const projectIds = new Set(
-    locations.filter((item) => item.scope === 'project').map((item) => item.projectId),
-  );
-  const global = locations.some((item) => item.scope === 'global');
-  const singleScope = Number(global) + projectIds.size === 1;
-  const versions = new Set(locations.map((item) => item.digest)).size;
-  const scope = [
-    global ? t('Global') : '',
-    projectIds.size === 1
-      ? locationScope(locations.find((item) => item.scope === 'project')!, projects)
-      : projectIds.size
-        ? countText(projectIds.size, 'project')
-        : '',
-  ]
-    .filter(Boolean)
-    .join(' + ');
   const Icon = asset.kind === 'skill' ? BookOpenText : Plug;
   const updateButton = (sources: SourceVersions[]) => {
     const ready = eligibleFolders(sources, projectId);
     return (
       ready.count > 0 && (
         <Button variant="secondary" disabled={busy} onClick={() => onApply(ready.paths)}>
-          {t('Update {{folders}}', { folders: countText(ready.count, 'folder') })}
+          {ready.count === 1 ? t('Update') : t('Update {{count}} copies', { count: ready.count })}
         </Button>
       )
     );
@@ -231,9 +317,13 @@ export function UpdateAsset({
           <span className="rs-update-identity">
             <strong>{asset.name}</strong>
             <small>
-              {oneSource ? sourceLabel(asset.sources[0]!) : countText(sourceCount, 'source')} ·{' '}
-              {scope} · {countText(versions, 'version')}
+              {oneSource
+                ? headline(asset.sources[0]!)
+                : `${countText(sourceCount, 'source')} · ${scopeSummary(locations, projects)}`}
             </small>
+            {oneSource && (
+              <Route source={asset.sources[0]!} projects={projects} projectId={projectId} />
+            )}
           </span>
           <ChevronDown className="rs-disclosure" size={16} aria-hidden />
         </button>
@@ -241,73 +331,94 @@ export function UpdateAsset({
       </div>
       {open && (
         <div className="rs-update-body">
-          {asset.sources.map((source) => (
-            <section className="rs-update-source-section" key={source.group.key}>
-              {!oneSource && (
-                <div className="rs-update-source-head">
-                  <strong>{sourceLabel(source)}</strong>
-                  {updateButton([source])}
+          {asset.sources.map((source) => {
+            const preview =
+              asset.kind === 'skill' && source.group.latestId
+                ? source.versions
+                    .filter((version) => version.state === 'update')
+                    .flatMap((version) => version.folders.flatMap((folder) => folder.locations))
+                    .find((location) => !projectId || location.projectId === projectId)
+                : undefined;
+            return (
+              <section className="rs-update-source-section" key={source.group.key}>
+                {!oneSource && (
+                  <div className="rs-update-source-head">
+                    <span className="rs-update-identity">
+                      <strong>{sourceName(source)}</strong>
+                      <small>{headline(source)}</small>
+                      <Route source={source} projects={projects} projectId={projectId} />
+                    </span>
+                    {updateButton([source])}
+                  </div>
+                )}
+                {preview && (
+                  <div className="rs-update-part">
+                    <h3>{t('What changes')}</h3>
+                    <UpdatePreview install={preview} source={source.group} />
+                  </div>
+                )}
+                <div className="rs-update-part">
+                  <h3>{t('Copies on this machine')}</h3>
+                  <ul className="rs-update-versions">
+                    {source.versions.map((version) => {
+                      const comparable = version.folders.filter(
+                        (folder) => folder.state !== 'current' && folder.state !== 'conflict',
+                      );
+                      return (
+                        <VersionRow
+                          key={`${version.state}:${version.digest}`}
+                          version={version}
+                          projects={projects}
+                          latestRevision={source.group.latestRevision}
+                          onCompare={
+                            asset.kind === 'skill' && source.group.latestId && comparable.length > 0
+                              ? () =>
+                                  onSelect({
+                                    source: source.group,
+                                    version: { ...version, folders: comparable },
+                                  })
+                              : undefined
+                          }
+                        />
+                      );
+                    })}
+                  </ul>
                 </div>
-              )}
-              <ul className="rs-update-versions">
-                {source.versions.map((version) => {
-                  const comparable = version.folders.filter(
-                    (folder) => folder.state !== 'current' && folder.state !== 'conflict',
-                  );
-                  return (
-                    <VersionRow
-                      key={version.digest}
-                      version={version}
-                      projects={projects}
-                      singleScope={singleScope}
-                      latestRevision={source.group.latestRevision}
-                      onCompare={
-                        asset.kind === 'skill' && source.group.latestId && comparable.length > 0
-                          ? () =>
-                              onSelect({
-                                source: source.group,
-                                version: { ...version, folders: comparable },
-                              })
-                          : undefined
-                      }
-                    />
-                  );
-                })}
-              </ul>
-              {asset.kind === 'mcp' ? (
-                <a href="#setup" className="rs-update-setup">
-                  {t('Update MCP through project setup')}
-                </a>
-              ) : (
-                source.versions.some(
-                  (version) =>
-                    version.state === 'update' ||
-                    version.state === 'edited' ||
-                    version.state === 'current',
-                ) && (
-                  <details className="rs-update-options">
-                    <summary>
-                      <Settings2 size={13} aria-hidden />
-                      {t('Update settings')}
-                    </summary>
-                    <label className="rs-check">
-                      <input
-                        type="checkbox"
-                        checked={globalAuto || autoKeys.includes(source.group.key)}
-                        disabled={globalAuto || savingPolicy}
-                        onChange={(event) => onAuto(source.group.key, event.target.checked)}
-                      />
-                      {t(
-                        globalAuto
-                          ? 'Automatic updates are on in Settings.'
-                          : 'Automatically update copies that match a saved revision.',
-                      )}
-                    </label>
-                  </details>
-                )
-              )}
-            </section>
-          ))}
+                {asset.kind === 'mcp' ? (
+                  <a href="#setup" className="rs-update-setup">
+                    {t('Update MCP through project setup')}
+                  </a>
+                ) : (
+                  source.versions.some(
+                    (version) =>
+                      version.state === 'update' ||
+                      version.state === 'edited' ||
+                      version.state === 'current',
+                  ) && (
+                    <details className="rs-update-options">
+                      <summary>
+                        <Settings2 size={13} aria-hidden />
+                        {t('Update settings')}
+                      </summary>
+                      <label className="rs-check">
+                        <input
+                          type="checkbox"
+                          checked={globalAuto || autoKeys.includes(source.group.key)}
+                          disabled={globalAuto || savingPolicy}
+                          onChange={(event) => onAuto(source.group.key, event.target.checked)}
+                        />
+                        {t(
+                          globalAuto
+                            ? 'Automatic updates are on in Settings.'
+                            : 'Automatically update copies that match a saved revision.',
+                        )}
+                      </label>
+                    </details>
+                  )
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
     </li>

@@ -1,14 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import type { ApplyUpdates } from '../../src/api/schemas';
 import type { ProjectSummary } from '../../src/core/workbench-state';
-import { shortPath } from '../api';
-import { call } from '../app/client';
+import { formatDay, shortPath } from '../api';
 import { Button, Modal, Spinner } from '../components';
-import { DiffHunks } from '../DiffHunks';
 import { t } from '../i18n';
 import { Select } from '../Select';
+import { ChangeSummary, InstructionDiff, useUpdateDiff } from './UpdateChanges';
 import {
   clientList,
   locationScope,
@@ -51,10 +49,7 @@ export function UpdateComparison({
   });
   const labelCounts = new Map<string, number>();
   for (const item of options) labelCounts.set(item.label, (labelCounts.get(item.label) ?? 0) + 1);
-  const diff = useQuery({
-    queryKey: ['update-diff', selected.path, selected.entryId, source.latestId, source.key],
-    queryFn: ({ signal }) => call('GET /api/v2/updates/diff', { path: selected.path }, { signal }),
-  });
+  const diff = useUpdateDiff(selected, source);
   const data = diff.data;
   const matchesSelection =
     data?.installedId === selected.entryId &&
@@ -91,9 +86,13 @@ export function UpdateComparison({
           <span>
             {t('Installed version')}{' '}
             <code>{shortRevision(version.revision ?? version.digest)}</code>
-            <ArrowRight size={13} aria-hidden /> {source.source?.name}
+            <ArrowRight size={13} aria-hidden />{' '}
+            {t('Newest from {{source}}', { source: source.source?.name ?? '' })}
             {source.latestRevision && (
               <code title={source.latestRevision}>{shortRevision(source.latestRevision)}</code>
+            )}
+            {source.latestUpdatedAt && (
+              <small>{t('saved {{date}}', { date: formatDay(source.latestUpdatedAt) })}</small>
             )}
           </span>
         </div>
@@ -115,39 +114,12 @@ export function UpdateComparison({
           <p role="alert">{t('This selection changed. Reopen the comparison.')}</p>
         ) : (
           <>
-            <ul className="rs-diff-files">
-              {data.files
-                .filter((file) => file.status !== 'same')
-                .map((file) => (
-                  <li key={file.file}>
-                    <code>{file.file}</code>{' '}
-                    <small>
-                      {t(
-                        file.status === 'added'
-                          ? 'new file'
-                          : file.status === 'removed'
-                            ? 'Removed'
-                            : 'changed',
-                      )}
-                    </small>
-                  </li>
-                ))}
-            </ul>
-            {data.hunks.length ? (
-              <DiffHunks hunks={data.hunks} />
-            ) : (
-              <p className="rs-muted">
-                {t(
-                  data.files.some((file) => file.status !== 'same')
-                    ? 'SKILL.md is the same; only supporting files differ.'
-                    : 'The files are identical.',
-                )}
-              </p>
-            )}
+            <ChangeSummary files={data.files} />
+            <InstructionDiff diff={data} />
             {data.state === 'unknown' && (
               <p>
                 {t(
-                  'Only the name matches this source. Replacing this folder uses the version shown above.',
+                  'Only the name matches this source. Replacing this copy uses the version shown above.',
                 )}
               </p>
             )}
@@ -171,7 +143,7 @@ export function UpdateComparison({
                   })
                 }
               >
-                {t(data.state === 'update' ? 'Update this folder' : 'Replace this folder')}
+                {t(data.state === 'update' ? 'Update this copy' : 'Replace this copy')}
               </Button>
             </div>
           </>

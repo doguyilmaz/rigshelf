@@ -94,19 +94,25 @@ try {
       const card = updates.locator('.rs-update');
       await expect(card).toHaveCount(1);
       const header = card.getByRole('button', { name: /agents-sdk/ });
-      await expect(header).toContainText('example/guides');
-      await expect(header).toContainText('2 versions');
+      await expect(header).toContainText('New version from example/guides');
+      await expect(header).toContainText('v1.0.0');
+      await expect(header).toContainText('v1.1.0');
+      await expect(header).toContainText('Shared agent folder · Global');
+      await expect(header).toContainText('2 other copies kept as is');
       await expect(header).toHaveAttribute('aria-expanded', 'false');
       await header.click();
+      await expect(card.getByText('1 file is affected')).toBeVisible();
+      await expect(card.getByText('− Read the original guide.')).toBeVisible();
+      await expect(card.getByText('+ Read the revised guide.')).toBeVisible();
       const versions = card.locator('.rs-version-row');
       await expect(versions).toHaveCount(2);
       await expect(card.getByRole('button', { name: 'Compare', exact: true })).toHaveCount(2);
-      await expect(card).not.toContainText('/skills/');
+      await expect(card.locator('.rs-update-versions')).not.toContainText('/skills/');
       await expect(card.getByRole('checkbox')).toHaveCount(0);
-      const ready = versions.filter({ hasText: 'Update available' });
+      const ready = versions.filter({ hasText: 'Will update' });
       await expect(ready).toContainText('v1.0.0');
       await expect(ready).toContainText('Shared agent folder');
-      const review = versions.filter({ hasText: 'Source unconfirmed' });
+      const review = versions.filter({ hasText: 'Not confirmed, kept as is' });
       for (const client of [
         'Claude Code',
         'Codex',
@@ -151,8 +157,8 @@ try {
       await picker.click();
       await dialog.getByRole('option', { name: 'Global · Codex', exact: true }).click();
       await expect(picker).toContainText('Codex');
-      await dialog.getByRole('button', { name: 'Replace this folder' }).click();
-      const receipt = updates.getByRole('status').filter({ hasText: 'Updated 1 folder.' });
+      await dialog.getByRole('button', { name: 'Replace this copy' }).click();
+      const receipt = updates.getByRole('status').filter({ hasText: 'Updated 1 copy.' });
       await expect(receipt).toBeVisible();
       expect(await content(codex)).toBe(latest);
       expect(await content(claude)).toBe(local);
@@ -160,7 +166,7 @@ try {
       await receipt.getByRole('button', { name: 'Undo' }).click();
       await expect.poll(() => content(codex)).toBe(local);
 
-      await card.getByRole('button', { name: 'Update 1 folder', exact: true }).click();
+      await card.getByRole('button', { name: 'Update', exact: true }).click();
       await expect(receipt).toBeVisible();
       expect(await content(shared)).toBe(latest);
       expect(await content(codex)).toBe(local);
@@ -225,7 +231,7 @@ try {
         .filter({ hasText: 'example/alternate' });
       await expect(otherSource).toContainText('OpenCode');
       await expect(card.getByText('Unknown source', { exact: true })).toBeVisible();
-      await otherSource.getByRole('button', { name: 'Update 1 folder', exact: true }).click();
+      await otherSource.getByRole('button', { name: 'Update', exact: true }).click();
       await expect(receipt).toBeVisible();
       expect(await content(alternateInstall)).toBe(forkLatest);
       expect(await content(shared)).toBe(installed);
@@ -243,9 +249,7 @@ try {
       );
       await page.reload();
       await expect(updates.getByRole('alert')).toContainText('Restart Rigshelf');
-      await expect(
-        updates.getByRole('button', { name: 'Update 1 folder', exact: true }),
-      ).toHaveCount(0);
+      await expect(updates.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

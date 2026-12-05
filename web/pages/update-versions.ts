@@ -9,8 +9,9 @@ export interface VersionFolder {
   state: InstallStatus['state'] | 'conflict';
   locations: InstallStatus[];
 }
+/** Copies that share one installed version and one outcome. */
 export interface InstalledVersion {
-  state: VersionFolder['state'] | 'mixed';
+  state: VersionFolder['state'];
   digest: string;
   revision?: string;
   folders: VersionFolder[];
@@ -26,21 +27,21 @@ export interface AssetUpdates {
   sources: SourceVersions[];
 }
 
-const priority = { update: 0, mixed: 1, edited: 2, unknown: 3, conflict: 4, current: 5 };
+const priority = { update: 0, edited: 1, unknown: 2, conflict: 3, current: 4 };
 
 function installedVersions(group: SourceGroup): InstalledVersion[] {
   const versions = new Map<string, InstalledVersion>();
   const folders = new Map<string, VersionFolder>();
   for (const install of group.installs) {
     const state = install.conflicting ? 'conflict' : install.state;
-    let version = versions.get(install.digest);
+    const versionKey = JSON.stringify([state, install.digest]);
+    let version = versions.get(versionKey);
     if (!version) {
       version = { state, digest: install.digest, revision: install.revision, folders: [] };
-      versions.set(install.digest, version);
+      versions.set(versionKey, version);
     }
-    if (version.state !== state) version.state = 'mixed';
     const path = install.folder ?? install.path;
-    const folderKey = JSON.stringify([install.digest, path]);
+    const folderKey = JSON.stringify([versionKey, path]);
     let folder = folders.get(folderKey);
     if (!folder) {
       folder = { path, state, locations: [] };
@@ -127,7 +128,7 @@ export function clientList(locations: readonly InstallStatus[]) {
 }
 
 export function shortRevision(ref: string) {
-  return /^[\da-f]{12,}$/i.test(ref) ? ref.slice(0, 8) : ref;
+  return /^[\da-f]{9,}$/i.test(ref) ? ref.slice(0, 8) : ref;
 }
 
 export interface UpdateSelection {
