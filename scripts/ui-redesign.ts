@@ -57,6 +57,22 @@ try {
   await page.goto(server.accessUrl);
   await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
   await expect(sidebar.locator('a[href="#inbox"]')).toHaveAttribute('aria-current', 'page');
+  const welcome = page.getByRole('region', { name: 'Start here' });
+  for (const action of ['Scan this machine', 'Add from a link', 'Set up a project'])
+    await expect(welcome.getByRole('button', { name: action })).toBeVisible();
+  await expect(page.locator('.rs-quick-actions')).toHaveCount(0);
+  await expect(page.getByText('Nothing new since your last visit.')).toHaveCount(0);
+  await expect(page).toHaveURL(/#inbox$/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+  await expect(welcome).toBeVisible();
+  await scan(data.store, {
+    roots: [...new Set(copies.map(([project]) => project))],
+    globals: false,
+    home: data.home,
+  });
+  await page.reload();
+  await expect(welcome).toHaveCount(0);
   for (const action of [
     'Add from a link',
     'Scan this machine',
@@ -66,19 +82,9 @@ try {
     await expect(
       page.locator('.rs-quick-actions').getByRole('button', { name: action }),
     ).toBeVisible();
-  await expect(page).toHaveURL(/#inbox$/);
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
-  await expect(page.getByText('Nothing new since your last visit.')).toBeVisible();
-  await scan(data.store, {
-    roots: [...new Set(copies.map(([project]) => project))],
-    globals: false,
-    home: data.home,
-  });
-  await page.reload();
   const inboxRow = page.locator('.rs-inbox .rs-asset').filter({ hasText: sharedName });
   await expect(inboxRow).toHaveCount(1);
-  await expect(inboxRow).toContainText('22 locations');
+  await expect(inboxRow).toContainText('22 copies');
   await assertNeutralTheme(page, 'Inbox with the default accent');
   await page.screenshot({ path: join(directory, 'inbox.png') });
   await inboxRow.click();
@@ -117,7 +123,7 @@ try {
   await search.fill(sharedName);
   const familyRow = page.locator('.rs-library-main .rs-asset');
   await expect(familyRow).toHaveCount(1);
-  await expect(familyRow).toContainText('22 locations');
+  await expect(familyRow).toContainText('22 copies');
   await page.screenshot({ path: join(directory, 'library-grouped.png'), animations: 'disabled' });
   await familyRow.click();
   const familyDialog = page.getByRole('dialog', { name: sharedName, exact: true });
@@ -148,14 +154,14 @@ try {
   await projectFilter.click();
   await page.getByRole('option', { name: 'fixture-app-0', exact: true }).click();
   await expect(familyRow).toHaveCount(1);
-  await expect(familyRow).toContainText('3 locations');
+  await expect(familyRow).toContainText('3 copies');
   await familyRow.click();
   await expect(familyDialog.locator('.rs-variant')).toHaveCount(1);
   await expect(familyDialog.locator('.rs-asset')).toHaveCount(3);
   await familyDialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await projectFilter.click();
   await page.getByRole('option', { name: 'All projects', exact: true }).click();
-  await expect(familyRow).toContainText('22 locations');
+  await expect(familyRow).toContainText('22 copies');
   await search.fill('');
   await page.locator('.rs-browse-switch').getByRole('button', { name: 'Sources' }).click();
   const sourceNav = page.getByRole('navigation', { name: 'Sources', exact: true });
@@ -267,7 +273,7 @@ try {
   await page.getByPlaceholder('Find a Skill, rule or file…').fill(sharedName);
   const suggestion = page.locator('.rs-attach-picker li button');
   await expect(suggestion).toHaveCount(1);
-  await expect(suggestion).toContainText('22 locations');
+  await expect(suggestion).toContainText('22 copies');
   await suggestion.click();
   await expect(familyDialog.getByText('Choose a copy to attach')).toBeVisible();
   await familyDialog.locator('.rs-asset').filter({ hasText: 'second-app' }).click();

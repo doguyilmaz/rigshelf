@@ -739,6 +739,54 @@ body {
     transform: rotate(360deg);
   }
 }
+.rs-welcome {
+  max-width: 880px;
+  margin: 8px 0 24px;
+}
+.rs-welcome h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+}
+.rs-welcome > p {
+  max-width: 68ch;
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.rs-welcome ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rs-welcome;
+}
+.rs-welcome li {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 6px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  counter-increment: rs-welcome;
+}
+.rs-welcome li strong::before {
+  content: counter(rs-welcome) ". ";
+  color: var(--muted);
+  font-weight: 500;
+}
+.rs-welcome li span {
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.rs-welcome li .button {
+  justify-self: start;
+  margin-top: 8px;
+}
 .rs-update-list {
   margin: 0;
   padding: 0;
