@@ -82,6 +82,11 @@ export function HealthPanel({
       <h2>
         {t('Setup health')} <small>{issues.length}</small>
       </h2>
+      <p className="rs-muted">
+        {t(
+          'Things worth tidying in what is installed. These are notes only; nothing here changes files.',
+        )}
+      </p>
       <div className="rs-health-groups">
         {order.map((kind) => {
           const items = issues.filter((issue) => issue.kind === kind);

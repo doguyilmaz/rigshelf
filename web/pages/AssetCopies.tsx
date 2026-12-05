@@ -6,6 +6,7 @@ import { Button, Modal, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
 import { AssetRow, where } from './AssetRow';
+import { shortRevision } from './update-versions';
 import { type MemberCriteria, useAssetMembers } from './useAssetMembers';
 
 export function AssetCopies({
@@ -39,7 +40,16 @@ export function AssetCopies({
       variants.set(key, members);
     }
   return (
-    <Modal title={family.name} subtitle={subtitle ?? t('Versions and locations')} onClose={onClose}>
+    <Modal
+      title={family.name}
+      subtitle={
+        subtitle ??
+        (variants.size > 1
+          ? t('{{count}} different versions on this machine', { count: variants.size })
+          : t('Where this is installed'))
+      }
+      onClose={onClose}
+    >
       {query.isPending && <Spinner text={t('Loading…')} />}
       {query.isError && (
         <div role="alert">
@@ -60,13 +70,28 @@ export function AssetCopies({
         <details className="rs-variant" key={key} open={members.length === 1}>
           <summary>
             <strong>
-              {members[0]?.digest
-                ? t('Variant {{number}}', { number: order + 1 })
-                : t('Content unavailable')}
+              {!members[0]?.digest
+                ? t('Content unavailable')
+                : variants.size > 1
+                  ? t('Version {{number}}', { number: order + 1 })
+                  : t('One version')}
             </strong>
-            <span>{countText(members.length, members[0]?.documentId ? 'file' : 'record')}</span>
-            {members[0]?.revisionLabel && <span>{members[0].revisionLabel}</span>}
-            {members[0]?.digest && <code title={key}>{key.slice(0, 8)}</code>}
+            {members[0]?.digest && (
+              <code title={members[0].revisionLabel ?? key}>
+                {shortRevision(members[0].revisionLabel ?? key)}
+              </code>
+            )}
+            <span>
+              {members[0]?.documentId
+                ? countText(members.length, 'file')
+                : countText(
+                    members.reduce(
+                      (total, member) => total + (member.places?.length ?? member.installCount),
+                      0,
+                    ),
+                    'location',
+                  )}
+            </span>
           </summary>
           <ul className="rs-asset-list">
             {members.map((member) => {
@@ -82,7 +107,6 @@ export function AssetCopies({
                     ...member,
                     description: [
                       member.name !== family.name ? member.name : undefined,
-                      member.revisionLabel,
                       member.path ?? member.description,
                       ...(member.sourceNames ?? []).filter((name) => name !== title),
                     ]

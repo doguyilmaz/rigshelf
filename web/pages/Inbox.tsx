@@ -30,6 +30,8 @@ const RuleEditor = lazy(() =>
   import('./Directives').then((module) => ({ default: module.RuleEditor })),
 );
 
+const PREVIEW = 6;
+
 function Section({
   title,
   items,
@@ -43,20 +45,28 @@ function Section({
   projects: ShellProps['state']['projects'];
   onOpen: (asset: AssetSummary) => void;
 }): ReactNode {
+  const [all, setAll] = useState(false);
   if (!items.length) return null;
   return (
     <section className="rs-inbox-section">
       <h2>
         {title} <small>{total}</small>
       </h2>
-      {items.length < total && (
-        <p>{t('Showing {{count}} of {{total}}', { count: items.length, total })}</p>
-      )}
       <ul className="rs-asset-list">
-        {items.map((asset) => (
+        {(all ? items : items.slice(0, PREVIEW)).map((asset) => (
           <AssetRow key={asset.id} asset={asset} projects={projects} onOpen={() => onOpen(asset)} />
         ))}
       </ul>
+      {items.length > PREVIEW && (
+        <Button variant="ghost" onClick={() => setAll(!all)}>
+          {all ? t('Show fewer') : t('Show all {{count}}', { count: items.length })}
+        </Button>
+      )}
+      {all && items.length < total && (
+        <p className="rs-muted">
+          {t('Showing {{count}} of {{total}}', { count: items.length, total })}
+        </p>
+      )}
     </section>
   );
 }
@@ -152,7 +162,6 @@ export function Inbox(props: ShellProps): ReactNode {
         </div>
       )}
       <UpdatesPanel projects={state.projects} notify={notify} />
-      <HealthPanel projects={state.projects} />
       {(reports.data?.length ?? 0) > 0 && (
         <section className="rs-inbox-section">
           <h2>
@@ -223,6 +232,7 @@ export function Inbox(props: ShellProps): ReactNode {
           )}
         </>
       )}
+      <HealthPanel projects={state.projects} />
       {family && !open && (
         <AssetCopies
           family={family}

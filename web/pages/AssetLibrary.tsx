@@ -410,6 +410,7 @@ export function AssetLibrary(props: ShellProps & { initialProject?: string }): R
                   <AssetRow
                     key={asset.id}
                     asset={asset}
+                    showKind={filters.kind === 'all'}
                     projects={state.projects}
                     onOpen={() => (asset.familyId ? setFamily(asset) : setOpen(asset))}
                     onInstall={asset.familyId ? undefined : () => setInstalling(asset)}

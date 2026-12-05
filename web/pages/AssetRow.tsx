@@ -65,6 +65,19 @@ export const kindIcons: Record<AssetKind, LucideIcon> = {
   resource: Link2,
 };
 
+const NAMED_PROJECTS = 3;
+
+/** Names the projects a grouped asset is installed in, so same-named rows stay distinguishable. */
+function usedIn(asset: AssetSummary, projects: ProjectSummary[]): string {
+  const names = asset.projectIds.flatMap(
+    (id) => projects.find((project) => project.id === id)?.name ?? [],
+  );
+  if (asset.scope === 'global') names.unshift(t('Global'));
+  if (!names.length) return asset.installCount ? '' : t('Library only');
+  const shown = names.slice(0, NAMED_PROJECTS).join(', ');
+  return names.length > NAMED_PROJECTS ? `${shown} +${names.length - NAMED_PROJECTS}` : shown;
+}
+
 export function where(asset: AssetSummary, projects: ProjectSummary[]): string {
   if (asset.provider && asset.scope === 'global')
     return t('{{tool}}, global', { tool: clientLabel(asset.provider) });
@@ -85,9 +98,12 @@ export function AssetRow({
   onAsk,
   onAddToKit,
   title,
+  showKind = true,
   children,
 }: {
   asset: AssetSummary;
+  /** Off where the surrounding list already holds one kind. */
+  showKind?: boolean;
   title?: string;
   children?: ReactNode;
   projects: ProjectSummary[];
@@ -97,6 +113,14 @@ export function AssetRow({
   onAddToKit?: () => void;
 }): ReactNode {
   const Icon = kindIcons[asset.kind];
+  const place = where(asset, projects);
+  const detail =
+    (asset.description !== asset.name && asset.description) ||
+    (asset.familyId
+      ? usedIn(asset, projects) || countText(asset.installCount, 'location')
+      : asset.path && asset.path !== asset.name
+        ? asset.path
+        : place);
   return (
     <li className="rs-asset-item">
       <button type="button" className="rs-asset" onClick={onOpen} data-kind={asset.kind}>
@@ -108,32 +132,27 @@ export function AssetRow({
           )}
         </span>
         <span className="rs-asset-text">
-          <span className="rs-asset-name" translate="no">
-            {title ?? asset.name}
-            {asset.state === 'update' && <mark>{t('Update')}</mark>}
-            {asset.state === 'edited' && <span className="rs-tag">{t('Edited')}</span>}
-            {asset.flagged && (
-              <TriangleAlert size={13} className="rs-flag" aria-label={t('Needs review')} />
-            )}
+          <span className="rs-asset-title">
+            <span className="rs-asset-name" translate="no">
+              {title ?? asset.name}
+              {asset.state === 'update' && <mark>{t('Update')}</mark>}
+              {asset.state === 'edited' && <span className="rs-tag">{t('Edited')}</span>}
+              {asset.flagged && (
+                <TriangleAlert size={13} className="rs-flag" aria-label={t('Needs review')} />
+              )}
+            </span>
+            {showKind && <span className="rs-asset-kind">{t(kindNames[asset.kind])}</span>}
           </span>
-          <span className="rs-asset-desc">
-            {asset.familyId
-              ? [
-                  asset.installCount
-                    ? countText(asset.installCount, 'location')
-                    : t('Library only'),
-                  asset.projectIds.length ? countText(asset.projectIds.length, 'project') : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              : asset.description || asset.path}
-          </span>
+          <span className="rs-asset-desc">{detail}</span>
         </span>
         {!title &&
           (() => {
             const realClients = (asset.providers ?? []).filter(
               (id) => id !== 'project' && id !== 'agents' && id !== 'custom',
             );
+            const origin = asset.providers?.length
+              ? asset.providers.map(clientLabel).join(', ')
+              : (asset.source?.name ?? place);
             return (
               <span className="rs-asset-meta">
                 {realClients.length > 0 ? (
@@ -158,15 +177,20 @@ export function AssetRow({
                     )}
                   </span>
                 ) : (
-                  <span>
-                    {asset.providers?.length
-                      ? asset.providers.map(clientLabel).join(', ')
-                      : (asset.source?.name ?? where(asset, projects))}
-                  </span>
+                  origin !== detail && <span>{origin}</span>
                 )}
                 <small>
-                  {asset.source ? where(asset, projects) : t(kindNames[asset.kind])}
-                  {asset.versionCount > 1 && `, ${countText(asset.versionCount, 'version')}`}
+                  {[
+                    (asset.familyId && !asset.description) || place === detail || place === origin
+                      ? ''
+                      : place,
+                    asset.familyId && asset.installCount > 1
+                      ? countText(asset.installCount, 'location')
+                      : '',
+                    asset.versionCount > 1 ? countText(asset.versionCount, 'version') : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </small>
               </span>
             );
