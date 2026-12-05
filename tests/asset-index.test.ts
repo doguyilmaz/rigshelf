@@ -286,3 +286,31 @@ test('two saved sources for one GitHub repository share a source group and retai
   });
   expect(members.items.map((item) => item.entryId).sort()).toEqual(['revision-0', 'revision-1']);
 });
+
+test('Library lists instructions before settings files across kinds and keeps name order inside one kind', () => {
+  const file = (id: string, name: string, kind: DocumentLocation['kind']) =>
+    location({
+      id,
+      path: `/tmp/home/.claude/${name}`,
+      sourcePath: `/tmp/home/.claude/${name}`,
+      canonicalPath: `/tmp/home/.claude/${name}`,
+      relativePath: name,
+      kind,
+    });
+  const index = buildAssetIndex({
+    entries: [],
+    sources: [],
+    installations: [],
+    rules: [],
+    projects: [],
+    globalFiles: [
+      file('settings', '.mcp.json', 'config'),
+      file('later', 'NOTES.md', 'instruction'),
+      file('first', 'CLAUDE.md', 'instruction'),
+    ],
+  });
+  const kinds = (query: Parameters<typeof queryAssets>[1]) =>
+    queryAssets(index, query).items.map((item) => item.documentId);
+  expect(kinds({ view: 'families' })).toEqual(['first', 'later', 'settings']);
+  expect(kinds({ view: 'families', kind: 'config' })).toEqual(['settings']);
+});

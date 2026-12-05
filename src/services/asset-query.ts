@@ -1,3 +1,4 @@
+import { assetKinds } from '../api/schemas';
 import { foldSearch } from '../core/taxonomy';
 import { displayPath, type IndexedAsset } from './asset-index';
 import type { AssetPage, AssetQuery, AssetSummary } from './asset-model';
@@ -150,6 +151,13 @@ export function familySummary(id: string, members: IndexedAsset[]): AssetSummary
   };
 }
 
+/** Across all kinds, Skills, MCP and Plugins lead and settings files trail; names stay sorted within a kind. */
+function kindFirst(families: [string, IndexedAsset[]][], query: AssetQuery) {
+  if (query.kind && query.kind !== 'all') return families;
+  const rank = ([, group]: [string, IndexedAsset[]]) => assetKinds.indexOf(group[0]!.summary.kind);
+  return families.sort((left, right) => rank(left) - rank(right));
+}
+
 function queryLibrary(
   index: IndexedAsset[],
   query: AssetQuery,
@@ -223,7 +231,7 @@ function queryLibrary(
           path: displayPath(path),
         })),
       }))
-    : [...families]
+    : kindFirst([...families], query)
         .slice(offset, offset + limit)
         .map(([id, group]) =>
           query.kitEligible && group.length === 1 ? group[0]!.summary : familySummary(id, group),
