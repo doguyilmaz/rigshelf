@@ -3,7 +3,7 @@ import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetSummary } from '../../src/services/asset-model';
 import { clientLabel } from '../client-label';
 import { Button, Modal, Spinner } from '../components';
-import { countText } from '../format';
+import { copiesText, countText } from '../format';
 import { t } from '../i18n';
 import { AssetRow, type KitTarget, where } from './AssetRow';
 import { shortRevision } from './update-versions';
@@ -86,12 +86,11 @@ export function AssetCopies({
             <span>
               {members[0]?.documentId
                 ? countText(members.length, 'file')
-                : countText(
+                : copiesText(
                     members.reduce(
                       (total, member) => total + (member.places?.length ?? member.installCount),
                       0,
                     ),
-                    'location',
                   )}
             </span>
           </summary>
@@ -124,7 +123,7 @@ export function AssetCopies({
                 >
                   {places.length > (member.documentId ? 1 : 0) && (
                     <details>
-                      <summary>{countText(places.length, 'location')}</summary>
+                      <summary>{copiesText(places.length)}</summary>
                       <ul>
                         {places.map((place) => (
                           <li key={JSON.stringify(place)}>

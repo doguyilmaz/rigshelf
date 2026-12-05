@@ -12,5 +12,5 @@ export function clientLabel(id: string): string {
 
 export function clientSummary(ids: readonly string[]) {
   const clients = ids.filter((id) => id !== 'agents' && id !== 'custom');
-  return clients.length > 2 ? countText(clients.length, 'client') : ids.map(clientLabel).join(', ');
+  return clients.length > 2 ? countText(clients.length, 'agent') : ids.map(clientLabel).join(', ');
 }

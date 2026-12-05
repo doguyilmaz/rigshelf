@@ -358,7 +358,7 @@ function EntryInspector({
             className={tab === value ? 'active' : ''}
             onClick={() => (fileDirty || aiDirty ? guard(() => setTab(value)) : setTab(value))}
           >
-            {t(value.charAt(0).toUpperCase() + value.slice(1))}
+            {t(value === 'locations' ? 'Copies' : value.charAt(0).toUpperCase() + value.slice(1))}
             {value === 'files' && detail && ` (${detail.files.length})`}
             {value === 'locations' && ` (${locations.length})`}
           </button>

@@ -15,7 +15,7 @@ import {
 } from '../assistant/Proposals';
 import { parseReply, streamChat } from '../assistant/stream';
 import { Button, Modal, SearchBox, Spinner } from '../components';
-import { countText } from '../format';
+import { copiesText, countText } from '../format';
 import { t } from '../i18n';
 import { Select } from '../Select';
 import { AssetCopies } from './AssetCopies';
@@ -172,7 +172,7 @@ function AttachPicker({
               <small>
                 {asset.familyId
                   ? asset.installCount
-                    ? countText(asset.installCount, 'location')
+                    ? copiesText(asset.installCount)
                     : countText(asset.versionCount, 'version')
                   : asset.description}
               </small>

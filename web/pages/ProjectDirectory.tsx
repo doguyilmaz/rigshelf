@@ -67,6 +67,7 @@ function ProjectRow({
   ]
     .filter(Boolean)
     .join(' · ');
+  const configured = Boolean(inventory?.assets);
   return (
     <li className="project-card">
       <button
@@ -95,11 +96,11 @@ function ProjectRow({
         ) : (
           <span
             className="project-quiet"
-            title={inventory ? t('No project clients detected') : t('Inventory unavailable')}
+            title={inventory ? t('No agents detected in this project') : t('Inventory unavailable')}
           >
             <span aria-hidden="true">—</span>
             <span className="sr-only">
-              {inventory ? t('No project clients detected') : t('Inventory unavailable')}
+              {inventory ? t('No agents detected in this project') : t('Inventory unavailable')}
             </span>
           </span>
         )}
@@ -109,8 +110,8 @@ function ProjectRow({
           <button
             type="button"
             className="project-asset-link"
-            title={t('View assets for {{name}}', { name: project.name })}
-            aria-label={`${t('View assets for {{name}}', { name: project.name })}, ${countText(inventory.assets, 'asset')}`}
+            title={t('View items for {{name}}', { name: project.name })}
+            aria-label={`${t('View items for {{name}}', { name: project.name })}, ${countText(inventory.assets, 'item')}`}
             onClick={onBrowseAssets}
           >
             <Layers3 size={15} aria-hidden="true" />
@@ -120,7 +121,7 @@ function ProjectRow({
           <>
             <span aria-hidden="true">—</span>
             <span className="sr-only">
-              {inventory ? countText(0, 'asset') : t('Inventory unavailable')}
+              {inventory ? countText(0, 'item') : t('Inventory unavailable')}
             </span>
           </>
         )}
@@ -134,10 +135,14 @@ function ProjectRow({
         type="button"
         className="project-setup-link"
         onClick={onSetup}
-        aria-label={t('Set up {{name}}', { name: project.name })}
-        title={t('Set up {{name}}', { name: project.name })}
+        aria-label={t(configured ? 'Change setup for {{name}}' : 'Set up {{name}}', {
+          name: project.name,
+        })}
+        title={t(configured ? 'Change setup for {{name}}' : 'Set up {{name}}', {
+          name: project.name,
+        })}
       >
-        <span>{t('Set up')}</span>
+        <span>{t(configured ? 'Change setup' : 'Set up')}</span>
         <ArrowRight size={14} aria-hidden="true" />
       </button>
     </li>
@@ -274,8 +279,8 @@ export function ProjectDirectory({
           <div className="project-columns" aria-hidden="true">
             <span>{countText(visible.length, 'project')}</span>
             <span>{t('Platform')}</span>
-            <span>{t('Clients')}</span>
-            <span>{t('Assets')}</span>
+            <span>{t('Used by')}</span>
+            <span>{t('Items')}</span>
             <span />
           </div>
           <ul className="project-list">

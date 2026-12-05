@@ -91,7 +91,7 @@ try {
   await expect(page.locator('.entry-list-row')).toHaveCount(1);
   await page.getByRole('button', { name: 'Open review@acme', exact: true }).click();
   const detail = page.getByRole('dialog', { name: 'review@acme', exact: true });
-  await detail.getByRole('button', { name: /^Locations/ }).click();
+  await detail.getByRole('button', { name: /^Copies/ }).click();
   await expect(detail).toContainText('Disabled in configuration');
   await expect(detail).toContainText('Installation record');
   await expect(detail).toContainText('In cache');

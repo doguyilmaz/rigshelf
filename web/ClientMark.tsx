@@ -78,7 +78,7 @@ export function ClientGroup({
   return (
     <span className="client-group" data-expanded={expanded || undefined}>
       <span className="sr-only">
-        {countText(ids.length, 'client')}. {names}
+        {countText(ids.length, 'agent')}. {names}
       </span>
       <span className="client-marks">
         {visible.map((id) => {
@@ -108,7 +108,7 @@ export function ClientGroup({
               type="button"
               className="client-chip client-overflow"
               aria-expanded={false}
-              aria-label={`${countText(hidden.length, 'client')}: ${hidden.map(clientLabel).join(', ')}`}
+              aria-label={`${countText(hidden.length, 'agent')}: ${hidden.map(clientLabel).join(', ')}`}
               onClick={() => setExpanded(true)}
             >
               +{hidden.length}

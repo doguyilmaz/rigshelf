@@ -109,7 +109,7 @@ export function LibraryRows({
                     ? countText(usedProjects.size, 'project')
                     : locations.some((location) => location.scope === 'global')
                       ? t('Global installations')
-                      : t('Library only')}
+                      : t('Not installed')}
               </small>
               {entry.kind === 'plugin' && usedProjects.size > 0 && (
                 <small>{countText(usedProjects.size, 'project')}</small>

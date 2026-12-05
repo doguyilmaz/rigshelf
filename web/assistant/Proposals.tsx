@@ -236,7 +236,7 @@ export function CreateProposal({
                   />
                   {t(
                     value === 'library'
-                      ? 'Library only'
+                      ? 'Not installed'
                       : value === 'global'
                         ? 'Every project (global)'
                         : 'One project',

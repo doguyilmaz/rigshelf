@@ -203,7 +203,7 @@ try {
       await page.getByLabel('Find a project…').fill('Gemini CLI');
       await expect(rows).toHaveCount(2);
       await page.getByRole('button', { name: 'Clear search' }).click();
-      const viewAssets = atlas.getByRole('button', { name: /^View assets for Atlas Mobile/ });
+      const viewAssets = atlas.getByRole('button', { name: /^View items for Atlas Mobile/ });
       const assetCount = Number(await viewAssets.textContent());
       expect(assetCount).toBeGreaterThan(2);
       await page.evaluate(() => {
@@ -229,7 +229,7 @@ try {
       await navigateTo(page, 'Set up a project');
       await expect(
         page.locator('.launchpad-project-list button').filter({ hasText: 'Atlas Mobile' }),
-      ).toContainText(`${assetCount} assets`);
+      ).toContainText(`${assetCount} items`);
       await navigateTo(page, 'Projects');
       await page.getByRole('button', { name: 'Inspect Atlas Mobile' }).click();
       await expect(

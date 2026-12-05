@@ -197,6 +197,7 @@ export function AssetLibrary(props: ShellProps & { initialProject?: string }): R
       <header className="rs-page-head">
         <div>
           <h1>{t('Library')}</h1>
+          <p>{t('Everything your AI agents can use, found on this machine or added by you.')}</p>
         </div>
         <div className="rs-head-actions">
           <Button
@@ -310,7 +311,7 @@ export function AssetLibrary(props: ShellProps & { initialProject?: string }): R
               onValueChange={(value) => update({ scope: value as Filters['scope'] })}
               options={[
                 { value: 'all', label: t('Anywhere') },
-                { value: 'library', label: t('Only in Library') },
+                { value: 'library', label: t('Not installed') },
                 { value: 'global', label: t('Installed globally') },
                 { value: 'project', label: t('Installed in projects') },
               ]}
@@ -328,10 +329,10 @@ export function AssetLibrary(props: ShellProps & { initialProject?: string }): R
             />
             {showClients && (
               <Select
-                label={t('Client')}
+                label={t('Used by')}
                 value={filters.client || 'all'}
                 onValueChange={(value) => update({ client: value === 'all' ? '' : value })}
-                options={[{ value: 'all', label: t('All clients') }, ...clients]}
+                options={[{ value: 'all', label: t('Used by any agent') }, ...clients]}
               />
             )}
           </div>

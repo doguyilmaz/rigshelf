@@ -205,7 +205,7 @@ try {
   expect(planRequests.at(-1)?.entryIds).not.toContain(manual.id);
   await review.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await expect(page.locator('.kit-snapshot-choice > summary')).toContainText(
-    'Using the newest saved version',
+    'Newest version, saved',
   );
   await page.getByText('Choose another', { exact: true }).click();
   await snapshots.click();

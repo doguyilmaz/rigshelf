@@ -22,7 +22,7 @@ import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
 import { ClientMark } from '../ClientMark';
 import { clientLabel } from '../client-label';
-import { countText } from '../format';
+import { copiesText, countText } from '../format';
 import { t } from '../i18n';
 import type { CurrentProject } from '../project-context';
 import { Tooltip } from '../Tooltip';
@@ -75,7 +75,7 @@ function usedIn(asset: AssetSummary, projects: ProjectSummary[]): string {
     (id) => projects.find((project) => project.id === id)?.name ?? [],
   );
   if (asset.scope === 'global') names.unshift(t('Global'));
-  if (!names.length) return asset.installCount ? '' : t('Library only');
+  if (!names.length) return asset.installCount ? '' : t('Not installed');
   const shown = names.slice(0, NAMED_PROJECTS).join(', ');
   return names.length > NAMED_PROJECTS ? `${shown} +${names.length - NAMED_PROJECTS}` : shown;
 }
@@ -89,7 +89,7 @@ export function where(asset: AssetSummary, projects: ProjectSummary[]): string {
   }
   if (asset.projectIds.length > 1) return countText(asset.projectIds.length, 'project');
   if (asset.scope === 'global') return t('Global');
-  return t('Library only');
+  return t('Not installed');
 }
 
 export interface KitTarget {
@@ -144,7 +144,7 @@ export function AssetRow({
   const detail =
     (asset.description !== asset.name && asset.description) ||
     (asset.familyId
-      ? usedIn(asset, projects) || countText(asset.installCount, 'location')
+      ? usedIn(asset, projects) || copiesText(asset.installCount)
       : asset.path && asset.path !== asset.name
         ? asset.path
         : place);
@@ -185,7 +185,7 @@ export function AssetRow({
                 {realClients.length > 0 ? (
                   <span className="asset-client-marks">
                     <span className="sr-only">
-                      {countText(realClients.length, 'client')}.{' '}
+                      {countText(realClients.length, 'agent')}.{' '}
                       {realClients.map(clientLabel).join(', ')}
                     </span>
                     {realClients.slice(0, 4).map((id) => (
@@ -211,9 +211,7 @@ export function AssetRow({
                     (asset.familyId && !asset.description) || place === detail || place === origin
                       ? ''
                       : place,
-                    asset.familyId && asset.installCount > 1
-                      ? countText(asset.installCount, 'location')
-                      : '',
+                    asset.familyId && asset.installCount > 1 ? copiesText(asset.installCount) : '',
                     asset.versionCount > 1 ? countText(asset.versionCount, 'version') : '',
                   ]
                     .filter(Boolean)

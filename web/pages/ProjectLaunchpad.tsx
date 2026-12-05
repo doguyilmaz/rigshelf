@@ -177,9 +177,9 @@ export function ProjectLaunchpad({
                     </span>
                     <span className="launchpad-project-state">
                       {[
-                        last && t('Prepared'),
+                        last && t('Set up before'),
                         assetCount
-                          ? countText(assetCount, 'asset')
+                          ? countText(assetCount, 'item')
                           : installed.data && !last && t('Nothing set up yet'),
                       ]
                         .filter(Boolean)
@@ -196,7 +196,7 @@ export function ProjectLaunchpad({
                 {t(
                   query
                     ? 'No projects match. Try a folder or stack name.'
-                    : 'Your projects will appear here as you prepare them.',
+                    : 'Projects you set up appear here.',
                 )}
               </p>
               {onLearn && (

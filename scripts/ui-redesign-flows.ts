@@ -316,7 +316,7 @@ try {
           await card.getByRole('button', { name: 'Review and save', exact: true }).click();
           const dialog = page.getByRole('dialog', { name: `Save ${proposal.name}`, exact: true });
           await expect(dialog.getByText(proposal.body, { exact: true })).toBeVisible();
-          await dialog.getByRole('radio', { name: 'Library only', exact: true }).check();
+          await dialog.getByRole('radio', { name: 'Not installed', exact: true }).check();
           await captureDialog(page, dialog, 'assistant-proposal');
 
           await dialog.getByRole('button', { name: 'Save Skill', exact: true }).click();

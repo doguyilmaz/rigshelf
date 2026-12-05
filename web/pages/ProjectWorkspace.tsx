@@ -406,7 +406,7 @@ export function ProjectWorkspace({
             <FolderOpen size={24} />
           </span>
           <div>
-            <p>{t('Project workspace')}</p>
+            <p>{t('Set up a project')}</p>
             <h1>
               <strong>{detected.project.name}</strong>
             </h1>
@@ -621,7 +621,7 @@ export function ProjectWorkspace({
           <details className="workspace-replacement">
             <summary>
               <SlidersHorizontal size={14} />
-              {t('Existing installations')}
+              {t('Skills already in this project')}
             </summary>
             <label className="check-label">
               <input

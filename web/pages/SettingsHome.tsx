@@ -352,11 +352,11 @@ function UpdateSettings(): ReactNode {
     <div className="rs-settings-group">
       <div className="rs-field">
         <span>
-          {t('When a newer revision is found')}
+          {t('When a newer version is found')}
           <small>{t('Locally edited copies always wait for you, with a diff.')}</small>
         </span>
         <Segmented<'ask' | 'auto'>
-          label={t('When a newer revision is found')}
+          label={t('When a newer version is found')}
           value={policy.data.mode}
           onChange={(mode) => save.mutate({ mode })}
           options={[

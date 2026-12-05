@@ -31,11 +31,11 @@ export function KitRow({
           <Badge
             tone={entry.findings.some((finding) => finding.level === 'block') ? 'red' : 'amber'}
           >
-            {t('Review')}
+            {t('Needs review')}
           </Badge>
         )}
-        {inProject && <Badge tone="green">{t('In project')}</Badge>}
-        {selected && !inProject && <Badge>{t('New here')}</Badge>}
+        {inProject && <Badge tone="green">{t('Already here')}</Badge>}
+        {selected && !inProject && <Badge>{t('Will be added')}</Badge>}
         <Badge>{entry.kind === 'skill' ? 'Skill' : 'MCP'}</Badge>
       </button>
       <button

@@ -27,8 +27,8 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 
 ## What you can do
 
-- **Inbox.** See what changed since your last visit and which Skills have updates. Each update names its source, the installed and newer revision, where it is installed and what changes. Update all unchanged copies together, or compare and replace an edited one. Each update can be undone.
-- **Library.** Browse by category or source, then filter by type, project or client. An Agent installed across several projects appears once. Open its row to see which locations share the same content and select the copy to edit. Skills also keep their saved Snapshots and installation locations.
+- **Inbox.** See what changed since your last visit and which Skills have updates. Updates are grouped by source; each one says since when a newer version is available, where it is installed and what changes. Update all unchanged copies together, or compare and replace an edited one. Each update can be undone.
+- **Library.** Browse by category or source, then filter by type, project or agent. Skills, MCP servers and Plugins come first. An item installed across several projects appears once. Open its row to see which copies share the same content and select the copy to edit. Skills also keep their saved Snapshots and installation locations.
 - **Add from a link.** Paste GitHub or skills.sh links, an X post, an awesome list, `bunx skills add …`, or just a name like `figma mcp`. Rigshelf finds the repositories, Skills and MCP servers behind them and imports what you pick.
 - **Kits.** Save the Skills and MCP servers you use together. If a Skill has several revisions or comes from multiple sources, select the exact Snapshot to pin to the kit.
 - **Assistant.** Chat with Claude Code, Codex, OpenCode, Antigravity, Grok, Kiro or Gemini through their CLIs (your existing logins), or with Anthropic, OpenAI, Gemini, OpenRouter or Ollama through an API key kept in the system keychain. It knows your library, proposes edits and new Skills or MCP servers, and applies them only when you confirm. **Improve with AI** rewrites any file you are editing.

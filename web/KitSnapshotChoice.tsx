@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { Entry } from '../src/core/model';
-import { formatDate } from './api';
+import { formatDate, formatDay } from './api';
 import { t } from './i18n';
 import { Select } from './Select';
 
@@ -29,8 +29,9 @@ export function KitSnapshotChoice({
   return (
     <details className="kit-snapshot-choice">
       <summary>
-        {t(newest ? 'Using the newest saved version' : 'Using an older saved version')}
-        <code>{entry.digest.slice(0, 10)}</code>
+        {t(newest ? 'Newest version, saved {{date}}' : 'Older version, saved {{date}}', {
+          date: formatDay(entry.updatedAt),
+        })}
         <span>{t('Choose another')}</span>
       </summary>
       <label className="field-label" htmlFor={id}>
@@ -42,7 +43,7 @@ export function KitSnapshotChoice({
         value={entry.id}
         options={versions.map((version) => ({
           value: version.id,
-          label: `${version.digest.slice(0, 10)} · ${formatDate(version.updatedAt)}`,
+          label: `${formatDate(version.updatedAt)} · ${version.digest.slice(0, 10)}`,
         }))}
         onValueChange={(value) => {
           const chosen = versions.find((version) => version.id === value);

@@ -47,7 +47,7 @@ export function ProjectMaintenance({
               ? t('Last applied {{date}}. Inspect the kit before making changes.', {
                   date: formatDate(lastSetup.createdAt),
                 })
-              : t('Prepare a focused kit for this folder and the Agents you use.')}
+              : t('Choose a focused kit for this folder and the agents you use.')}
           </p>
         </div>
         <Button onClick={onPrepare}>
@@ -103,7 +103,7 @@ export function ProjectMaintenance({
             <>
               <p>
                 {t(
-                  'These are optional. Prepare the project to inspect suggestions and keep your exact existing choices.',
+                  'These are optional. Set up the project to inspect suggestions and keep your exact existing choices.',
                 )}
               </p>
               <div className="project-suggestion-names">
