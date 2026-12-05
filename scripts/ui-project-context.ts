@@ -129,11 +129,23 @@ try {
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await banner.getByRole('button', { name: 'Return to project kit', exact: true }).click();
   await expect(page.locator('.workspace-kit .kit-entry.selected')).toHaveCount(0);
+  await navigateTo(page, 'Inbox');
+  await expect(banner).toContainText('Choosing tools for other-project');
+  await navigateTo(page, 'Library');
+  await expect(banner).toContainText('Choosing tools for other-project');
+  await audit('library-kit-banner-320');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page
+    .getByRole('button', { name: 'Add api-review to the other-project kit', exact: true })
+    .click();
+  await expect(page.locator('.detection-result strong')).toHaveText('other-project');
+  await expect(page.locator('.workspace-kit .kit-entry.selected')).toHaveCount(1);
   expect(data.store.list('approval')).toEqual([]);
   expect(data.store.list('trust')).toEqual([]);
   expect(await Bun.file(join(other, '.rigshelf/kit.json')).exists()).toBe(false);
   checks.push(
     'Switching project clears the draft context; consumed Library requests never replay into the next project, and context/navigation grants no ownership or automation permission.',
+    'Inbox and Library show the kit being chosen, and a Library row adds an item to that draft in one click.',
   );
   const denied = await context.newPage();
   await denied.addInitScript(() => {

@@ -1784,5 +1784,7 @@
   "Version {{number}}": "Sürüm {{number}}",
   "One version": "Tek sürüm",
   "Set up this project": "Bu projeyi kur",
-  "removed": "kaldırıldı"
+  "removed": "kaldırıldı",
+  "Add {{name}} to the {{project}} kit": "{{name}} öğesini {{project}} kitine ekle",
+  "Add to the {{project}} kit": "{{project}} kitine ekle"
 }

@@ -2602,3 +2602,7 @@ body {
   display: block;
   overflow-wrap: anywhere;
 }
+
+.rs-page > .current-project-banner {
+  margin: 0 0 16px;
+}

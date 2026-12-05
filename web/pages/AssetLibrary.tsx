@@ -6,6 +6,7 @@ import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { attachForAssistant } from '../assistant/attach';
 import { ClientMark } from '../ClientMark';
+import { CurrentProjectBanner } from '../CurrentProjectBanner';
 import { clientLabel } from '../client-label';
 import { Button, Modal, SearchBox, Spinner } from '../components';
 import { countText } from '../format';
@@ -93,7 +94,7 @@ const kindOrder: AssetKind[] = [
 ];
 
 export function AssetLibrary(props: ShellProps & { initialProject?: string }): ReactNode {
-  const { state, refresh, notify } = props;
+  const { state, refresh, notify, currentProject, addToKit } = props;
   const [filters, setFilters] = useState<Filters>(() => {
     const saved = storedFilters();
     return props.initialProject
@@ -210,6 +211,7 @@ export function AssetLibrary(props: ShellProps & { initialProject?: string }): R
           </Button>
         </div>
       </header>
+      <CurrentProjectBanner {...props} />
       <div className="rs-library-layout">
         <aside className="rs-library-browse">
           <div className="rs-browse-switch">
@@ -416,6 +418,18 @@ export function AssetLibrary(props: ShellProps & { initialProject?: string }): R
                     onInstall={asset.familyId ? undefined : () => setInstalling(asset)}
                     onAsk={asset.familyId ? undefined : () => ask(asset)}
                     onAddToKit={() => setKitting(asset)}
+                    project={
+                      currentProject &&
+                      addToKit &&
+                      asset.entryId &&
+                      (asset.kind === 'skill' || asset.kind === 'mcp')
+                        ? {
+                            name: currentProject.name,
+                            selected: currentProject.entryIds.includes(asset.entryId),
+                            add: () => addToKit(asset.entryId!),
+                          }
+                        : undefined
+                    }
                   />
                 ))}
               </ul>

@@ -4,6 +4,7 @@ import {
   Brain,
   Download,
   FileText,
+  FolderPlus,
   Link2,
   type LucideIcon,
   MessageSquare,
@@ -97,6 +98,7 @@ export function AssetRow({
   onInstall,
   onAsk,
   onAddToKit,
+  project,
   title,
   showKind = true,
   children,
@@ -111,6 +113,8 @@ export function AssetRow({
   onInstall?: () => void;
   onAsk?: () => void;
   onAddToKit?: () => void;
+  /** The project being set up, when this row can join its kit. */
+  project?: { name: string; selected: boolean; add: () => void };
 }): ReactNode {
   const Icon = kindIcons[asset.kind];
   const place = where(asset, projects);
@@ -196,8 +200,27 @@ export function AssetRow({
             );
           })()}
       </button>
-      {(onInstall || onAsk) && (
+      {(onInstall || onAsk || project) && (
         <span className="rs-row-actions">
+          {project && (
+            <button
+              type="button"
+              className="rs-icon-button"
+              aria-label={t('Add {{name}} to the {{project}} kit', {
+                name: asset.name,
+                project: project.name,
+              })}
+              title={
+                project.selected
+                  ? t('Selected for the kit')
+                  : t('Add to the {{project}} kit', { project: project.name })
+              }
+              disabled={project.selected}
+              onClick={project.add}
+            >
+              <FolderPlus size={15} />
+            </button>
+          )}
           {onInstall &&
             ((asset.kind === 'skill' && asset.entryId) ||
               (asset.documentId &&

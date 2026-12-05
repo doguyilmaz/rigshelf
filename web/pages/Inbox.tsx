@@ -5,6 +5,7 @@ import type { AssetSummary } from '../../src/services/asset-model';
 import { formatDate, shortPath } from '../api';
 import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call, invalidateCatalog } from '../app/client';
+import { CurrentProjectBanner } from '../CurrentProjectBanner';
 import { Button, Modal, Spinner } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
@@ -125,6 +126,7 @@ export function Inbox(props: ShellProps): ReactNode {
           </Button>
         </div>
       </header>
+      <CurrentProjectBanner {...props} />
       <div className="rs-quick-actions">
         <Button variant="secondary" onClick={() => setLinking(true)}>
           <Link2 size={15} />

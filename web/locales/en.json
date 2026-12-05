@@ -1784,5 +1784,7 @@
   "Version {{number}}": "Version {{number}}",
   "One version": "One version",
   "Set up this project": "Set up this project",
-  "removed": "removed"
+  "removed": "removed",
+  "Add {{name}} to the {{project}} kit": "Add {{name}} to the {{project}} kit",
+  "Add to the {{project}} kit": "Add to the {{project}} kit"
 }
