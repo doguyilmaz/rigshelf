@@ -1,6 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ArrowUpRight, Check, Settings2, X } from 'lucide-react';
-import React, { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from 'react';
+import React, {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createRoot } from 'react-dom/client';
 import { brand } from '../src/core/brand';
 import { type AppState, api } from './api';
@@ -11,12 +19,13 @@ import { applyAppearance } from './app/theme';
 import { BrandMark } from './BrandMark';
 import { BuildUpdate } from './BuildUpdate';
 import { Button, Modal, SearchBox, Spinner } from './components';
-import { type DiscardRequest, requestDiscard } from './drafts';
+import { type DiscardRequest, hasNavigationDrafts, requestDiscard } from './drafts';
 import { GettingStarted, rememberOnboarding } from './GettingStarted';
 import { localeReady, t, useLocale } from './i18n';
 import { ModalPresence } from './ModalPresence';
 import { ProjectStamp } from './ProjectIdentity';
 import type { CurrentProject, KitEntryRequest } from './project-context';
+import { TooltipProvider } from './Tooltip';
 
 const Activity = lazy(() =>
   import('./pages/Activity').then((module) => ({ default: module.Activity })),
@@ -177,25 +186,99 @@ function App(): ReactNode {
     const timer = setTimeout(() => setToast(undefined), toast.error ? 12000 : 4500);
     return () => clearTimeout(timer);
   }, [toast]);
+  const committedHistoryIndex = useRef<number>(
+    history.state &&
+      typeof history.state === 'object' &&
+      typeof (history.state as { historyIndex?: unknown }).historyIndex === 'number'
+      ? (history.state as { historyIndex: number }).historyIndex
+      : 0,
+  );
+  const restoringHistory = useRef(false);
+  const bypassDraftOnce = useRef(false);
+  useEffect(() => {
+    const existing =
+      history.state && typeof history.state === 'object'
+        ? (history.state as Record<string, unknown>)
+        : {};
+    if (typeof existing.historyIndex !== 'number') {
+      history.replaceState(
+        { ...existing, historyIndex: committedHistoryIndex.current },
+        '',
+        location.hash || `#${initialPage()}`,
+      );
+    }
+  }, []);
   useEffect(() => {
     const handle = () => {
+      const stateObj =
+        history.state && typeof history.state === 'object'
+          ? (history.state as { libraryProjectId?: string; historyIndex?: number })
+          : undefined;
       const next = initialPage();
-      if (next === page) return;
-      history.replaceState(null, '', `#${page}`);
+      const restoredProject = next === 'library' ? stateObj?.libraryProjectId : undefined;
+      const targetIndex =
+        typeof stateObj?.historyIndex === 'number' ? stateObj.historyIndex : undefined;
+      if (next === page && restoredProject === libraryProjectId) {
+        restoringHistory.current = false;
+        if (targetIndex !== undefined) committedHistoryIndex.current = targetIndex;
+        return;
+      }
+      if (restoringHistory.current) return;
+      const deltaToCommitted =
+        targetIndex !== undefined ? committedHistoryIndex.current - targetIndex : -1;
+      const restoreCommitted = () => {
+        if (deltaToCommitted !== 0) {
+          restoringHistory.current = true;
+          history.go(deltaToCommitted);
+        } else {
+          history.replaceState(
+            { historyIndex: committedHistoryIndex.current, libraryProjectId },
+            '',
+            `#${page}`,
+          );
+        }
+      };
       if (hasBlockingDialog()) {
+        restoreCommitted();
         notify(t('Please wait for the current operation to finish.'));
         return;
       }
-      requestDiscard(() => {
-        history.replaceState(null, '', `#${next}`);
+      const commitNavigation = () => {
+        if (targetIndex !== undefined) committedHistoryIndex.current = targetIndex;
+        else {
+          committedHistoryIndex.current += 1;
+          history.replaceState(
+            { historyIndex: committedHistoryIndex.current, libraryProjectId: restoredProject },
+            '',
+            `#${next}`,
+          );
+        }
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-        setLibraryProjectId(undefined);
+        setLibraryProjectId(restoredProject);
         setPage(next);
-      });
+      };
+      if (!bypassDraftOnce.current && hasNavigationDrafts()) {
+        restoreCommitted();
+        requestDiscard(() => {
+          if (deltaToCommitted !== 0) {
+            bypassDraftOnce.current = true;
+            history.go(-deltaToCommitted);
+          } else {
+            commitNavigation();
+          }
+        });
+        return;
+      }
+      bypassDraftOnce.current = false;
+      commitNavigation();
     };
+    window.addEventListener('popstate', handle);
     window.addEventListener('hashchange', handle);
-    return () => window.removeEventListener('hashchange', handle);
-  }, [page, notify]);
+    return () => {
+      window.removeEventListener('popstate', handle);
+      window.removeEventListener('hashchange', handle);
+    };
+  }, [page, libraryProjectId, notify]);
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
@@ -234,7 +317,12 @@ function App(): ReactNode {
     };
   }, [state?.scan.state, refresh, notify]);
   const showPage = (next: Page, projectFilter?: string) => {
-    history.pushState(null, '', `#${next}`);
+    committedHistoryIndex.current += 1;
+    history.pushState(
+      { historyIndex: committedHistoryIndex.current, libraryProjectId: projectFilter },
+      '',
+      `#${next}`,
+    );
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     setLibraryProjectId(projectFilter);
     setPage(next);
@@ -256,7 +344,7 @@ function App(): ReactNode {
       }
       const projectFilter =
         next === 'library' && path
-          ? state?.projects.find((project) => project.path === path)?.id
+          ? state?.projects.find((project) => project.path === path || project.id === path)?.id
           : undefined;
       showPage(next, projectFilter);
     });
@@ -331,7 +419,13 @@ function App(): ReactNode {
           </div>
           <Suspense fallback={<Spinner text={t('Loading page…')} />}>
             {page === 'inbox' && <Inbox {...props} />}
-            {page === 'library' && <AssetLibrary {...props} initialProject={libraryProjectId} />}
+            {page === 'library' && (
+              <AssetLibrary
+                key={libraryProjectId ?? 'all'}
+                {...props}
+                initialProject={libraryProjectId}
+              />
+            )}
             {page === 'sources' && (
               <CatalogPage shell={props}>{(full) => <Library {...full} />}</CatalogPage>
             )}
@@ -448,9 +542,11 @@ void localeReady.then(() => {
   createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
-        <Boundary>
-          <App />
-        </Boundary>
+        <TooltipProvider>
+          <Boundary>
+            <App />
+          </Boundary>
+        </TooltipProvider>
       </QueryClientProvider>
     </React.StrictMode>,
   );

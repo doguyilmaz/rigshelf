@@ -24,6 +24,7 @@ export function UpdateComparison({
   projects,
   projectId,
   busy,
+  applyError,
   onApply,
   onClose,
 }: {
@@ -31,6 +32,7 @@ export function UpdateComparison({
   projects: ProjectSummary[];
   projectId?: string;
   busy: boolean;
+  applyError?: string;
   onApply: (input: ApplyRequest) => void;
   onClose: () => void;
 }) {
@@ -95,6 +97,11 @@ export function UpdateComparison({
             )}
           </span>
         </div>
+        {applyError && (
+          <p className="rs-chat-error" role="alert">
+            {applyError}
+          </p>
+        )}
         {diff.isPending ? (
           <Spinner />
         ) : diff.isError ? (

@@ -95,7 +95,7 @@ export async function recoverPlan(store: Store, id: string): Promise<Plan> {
     if (journal.direction === 'apply') await removeCreatedDirectories(plan);
     await syncOwnership(store, plan, journal.direction === 'apply' ? 'rollback' : 'apply');
     plan.status = journal.direction === 'apply' ? 'planned' : 'applied';
-    await syncInstallations(store, plan);
+    await syncInstallations(store, plan, journal.direction === 'apply' ? 'rollback' : 'apply');
     store.put('plan', plan);
     store.put('journal', { ...journal, state: 'recovered', completedAt: now() });
     store.event('recovery.completed', `Restored the state before interruption: ${id}`);

@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCheck, FolderPlus, Link2, MessageSquare, RefreshCw } from 'lucide-react';
 import { Fragment, lazy, type ReactNode, Suspense, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
-import { shortPath } from '../api';
+import { formatDate, shortPath } from '../api';
 import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call, invalidateCatalog } from '../app/client';
 import { Button, Modal, Spinner } from '../components';
@@ -83,10 +83,10 @@ export function Inbox(props: ShellProps): ReactNode {
   const scan = async () => {
     try {
       await call('POST /api/v2/scan');
-      notify('Scanning your projects and agent folders…');
+      notify(t('Scanning your projects and agent folders…'));
       await refresh();
     } catch (error) {
-      notify(error instanceof Error ? error.message : 'Scan failed', true);
+      notify(error instanceof Error ? error.message : t('Scan failed'), true);
     }
   };
   const inspect = (item: AssetSummary) => (item.familyId ? setFamily(item) : setOpen(item));
@@ -100,7 +100,7 @@ export function Inbox(props: ShellProps): ReactNode {
           <h1>{t('Inbox')}</h1>
           <p>
             {data
-              ? t('Changes since {{date}}', { date: new Date(data.since).toLocaleString() })
+              ? t('Changes since {{date}}', { date: formatDate(data.since) })
               : t('What changed across your projects and agent folders.')}
           </p>
         </div>
@@ -124,7 +124,7 @@ export function Inbox(props: ShellProps): ReactNode {
           title={
             state.lastScan
               ? t('Last scan {{date}}', {
-                  date: new Date(state.lastScan.completedAt).toLocaleString(),
+                  date: formatDate(state.lastScan.completedAt),
                 })
               : undefined
           }
@@ -172,9 +172,7 @@ export function Inbox(props: ShellProps): ReactNode {
                       .join(', ')}
                   </small>
                 </span>
-                <time dateTime={report.createdAt}>
-                  {new Date(report.createdAt).toLocaleString()}
-                </time>
+                <time dateTime={report.createdAt}>{formatDate(report.createdAt)}</time>
               </li>
             ))}
           </ul>

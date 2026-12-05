@@ -69,7 +69,7 @@ function entryAssets(input: AssetIndexInput): IndexedAsset[] {
     input.entries,
     input.sources,
     input.installations,
-    lockEvidence(input.projects, input.installations),
+    lockEvidence(input.projects, input.installations, input.entries),
   ))
     for (const install of group.installs) {
       const previous = stateByEntry.get(install.entryId);

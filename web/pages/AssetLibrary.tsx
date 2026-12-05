@@ -185,10 +185,10 @@ export function AssetLibrary(props: ShellProps & { initialProject?: string }): R
   const scan = async () => {
     try {
       await call('POST /api/v2/scan');
-      notify('Scanning your projects and agent folders…');
+      notify(t('Scanning your projects and agent folders…'));
       await refresh();
     } catch (error) {
-      notify(error instanceof Error ? error.message : 'Scan failed', true);
+      notify(error instanceof Error ? error.message : t('Scan failed'), true);
     }
   };
   return (

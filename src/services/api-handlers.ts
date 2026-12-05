@@ -76,7 +76,7 @@ import {
   runPlan,
   setAutomation,
 } from '../core/project-setup';
-import { inventoryScan } from '../core/scan-lifecycle';
+import { inventoryScan, scanSingleProject } from '../core/scan-lifecycle';
 import { scanProgress } from '../core/scanner';
 import {
   addSource,
@@ -410,10 +410,27 @@ const ScanHandlers = HttpApiBuilder.group(
       start: () =>
         scanProgress.state === 'running'
           ? Effect.fail(new Conflict({ error: 'A scan is already running.' }))
-          : Effect.sync(() => {
-              inventoryScan(store).start();
-              return { started: true };
+          : Effect.try({
+              try: () => {
+                inventoryScan(store).start();
+                return { started: true };
+              },
+              catch: (error) => new Conflict({ error: coreMessage(error) }),
             }),
+      project: ({ payload }) =>
+        scanProgress.state === 'running'
+          ? Effect.fail(new Conflict({ error: 'A scan is already running.' }))
+          : Effect.uninterruptible(
+              Effect.tryPromise({
+                try: () => scanSingleProject(store, payload.projectPath),
+                catch: (error) =>
+                  error instanceof Error &&
+                  (error.message.includes('already running') ||
+                    error.message.includes('shutting down'))
+                    ? new Conflict({ error: error.message })
+                    : new BadRequest({ error: coreMessage(error) }),
+              }),
+            ),
       history: () => Effect.sync(() => inventoryHistory(store)),
       checkpoint: ({ params }) => attempt(() => readInventoryBaseline(store, params.id)),
     });

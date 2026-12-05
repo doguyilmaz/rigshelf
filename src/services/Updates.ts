@@ -97,12 +97,13 @@ export class Updates extends Context.Service<
       const policy = () =>
         ({ ...defaultPolicy, ...store.get<UpdatePolicy>('update-policy', 'main') }) as UpdatePolicy;
       const groups = () => {
+        const entries = store.entries(true);
         const installations = store.installations();
         return updateGroups(
-          store.entries(true),
+          entries,
           store.sources(),
           installations,
-          lockEvidence(store.projects(), installations),
+          lockEvidence(store.projects(), installations, entries),
         );
       };
       const installIndex = () => {

@@ -40,7 +40,7 @@ export function Directives(props: ShellProps): ReactNode {
     <>
       <PageHeader
         title={t('Directives')}
-        description={t('Small, scoped instructions. In your voice, in the right projects.')}
+        description={t('Create shared instructions for selected projects.')}
         action={
           <Button onClick={create}>
             <Plus size={16} />

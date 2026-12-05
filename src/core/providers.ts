@@ -299,7 +299,9 @@ export function canonicalMcp(raw: unknown): Mcp | undefined {
     );
   if (
     input.type !== undefined &&
-    !['local', 'remote', 'stdio', 'http', 'sse'].includes(String(input.type))
+    !['local', 'remote', 'stdio', 'http', 'sse', 'streamable-http', 'streamableHttp'].includes(
+      String(input.type),
+    )
   )
     throw new Error('Unsupported native MCP transport. Keep the native configuration.');
   const environmentNames = (Array.isArray(input.env_vars) ? input.env_vars : []).map(

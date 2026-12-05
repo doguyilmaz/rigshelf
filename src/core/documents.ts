@@ -26,7 +26,9 @@ async function document(store: Store, raw: unknown) {
         ...(project.aiFileLocations || []),
         ...(store.get<AiFileInventory>('global-ai-inventory', 'main')?.files || []),
       ].find((file) => file.id === input.documentId)
-    : undefined;
+    : [...(project.documentLocations || []), ...(project.aiFileLocations || [])].find(
+        (file) => file.scope === 'project' && file.path === input.path,
+      );
   if (input.documentId && !location)
     throw new Error('Document is not part of this project inventory');
   if (!location && !project.documents.includes(input.path!))

@@ -71,9 +71,8 @@
 .rs-asset-meta .asset-client-marks {
   display: inline-flex;
   align-items: center;
-  vertical-align: -2px;
-  gap: 4px;
-  margin-inline-end: 5px;
+  justify-content: flex-end;
+  gap: 5px;
 }
 .select-trigger > .client-mark {
   color: var(--ink);
@@ -84,73 +83,101 @@
 .select-positioner:not([data-searchable]):has(.select-option > .client-mark) {
   width: max(var(--anchor-width), 240px);
 }
-.client-names,
-.client-signature,
-.client-marks {
+.client-group {
   display: inline-flex;
   align-items: center;
-}
-.client-names {
-  flex-wrap: wrap;
-  gap: 6px 12px;
-}
-.client-signature {
-  gap: 6px;
-  color: var(--muted);
-  line-height: 1.5;
-}
-.client-group {
   min-width: 0;
   max-width: 100%;
 }
-.client-group > summary {
+.client-marks {
   display: inline-flex;
-  max-width: 100%;
   align-items: center;
-  list-style: none;
-  border-radius: var(--radius-s);
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.client-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  flex: none;
+  cursor: default;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.client-chip:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+}
+.client-chip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.client-chip.small {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+.client-chip.client-overflow {
+  width: auto;
+  min-width: 34px;
+  padding-inline: 8px;
+  font: 600 12px / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
   cursor: pointer;
 }
-.client-group > summary::-webkit-details-marker {
-  display: none;
+.client-chip.small.client-overflow {
+  min-width: 26px;
+  padding-inline: 6px;
+  font-size: 12px;
 }
-.client-group > summary:is(:hover, :focus-visible) {
-  background: var(--surface-hover);
+.client-chip.client-overflow:hover {
+  color: var(--ink);
 }
-.client-group > .client-names {
-  display: flex;
-  margin: 7px 0 3px;
+.rs-tooltip-positioner {
+  z-index: 400;
+  pointer-events: none;
 }
-.client-marks {
-  gap: 3px;
-  min-height: 32px;
-  padding-right: 2px;
+.rs-tooltip-popup {
+  padding: 6px 10px;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--paper);
+  font: 550 12px / 1.35 var(--sans);
+  box-shadow: var(--shadow-pop);
+  white-space: nowrap;
+  max-width: 260px;
+  transition: opacity 90ms ease;
 }
-.client-marks > span {
+.rs-tooltip-popup[data-starting-style],
+.rs-tooltip-popup[data-ending-style] {
+  opacity: 0;
+}
+.rs-tooltip-list {
   display: grid;
-  place-items: center;
-  width: 23px;
-  height: 24px;
+  gap: 5px;
+  padding-block: 2px;
 }
-.client-marks > small {
-  font: 550 11px var(--sans);
-  color: var(--muted);
+.rs-tooltip-list-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
-.client-marks > svg {
-  flex: none;
-  color: var(--faint);
-}
-.client-group[open] .client-marks > svg {
-  transform: rotate(180deg);
+.rs-tooltip-list-item .client-mark {
+  color: var(--paper);
 }
 .rs-version-clients {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
-}
-.rs-version-clients .client-group > summary {
-  vertical-align: middle;
+  gap: 6px;
 }
 .rs-provider-list li {
   grid-template-columns: 32px minmax(100px, 160px) minmax(0, 1fr);
@@ -185,10 +212,10 @@
 }
 .project-page-head h1 {
   margin: 0;
-  font-size: clamp(24px, 2.4vw, 32px);
-  line-height: 1.15;
+  font-size: 26px;
+  line-height: 1.2;
   font-weight: 650;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
 }
 .project-page-actions {
   display: flex;
@@ -249,7 +276,7 @@
   font-weight: 550;
 }
 .project-platforms > button small {
-  font: 500 11px var(--mono);
+  font: 500 12px var(--mono);
   color: var(--faint);
 }
 .project-platforms > button[aria-pressed="true"] {
@@ -263,8 +290,8 @@
   background: var(--surface-hover);
 }
 .project-index {
-  --project-columns: minmax(0, 2.1fr) minmax(93px, 0.94fr) minmax(105px, 1fr) minmax(94px, 0.42fr)
-    72px;
+  --project-columns: minmax(0, 1.95fr) minmax(110px, 0.9fr) minmax(150px, 1.15fr)
+    minmax(90px, 0.48fr) 74px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
@@ -343,7 +370,7 @@
   direction: rtl;
   text-align: left;
   color: var(--muted);
-  font: 11px / 1.5 var(--mono);
+  font: 12px / 1.5 var(--mono);
 }
 .project-platform strong {
   color: var(--ink);
@@ -427,20 +454,34 @@
 
 @container (max-width: 740px) {
   .project-index {
-    --project-columns: minmax(0, 1.7fr) minmax(80px, 1fr) minmax(96px, 1fr) 40px 34px;
+    --project-columns: minmax(0, 1.35fr) minmax(88px, 0.8fr) minmax(162px, 1.15fr)
+      minmax(64px, auto) 36px;
   }
   .project-columns,
   .project-card {
-    padding-inline: 12px;
-    column-gap: 9px;
+    padding-inline: 14px;
+    column-gap: 10px;
   }
   .project-open {
-    gap: 9px;
+    gap: 10px;
   }
   .project-stamp {
     width: 44px;
     height: 44px;
     border-radius: 11px;
+  }
+  .client-marks {
+    gap: 4px;
+  }
+  .client-chip {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+  }
+  .client-chip.client-overflow {
+    min-width: 28px;
+    padding-inline: 5px;
+    font-size: 12px;
   }
   .project-setup-link {
     justify-content: center;
@@ -461,7 +502,16 @@
     gap: 6px;
   }
   .project-tools .select-control {
-    width: min(145px, 46%);
+    width: min(160px, 48%);
+  }
+}
+@container (max-width: 360px) {
+  .project-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .project-tools .select-control {
+    width: 100%;
   }
   .project-platforms {
     flex-wrap: nowrap;
@@ -503,7 +553,7 @@
   }
   .project-clients {
     grid-area: clients;
-    max-width: 123px;
+    max-width: none;
     font-size: 12px;
   }
   .project-assets {

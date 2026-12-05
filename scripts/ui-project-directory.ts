@@ -178,10 +178,14 @@ try {
             .evaluate((node) => (node as SVGGraphicsElement).getBBox().width),
         )
         .toBeGreaterThan(8);
-      await atlas.locator('.project-clients summary').click();
-      await expect(atlas.locator('.client-names')).toContainText('Gemini CLI');
-      await atlas.locator('.project-clients summary').press('Enter');
-      await expect(atlas.locator('.client-group')).not.toHaveAttribute('open', '');
+      await expect(atlas.locator('.client-chip').first()).toBeVisible();
+      await atlas.locator('.client-chip[aria-label="Gemini CLI"]').hover();
+      await expect(page.locator('.rs-tooltip-popup[data-open]')).toHaveText('Gemini CLI');
+      const fieldNotes = rows.filter({ hasText: 'Field Notes' });
+      await expect(fieldNotes.locator('.client-chip[aria-label="Claude Code"]')).toBeVisible();
+      await fieldNotes.locator('.client-chip[aria-label="Claude Code"]').hover();
+      await expect(page.locator('.rs-tooltip-popup[data-open]')).toHaveText('Claude Code');
+      await page.mouse.move(0, 0);
       const types = page.getByRole('navigation', { name: 'Project types' });
       await types.getByRole('button', { name: /^Mobile/ }).click();
       await expect(rows).toHaveCount(3);

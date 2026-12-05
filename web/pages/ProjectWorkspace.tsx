@@ -1,10 +1,19 @@
-import { ArrowRight, Check, FileText, FolderOpen, Plus, SlidersHorizontal } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  FileText,
+  FolderOpen,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useState } from 'react';
 import { MAX_PROJECT_KIT_ENTRIES } from '../../src/core/kit-limits';
 import type { Entry, Rule } from '../../src/core/model';
 import { PRESERVED_REASON } from '../../src/core/recommend';
 import { AiAssist } from '../AiAssist';
 import { shortPath } from '../api';
+import { call } from '../app/client';
 import { ClientMark } from '../ClientMark';
 import { Badge, Button, Modal, Notice, Spinner } from '../components';
 import { countText } from '../format';
@@ -253,12 +262,19 @@ function WorkspaceKit({
   );
 }
 
+function scopeLabel(scope: string, projects: PageProps['state']['projects']): string {
+  if (scope === 'global') return t('Global');
+  return projects.find((project) => project.id === scope)?.name ?? scope;
+}
+
 function WorkspaceGuidance({
   rules,
+  projects,
   onRead,
   onManage,
 }: {
   rules: Rule[];
+  projects: PageProps['state']['projects'];
   onRead: (rule: Rule) => void;
   onManage: () => void;
 }) {
@@ -283,7 +299,7 @@ function WorkspaceGuidance({
             <button type="button" key={rule.id} onClick={() => onRead(rule)}>
               <FileText size={16} />
               <span>{rule.name}</span>
-              <small>{rule.scope}</small>
+              <small>{scopeLabel(rule.scope, projects)}</small>
               <ArrowRight size={13} />
             </button>
           ))}
@@ -302,13 +318,35 @@ export function ProjectWorkspace({
   state,
   navigate,
   notify,
+  refresh,
   active,
   add,
   inspect,
 }: WorkspaceProps) {
   const [reading, setReading] = useState<Rule>();
+  const [scanningProject, setScanningProject] = useState(false);
   const detected = setup.detected!;
-  const knownProject = state.projects.find((project) => project.path === setup.path);
+  async function scanCurrentProject(): Promise<void> {
+    setScanningProject(true);
+    try {
+      const result = await call('POST /api/v2/project-scan', { projectPath: setup.path });
+      await refresh();
+      notify(
+        t('Scanned {{name}} · {{skills}} Skills, {{mcps}} MCPs', {
+          name: detected.project.name,
+          skills: result.skills,
+          mcps: result.mcps,
+        }),
+      );
+    } catch (error) {
+      notify((error as Error).message, true);
+    } finally {
+      setScanningProject(false);
+    }
+  }
+  const knownProject = state.projects.find(
+    (project) => project.id === detected.project.id || project.path === setup.path,
+  );
   const current = setup.path === setup.candidatePath.trim();
   const selected = state.entries.filter((entry) => setup.selected.includes(entry.id));
   const missing = setup.selected.filter((id) => !state.entries.some((entry) => entry.id === id));
@@ -356,10 +394,22 @@ export function ProjectWorkspace({
             </h1>
           </div>
         </div>
-        <button type="button" className="inline-button" onClick={setup.startNewProject}>
-          {t('Start another project')}
-          <Plus size={14} />
-        </button>
+        <div className="button-row">
+          {current && (
+            <Button
+              variant="secondary"
+              disabled={scanningProject || setup.busy}
+              onClick={() => void scanCurrentProject()}
+            >
+              <RefreshCw size={14} className={scanningProject ? 'rs-spin' : undefined} />
+              {t(scanningProject ? 'Scanning…' : 'Scan project')}
+            </Button>
+          )}
+          <button type="button" className="inline-button" onClick={setup.startNewProject}>
+            {t('Start another project')}
+            <Plus size={14} />
+          </button>
+        </div>
       </div>
       <div className="workspace-path">
         <label className="sr-only" htmlFor="project-path">
@@ -461,6 +511,7 @@ export function ProjectWorkspace({
           )}
           <WorkspaceGuidance
             rules={rules}
+            projects={state.projects}
             onRead={setReading}
             onManage={() => navigate('directives')}
           />
@@ -641,7 +692,7 @@ export function ProjectWorkspace({
         {active && reading && (
           <Modal
             title={reading.name}
-            subtitle={`${t('Directive')} · ${reading.scope}`}
+            subtitle={[t('Directive'), scopeLabel(reading.scope, state.projects)].join(' · ')}
             onClose={() => setReading(undefined)}
             wide
           >

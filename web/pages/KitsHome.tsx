@@ -365,14 +365,16 @@ export function KitsHome(props: ShellProps): ReactNode {
               { value: 'advanced', label: t('Rules and inheritance') },
             ]}
           />
-          <Button onClick={() => setCreating(true)}>
-            <Plus size={15} /> {t('New kit')}
-          </Button>
+          {view === 'overview' && (
+            <Button onClick={() => setCreating(true)}>
+              <Plus size={15} /> {t('New kit')}
+            </Button>
+          )}
         </div>
       </header>
       {view === 'advanced' ? (
         <Suspense fallback={<Spinner />}>
-          <CatalogPage shell={props}>{(full) => <Presets {...full} />}</CatalogPage>
+          <CatalogPage shell={props}>{(full) => <Presets {...full} embedded />}</CatalogPage>
         </Suspense>
       ) : kits.isPending ? (
         <Spinner />

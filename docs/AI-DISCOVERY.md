@@ -2,7 +2,7 @@
 
 Discovery reads existing installations into the private catalog. It does not install, activate, move or delete anything in a source project or global harness configuration. Gitignore rules do not control discovery: known AI locations are inspected even when ignored or untracked. Repository configuration and discovered files do not grant setup or automation permission.
 
-The same physical-file discovery applies to every selected project. Directories with only local AI configuration can be inventoried before an application manifest exists. Standalone `SKILL.md` and ordinary `skills/` collections are recognized by the Skill file; dependency directories remain excluded.
+The same physical-file discovery applies to every selected project and to single-project on-demand scans (`POST /api/v2/project-scan`, `rigshelf project-scan <path>` and `rigshelf_project_scan`). Parent workspace folders that contain stray AI configuration without a repository/application manifest still traverse into child repositories, and independent nested `.git` repositories inside a parent project keep their own project identity. Directories with only local AI configuration and no child repositories can be inventoried before an application manifest exists. Standalone `SKILL.md` and ordinary `skills/` collections are recognized by the Skill file; dependency directories remain excluded.
 
 Native Agent definitions, Commands, Config, Hooks and Plugin manifests are indexed as metadata, with type filters in Projects and MCP. Contents load only on request and remain read-only in the project editor. Config, Hook and Plugin files cannot be promoted wholesale as directives. Global native-file metadata is stored once and shared across project views.
 
@@ -23,7 +23,7 @@ Claude's project-local `.claude/agent-memory` and `.claude/agent-memory-local`, 
 | `~/.grok/memory-v2/{global,workspaces/*}/MEMORY.md` and `~/.grok/bundled/{skills,agents}` | Memory metadata, Skills and Agent metadata | Global, including workspace memory |
 | `~/.gemini/{antigravity-cli,antigravity-ide}` and `~/.gemini/antigravity/global_skills` | `skills` and `global_skills`, JSON settings metadata and `mcp_config.json` | Global |
 | `~/Library/Application Support/Claude/claude_desktop_config.json` | MCP definitions under `mcpServers` | Global |
-| `~/.config/{agents,crush,goose}/skills` and `~/.{codebuddy,commandcode,kilocode,qwen,zencoder,copilot}/skills` | Skills with provider provenance | Global |
+| `~/.config/{agents,crush,goose}/skills`, `~/.config/opencode/{skills,skill}`, `~/.opencode/skill` and `~/.{codebuddy,commandcode,kilocode,qwen,zencoder,copilot}/skills` | Skills with provider provenance | Global |
 | `~/.copilot/mcp-config.json` and `~/Library/Application Support/Code/User/mcp.json` | MCP definitions under `mcpServers` and `servers`, respectively | Global |
 | `~/.cursor/cli-config.json` | CLI config metadata | Global native files |
 

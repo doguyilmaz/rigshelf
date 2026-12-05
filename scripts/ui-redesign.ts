@@ -234,6 +234,32 @@ try {
   await expect(page.locator('#preset-choice')).toContainText('Expo + React Native');
 
   await open('Projects', 'projects', 'Your projects');
+  const targetProject = join(data.root, 'gitignored-skills-app');
+  await Bun.write(join(targetProject, 'package.json'), '{"name":"gitignored-skills-app"}');
+  await Bun.write(join(targetProject, '.gitignore'), '*\n.claude/\n');
+  await Bun.write(
+    join(targetProject, '.claude/skills/gitignored-helper/SKILL.md'),
+    '---\nname: gitignored-helper\ndescription: Gitignored project skill.\n---\nRead local rules first.\n',
+  );
+  await page.evaluate(() => {
+    location.hash = 'setup';
+  });
+  await page.getByLabel('Project directory', { exact: true }).fill(targetProject);
+  await page.getByLabel('Project directory', { exact: true }).press('Escape');
+  await page.getByRole('button', { name: 'Build my kit' }).click();
+  await page.getByRole('button', { name: 'Scan project', exact: true }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: /Scanned gitignored-skills-app · 1 Skills/ }),
+  ).toBeVisible();
+  await open('Projects', 'projects', 'Your projects');
+  await page.getByRole('button', { name: 'Inspect gitignored-skills-app', exact: true }).click();
+  const projectModal = page.getByRole('dialog', { name: 'gitignored-skills-app', exact: true });
+  await expect(projectModal.getByText('Skills & MCP')).toBeVisible();
+  await projectModal.getByRole('button', { name: 'gitignored-helper', exact: true }).click();
+  await expect(projectModal.locator('.document-preview')).toContainText('Read local rules first.');
+  await projectModal.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(projectModal).toHaveCount(0);
+
   await open('Assistant', 'assistant');
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeEditable();
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
@@ -250,15 +276,69 @@ try {
 
   await open('Settings', 'settings');
   const theme = page.getByRole('radiogroup', { name: 'Theme', exact: true });
+  const accentGroup = page.getByRole('radiogroup', { name: 'Accent', exact: true });
   await theme.getByRole('radio', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).not.toHaveClass(/rs-theme-switching/);
   await expect(theme.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
   await assertNeutralTheme(page, 'dark Settings');
   await page.screenshot({ path: join(directory, 'settings-dark.png') });
+
+  for (const [id, label] of [
+    ['cobalt', 'Arctic'],
+    ['teal', 'Ocean'],
+    ['amber', 'Golden hour'],
+    ['rose', 'Desert rose'],
+  ] as const) {
+    await accentGroup.getByRole('radio', { name: label, exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-accent', id);
+    await expect(page.locator('.rs-swatch-active')).toHaveText(label);
+    await assertNeutralTheme(page, `dark Settings (${id})`);
+    const segmentedBorder = await theme
+      .locator('label[data-checked="true"]')
+      .evaluate((node) => getComputedStyle(node).borderTopColor);
+    const accentColor = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--accent)';
+      document.documentElement.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    expect(segmentedBorder).toBe(accentColor);
+    await page.screenshot({ path: join(directory, `settings-dark-${id}.png`) });
+  }
+  await open('Inbox', 'inbox');
+  await assertNeutralTheme(page, 'dark Inbox (rose)');
+  await open('Settings', 'settings');
+
   await theme.getByRole('radio', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  for (const [id, label] of [
+    ['cobalt', 'Arctic'],
+    ['teal', 'Ocean'],
+    ['amber', 'Golden hour'],
+    ['rose', 'Desert rose'],
+  ] as const) {
+    await accentGroup.getByRole('radio', { name: label, exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-accent', id);
+    await assertNeutralTheme(page, `light Settings (${id})`);
+    await page.screenshot({ path: join(directory, `settings-light-${id}.png`) });
+  }
+  await accentGroup.getByRole('radio', { name: 'Minimal', exact: true }).click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-accent');
+  await expect(page.locator('.rs-swatch-active')).toHaveText('Minimal');
   await assertNeutralTheme(page, 'light Settings');
+
+  const navLink = sidebar.locator('a[href="#settings"]');
+  await navLink.hover();
+  expect(await navLink.evaluate((node) => getComputedStyle(node).transform)).toBe('none');
+  const swatchLabel = page.locator('.rs-swatches label').first();
+  const swatchBox = (await swatchLabel.boundingBox())!;
+  await page.mouse.move(swatchBox.x + swatchBox.width / 2, swatchBox.y + swatchBox.height / 2);
+  await page.mouse.down();
+  expect(await swatchLabel.evaluate((node) => getComputedStyle(node).transform)).toBe('none');
+  await page.mouse.up();
   expect(errors).toEqual([]);
   process.stdout.write(
     'Redesigned Inbox, Library, Kits, Projects, Assistant and Settings passed.\n',

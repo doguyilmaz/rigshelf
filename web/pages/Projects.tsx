@@ -134,6 +134,21 @@ function ProjectDetail({
     t('Project details'),
   );
   const approved = state.approvals?.find((value) => value.id === project.id)?.enabled || false;
+  const scanProject = useMutation({
+    mutationFn: () => call('POST /api/v2/project-scan', { projectPath: project.path }),
+    onSuccess: async (result) => {
+      await refresh();
+      notify(
+        t('Scanned {{name}} · {{skills}} Skills, {{mcps}} MCPs', {
+          name: project.name,
+          skills: result.skills,
+          mcps: result.mcps,
+        }),
+      );
+    },
+    onError: (error) => notify(error.message, true),
+  });
+  const scanningProject = scanProject.isPending || state.scan.state === 'running';
   async function save(): Promise<void> {
     try {
       await call(
@@ -175,12 +190,18 @@ function ProjectDetail({
             {t('Project setup')}
           </button>
         </nav>
-        {view === 'files' && (
-          <Button variant="secondary" onClick={() => navigate('setup', project.path)}>
-            {t('Prepare this project')}
-            <ArrowRight size={14} />
+        <div className="button-row">
+          <Button variant="ghost" disabled={scanningProject} onClick={() => scanProject.mutate()}>
+            <RefreshCw size={14} className={scanProject.isPending ? 'rs-spin' : undefined} />
+            {t(scanProject.isPending ? 'Scanning…' : 'Scan project')}
           </Button>
-        )}
+          {view === 'files' && (
+            <Button variant="secondary" onClick={() => navigate('setup', project.path)}>
+              {t('Prepare this project')}
+              <ArrowRight size={14} />
+            </Button>
+          )}
+        </div>
       </div>
       <div className="project-inspector-files" hidden={view !== 'files'}>
         <ProjectFileBrowser {...{ state, project, refresh, notify, navigate }} />
@@ -226,7 +247,7 @@ function ProjectDetail({
         </details>
         <div className="automation-box">
           <Zap size={20} />
-          <h3>{t('Stay ready as you build')}</h3>
+          <h3>{t('Automatic additions')}</h3>
           <p>
             {t(
               'When dependencies change, add only snapshots you have explicitly approved. The project needs an applied kit first.',

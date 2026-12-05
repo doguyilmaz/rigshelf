@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 const semantic =
   '.button.danger,.badge.amber,.badge.red,.notice.warning,.warnings,.toast.error,.detail-danger';
 const status =
-  '.badge.green,.rs-flag,.rs-attention,.rs-install-state,.rs-receipt,.rs-hunk [data-op],.rs-done,.rs-chat-error,.rs-provider-list .rs-dot,.rs-key,.rs-known,.rs-report-action';
+  '.badge.green,.rs-flag,.rs-attention,.rs-install-state,.rs-receipt,.rs-hunk [data-op],.rs-done,.rs-chat-error,.rs-provider-list .rs-dot,.rs-key,.rs-known,.rs-report-action,.rs-version-symbol,.rs-health-groups summary span';
 const markers = '.rs-brand small,.rs-nav-count,.rs-asset-name mark,.rs-update-counts mark';
 const properties = [
   'color',

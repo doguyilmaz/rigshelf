@@ -51,6 +51,9 @@ Default read/plan tools:
 | `rigshelf_projects` | Project metadata; `query`, `offset`, `limit`. No instruction bodies. |
 | `rigshelf_project_files` | Inventoried AI file metadata for `projectId`; filter by `query`, `scope`, `kind`. |
 | `rigshelf_project_document` | Explicit document read using `projectId` and `documentId` or an inventoried `path`. |
+| `rigshelf_project_scan` | Scan one `projectPath` inside allowed roots (or an already inventoried project) into the private catalog without modifying project files. |
+| `rigshelf_updates` | List installed Skill update status against saved upstream revisions (`projectId` optional). |
+| `rigshelf_update_diff` | Compare one installed Skill folder `path` against its latest saved upstream snapshot. |
 | `rigshelf_connection` | Generate configuration for `provider`, optionally `writable` and `projectPath`. Generation grants no authority. |
 | `rigshelf_catalog` | Search saved items with `query`, `kind`, `offset`, `limit`. |
 | `rigshelf_item` | Read one `id`, findings and paginated redacted body using `offset`, `length`. |
@@ -83,6 +86,8 @@ Additional tools with `mcp --write`:
 | `rigshelf_recover` | Recover an interrupted `planId` within allowed roots after journal validation. |
 | `rigshelf_snapshot_approval` | Approve/revoke exact clean Snapshot `id` with `approved`; never inferred from source trust. |
 | `rigshelf_project_automation` | Enable/revoke automation for `projectPath` with `enabled`, within allowed roots. |
+| `rigshelf_update_apply` | Apply saved Skill updates to `paths` (with optional `force`) inside allowed roots. |
+| `rigshelf_update_undo` | Undo an applied Skill update `receiptId` inside allowed roots. |
 
 Backup review uses `action: "changes"` for Sync reviews or `"restore-changes"` for restore reviews, with `offset` and `limit`. Continue `nextOffset`, `nextExcludedOffset` and `nextConflictOffset` as applicable. Backup destinations are preconfigured in the workbench/CLI; MCP cannot author or reroute them. Sync returns an owned asynchronous operation; use `action: "status"` with its ID to reconcile. A PR waiting for merge is not a completed backup.
 

@@ -32,6 +32,9 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
+small {
+  font-size: 12.5px;
+}
 button,
 input,
 select,
@@ -236,7 +239,7 @@ select {
 }
 .select-option-count {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -250,7 +253,7 @@ select {
 }
 .select-option-copy > small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
 }
 .select-check {
@@ -391,7 +394,7 @@ select {
   min-width: 0;
 }
 .learning-mode legend {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 .inventory-checkpoints {
@@ -510,12 +513,12 @@ select {
 }
 .project-document-group small {
   margin-top: 3px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .project-inventory-notes {
   margin-block: 12px;
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.6;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -551,7 +554,7 @@ label {
 }
 .eyebrow {
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.15em;
   font-weight: 600;
   color: var(--muted);
@@ -576,11 +579,7 @@ label {
   white-space: nowrap;
   transition:
     background 0.15s,
-    transform 0.15s,
     border-color 0.15s;
-}
-.button:active:not(:disabled) {
-  transform: translateY(1px);
 }
 .button.primary {
   background: var(--accent);
@@ -629,7 +628,7 @@ label {
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.3;
   font-weight: 500;
   padding: 4px 7px;
@@ -657,17 +656,17 @@ label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
   margin: 20px 0 8px;
 }
 .field-label span {
   font-weight: 400;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .field-help {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   line-height: 1.7;
   margin-top: 13px;
@@ -676,7 +675,7 @@ label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--accent);
   padding: 0;
   text-decoration: none;
@@ -797,18 +796,16 @@ label {
   justify-content: space-between;
   border-top: 1px solid var(--line);
   padding: 17px 46px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   letter-spacing: 0.02em;
 }
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 .page-header {
@@ -881,7 +878,7 @@ label {
   max-width: 100%;
 }
 .library-toolbar > .muted {
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .tabs {
   display: flex;
@@ -911,7 +908,7 @@ label {
 }
 .tabs > button > span {
   margin-left: 7px;
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 5px;
   border-radius: 3px;
   background: var(--surface-subtle);
@@ -922,13 +919,13 @@ label {
   margin-bottom: 24px;
 }
 .tabs.compact > button {
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .section-caption {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.1em;
   color: var(--muted);
@@ -979,7 +976,7 @@ label {
   margin: 0 0 12px;
 }
 .ai-intents button {
-  font-size: 11px;
+  font-size: 12.5px;
   padding: 7px 10px;
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -1182,7 +1179,7 @@ label {
   font-weight: 500;
 }
 .setup-known-projects small {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   margin-top: 3px;
 }
@@ -1226,7 +1223,7 @@ label {
 }
 .kit-inspect {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12.5px;
   padding: 12px 6px;
 }
 .kit-picker-toolbar {
@@ -1243,7 +1240,7 @@ label {
 }
 .kit-picker-filters .field-label {
   margin: 0 0 6px;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .modal-actions {
   display: flex;
@@ -1330,7 +1327,7 @@ label {
 .checkbox {
   width: 14px;
   height: 14px;
-  border: 1px solid var(--line-strong);
+  border: 1.5px solid var(--muted);
   border-radius: 3px;
   display: flex;
   align-items: center;
@@ -1367,16 +1364,16 @@ label {
   min-width: 0;
 }
 .detection-result strong {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 .detection-result span:not(.badge) {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 }
 .detection-result .badge {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .capability-row {
@@ -1397,20 +1394,20 @@ label {
 }
 .capability-row strong {
   display: block;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 .capability-row > div > span {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   margin-top: 3px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .capability-row .badge {
-  font-size: 10px;
+  font-size: 12px;
 }
 .kit-results {
   border-top: 1px solid var(--line);
@@ -1454,7 +1451,7 @@ label {
   padding: 12px 18px;
   background: var(--surface-subtle);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.1em;
   border-bottom: 1px solid var(--line);
@@ -1508,7 +1505,7 @@ label {
 }
 .entry-title p {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1520,7 +1517,7 @@ label {
 }
 .entry-source > span {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -1532,23 +1529,23 @@ label {
   margin-top: 5px;
 }
 .entry-source .badge {
-  font-size: 10px;
+  font-size: 12px;
   padding: 2px 5px;
 }
 .entry-list-row > div > .badge {
-  font-size: 10px;
+  font-size: 12px;
 }
 .list-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-top: 15px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .list-footer .button {
   min-height: 30px;
-  font-size: 10px;
+  font-size: 12px;
   padding: 6px 10px;
 }
 .library-footnote {
@@ -1556,7 +1553,7 @@ label {
   align-items: center;
   gap: 8px;
   margin-top: 32px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .source-list {
@@ -1603,7 +1600,7 @@ label {
 }
 .source-list > button > div > span {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 4px;
   white-space: nowrap;
@@ -1662,29 +1659,28 @@ label {
   margin: min(8dvh, 64px) auto auto;
   box-shadow: var(--shadow-pop);
   overflow: hidden;
-  transition:
-    opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: opacity 140ms ease;
 }
 .modal[open] {
   display: flex;
   flex-direction: column;
   opacity: 1;
-  transform: none;
 }
 @starting-style {
   .modal[open] {
     opacity: 0;
-    transform: translateY(6px) scale(0.99);
   }
 }
 .modal[data-exiting] {
   opacity: 0;
-  transform: translateY(4px) scale(0.995);
 }
 .modal.wide {
   width: 1050px;
   height: min(760px, calc(100dvh - 128px));
+}
+.modal.rs-link-modal {
+  width: 760px;
+  height: auto;
 }
 .modal::backdrop {
   background: transparent;
@@ -1709,13 +1705,14 @@ label {
   margin-top: 6px;
 }
 .modal-head .muted {
-  font-size: 11px;
-  line-height: 1.8;
-  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  margin-top: 6px;
   max-width: 750px;
+  overflow-wrap: anywhere;
 }
 .modal-head .eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .modal-body {
@@ -1735,7 +1732,7 @@ label {
   border-top: 1px solid var(--line);
 }
 .modal-actions > .muted {
-  font-size: 10px;
+  font-size: 12px;
 }
 .notice {
   display: flex;
@@ -1746,7 +1743,7 @@ label {
   border-radius: 6px;
   padding: 13px 15px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.8;
   margin: 12px 0;
 }
@@ -1804,7 +1801,7 @@ label {
   line-height: 20px;
 }
 .editor-form label > span {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--muted);
   margin-left: 4px;
@@ -1816,7 +1813,7 @@ label {
 }
 .code-editor {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.9;
   tab-size: 2;
 }
@@ -1836,11 +1833,11 @@ label {
   border-bottom: 0;
   border-radius: 6px 6px 0 0;
   padding: 10px 13px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .code-toolbar .button {
-  font-size: 10px;
+  font-size: 12px;
   padding: 5px 8px;
   min-height: 27px;
 }
@@ -1852,7 +1849,7 @@ label {
   margin: 0 0 20px;
   max-height: 500px;
   overflow: auto;
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.9;
   color: var(--muted);
 }
@@ -1865,7 +1862,7 @@ label {
 }
 .detail-badges .muted {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 12px;
 }
 .detail-overview {
   display: grid;
@@ -1876,7 +1873,7 @@ label {
 .finding {
   padding: 13px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .finding p {
   margin-top: 7px;
@@ -1884,18 +1881,18 @@ label {
 }
 .finding small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 4px;
 }
 .finding .badge {
-  font-size: 10px;
+  font-size: 12px;
 }
 .detail-actions {
   margin-top: 18px;
 }
 .detail-actions .button {
-  font-size: 10px;
+  font-size: 12px;
   white-space: normal;
 }
 .detail-danger {
@@ -1906,11 +1903,11 @@ label {
   border-top: 1px solid var(--line);
   padding-top: 19px;
   margin-top: 25px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--danger);
 }
 .detail-danger .button {
-  font-size: 10px;
+  font-size: 12px;
 }
 .file-list {
   max-height: 420px;
@@ -1923,7 +1920,7 @@ label {
   align-items: center;
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 .file-list > button {
@@ -1983,7 +1980,7 @@ label {
 }
 .discovery-history span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .recovery-notice {
   margin-bottom: 20px;
@@ -2007,12 +2004,12 @@ label {
 }
 .file-list code {
   flex: 1;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
 .file-list .badge {
-  font-size: 10px;
+  font-size: 12px;
 }
 .location-list > div {
   display: flex;
@@ -2028,12 +2025,12 @@ label {
 }
 .location-list code {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   overflow-wrap: anywhere;
   color: var(--muted);
 }
 .location-list > div > div > span {
-  font-size: 10px;
+  font-size: 12px;
   display: block;
   margin-top: 5px;
   color: var(--muted);
@@ -2049,7 +2046,7 @@ label {
   flex: 1;
 }
 .source-detail-top > .muted {
-  font-size: 10px;
+  font-size: 12px;
 }
 .recipe {
   background: var(--surface-subtle);
@@ -2064,21 +2061,21 @@ label {
 }
 .recipe > p {
   width: 100%;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .recipe code {
-  font-size: 11px;
+  font-size: 12.5px;
   word-break: break-all;
   flex: 1;
 }
 .recipe .button {
-  font-size: 10px;
+  font-size: 12px;
   padding: 7px 10px;
   min-height: 30px;
 }
 .source-notes {
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.9;
   color: var(--muted);
   white-space: pre-wrap;
@@ -2107,13 +2104,13 @@ label {
 }
 .source-skill-results code {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   overflow-wrap: anywhere;
   margin-top: 5px;
 }
 .source-skill-results .button {
-  font-size: 10px;
+  font-size: 12px;
 }
 .source-skill-results {
   max-height: 500px;
@@ -2142,7 +2139,7 @@ label {
   padding: 15px 8px;
 }
 .plan-files > .eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   padding: 0 8px 13px;
 }
 .plan-files .plan-file {
@@ -2152,7 +2149,7 @@ label {
   width: 100%;
   text-align: left;
   padding: 9px 8px;
-  font-size: 10px;
+  font-size: 12px;
   border-radius: 4px;
   color: var(--muted);
 }
@@ -2168,7 +2165,7 @@ label {
 }
 .plan-files .badge {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 4px;
 }
 .plan-content {
@@ -2182,14 +2179,14 @@ label {
   min-height: 50px;
 }
 .plan-content .code-toolbar > span {
-  font-size: 10px;
+  font-size: 12px;
 }
 .plan-content pre {
   padding: 18px;
   margin: 0;
   max-height: 420px;
   overflow: auto;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.9;
 }
@@ -2202,7 +2199,7 @@ label {
   flex-shrink: 0;
 }
 .segmented > button {
-  font-size: 10px;
+  font-size: 12px;
   padding: 4px 8px;
   border-radius: 3px;
   color: var(--muted);
@@ -2219,14 +2216,14 @@ label {
   color: var(--warn);
   padding: 13px 16px;
   margin-top: 20px;
-  font-size: 10px;
+  font-size: 12px;
 }
 .warnings summary {
   cursor: pointer;
   font-weight: 500;
 }
 .warnings p {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.8;
   margin: 11px 0;
   border-top: 1px solid color-mix(in srgb, var(--warn) 25%, var(--line));
@@ -2279,13 +2276,13 @@ label {
   overflow-wrap: anywhere;
 }
 .scan-diagnostic-group code {
-  font-size: 11px;
+  font-size: 12.5px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .scan-diagnostic-group li > details {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .scan-diagnostic-group li > details p {
   margin: 8px 0 0;
@@ -2315,7 +2312,7 @@ label {
   flex: 1;
 }
 .command-results small {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .toast {
@@ -2345,17 +2342,19 @@ label {
   color: inherit;
   margin-left: 8px;
 }
+.toast > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 .toast > span {
   overflow-wrap: anywhere;
 }
 @keyframes toast-in {
   from {
     opacity: 0;
-    translate: 0 7px;
   }
   to {
     opacity: 1;
-    translate: 0 0;
   }
 }
 
@@ -2369,7 +2368,7 @@ label {
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
-  font-size: 10px;
+  font-size: 12px;
   padding: 3px 5px;
 }
 .automation-box {
@@ -2386,18 +2385,18 @@ label {
   margin: 10px 0;
 }
 .automation-box p {
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.9;
   color: var(--muted);
   margin-bottom: 18px;
 }
 .automation-box .check-label {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .automation-box small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 15px;
   line-height: 1.8;
@@ -2411,7 +2410,7 @@ label {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 11px;
+  font-size: 12.5px;
   padding: 13px;
   border-bottom: 1px solid var(--line);
   text-align: left;
@@ -2425,7 +2424,7 @@ label {
 }
 .document-preview {
   max-height: 290px;
-  font-size: 10px;
+  font-size: 12px;
 }
 .preset-grid {
   display: grid;
@@ -2438,16 +2437,13 @@ label {
   background: var(--surface);
   text-align: left;
   padding: 23px;
-  transition:
-    border-color 0.15s,
-    transform 0.15s;
+  transition: border-color 0.15s;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
 }
 .preset-card:hover {
   border-color: var(--line-strong);
-  transform: translateY(-2px);
 }
 .preset-card-top {
   display: flex;
@@ -2469,10 +2465,10 @@ label {
   letter-spacing: -0.7px;
 }
 .preset-card > p {
-  font-size: 11px;
-  line-height: 1.8;
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--muted);
-  margin: 10px 0 17px;
+  margin: 8px 0 14px;
   min-height: 40px;
 }
 .preset-inheritance {
@@ -2481,7 +2477,7 @@ label {
   align-items: center;
   margin-top: 20px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   width: 100%;
 }
 .preset-inheritance span {
@@ -2497,7 +2493,7 @@ label {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .agent-checks {
@@ -2506,10 +2502,10 @@ label {
   gap: 13px;
 }
 .agent-checks .check-label {
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .advanced {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   border-top: 1px solid var(--line);
   padding-top: 16px;
@@ -2518,7 +2514,7 @@ label {
   cursor: pointer;
 }
 .advanced pre {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.9;
   max-height: 250px;
   overflow: auto;
@@ -2538,7 +2534,7 @@ label {
   gap: 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 10px;
+  font-size: 12px;
 }
 .explicit-picks > fieldset > span {
   min-width: 0;
@@ -2582,12 +2578,12 @@ label {
   margin-bottom: 26px;
 }
 .scope-explainer strong {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--ink);
 }
 .scope-explainer p {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.8;
   color: var(--muted);
   margin-top: 6px;
@@ -2597,7 +2593,7 @@ label {
 }
 .directive-group > .eyebrow {
   padding: 0 11px 10px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .directive-group > button {
@@ -2608,7 +2604,7 @@ label {
   text-align: left;
   padding: 11px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .directive-group > button:hover {
@@ -2623,7 +2619,7 @@ label {
 }
 .directive-group small {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .rule-status {
@@ -2646,14 +2642,14 @@ label {
   justify-content: space-between;
 }
 .editor-heading > .eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .switch-label {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   position: relative;
   cursor: pointer;
@@ -2695,22 +2691,22 @@ label {
 }
 .title-input {
   font-family: var(--heading-font);
-  font-size: 24px;
-  background: none;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  padding: 8px 0;
-  box-shadow: none;
-  letter-spacing: -0.5px;
+  font-size: 18px;
+  font-weight: 600;
+  background: var(--inset);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  padding: 10px 13px;
+  letter-spacing: -0.015em;
 }
 .rule-textarea {
-  border-radius: 0 0 6px 6px;
-  background: var(--surface);
+  border-radius: var(--radius-m);
+  background: var(--inset);
   min-height: 280px;
-  color: var(--muted);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.65;
   padding: 17px;
-  line-height: 2;
 }
 .editor-bottom {
   display: flex;
@@ -2722,10 +2718,10 @@ label {
   gap: 15px;
 }
 .editor-bottom .muted {
-  font-size: 10px;
+  font-size: 12px;
 }
 .editor-bottom .button.ghost {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .settings-layout {
@@ -2742,7 +2738,7 @@ label {
   margin-bottom: 8px;
 }
 .settings-section > p {
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.9;
   color: var(--muted);
   margin-bottom: 22px;
@@ -2752,19 +2748,19 @@ label {
   margin-top: 14px;
 }
 .settings-section > label:not(.check-label) {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 .settings-section > label > span {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--muted);
 }
 .settings-section .form-two-columns label {
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .settings-section select {
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .settings-main {
   gap: 29px;
@@ -2788,15 +2784,18 @@ label {
   margin-top: 13px;
 }
 .settings-card p {
-  font-size: 11px;
-  line-height: 1.9;
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--muted);
-  margin-top: 11px;
+  margin-top: 10px;
+}
+.settings-card > .button {
+  margin-top: 14px;
 }
 .settings-card > code {
   display: block;
   overflow-wrap: anywhere;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.9;
   color: var(--muted);
   background: var(--surface-subtle);
@@ -2809,19 +2808,19 @@ label {
   gap: 6px;
 }
 .settings-card .button {
-  font-size: 10px;
+  font-size: 12px;
   padding: 8px 10px;
   min-height: 32px;
 }
 .settings-card small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.9;
   color: var(--muted);
   margin-top: 17px;
 }
 .settings-card .advanced {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .privacy-card {
@@ -2831,11 +2830,11 @@ label {
   padding: 12px 3px;
 }
 .privacy-card strong {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
 }
 .privacy-card p {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.9;
   color: var(--muted);
   margin-top: 6px;
@@ -2849,7 +2848,7 @@ label {
 .activity-plans > .section-caption {
   padding: 15px 18px;
   background: var(--surface-subtle);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .activity-plans > div:not(.section-caption) {
@@ -2865,7 +2864,7 @@ label {
 }
 .activity-plans strong {
   display: block;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2874,21 +2873,21 @@ label {
 }
 .activity-plans > div > div > span {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 4px;
 }
 .activity-plans .button {
-  font-size: 10px;
+  font-size: 12px;
   padding: 5px 8px;
   min-height: 30px;
 }
 .activity-plans .badge {
-  font-size: 10px;
+  font-size: 12px;
 }
 .activity-label {
   margin: 35px 0 20px;
-  font-size: 10px;
+  font-size: 12px;
 }
 .timeline {
   padding-left: 8px;
@@ -2926,19 +2925,19 @@ label {
   min-width: 0;
 }
 .timeline strong {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--ink);
 }
 .timeline p {
-  font-size: 11px;
-  line-height: 1.9;
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--muted);
-  margin-top: 5px;
+  margin-top: 4px;
   overflow-wrap: anywhere;
 }
 .timeline time {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 3px;
   white-space: nowrap;
@@ -3005,7 +3004,7 @@ label {
     align-items: flex-end;
   }
   .page-header > .button-row .button {
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .toast {
     left: calc(50% + 80px);
@@ -3075,7 +3074,7 @@ label {
     grid-template-columns: 210px minmax(0, 1fr);
   }
   .plan-files .plan-file {
-    font-size: 10px;
+    font-size: 12px;
   }
   .modal-head,
   .modal-body {
@@ -3091,10 +3090,10 @@ label {
     flex-wrap: wrap;
   }
   .activity-plans .button {
-    font-size: 10px;
+    font-size: 12px;
   }
   .timeline time {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 @media (max-width: 700px) {
@@ -3140,17 +3139,17 @@ label {
   }
   .agent-choice {
     padding: 12px;
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .agent-choice > span:nth-child(2) {
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .field-label {
-    font-size: 10px;
+    font-size: 12px;
   }
   .app-footer {
     padding: 16px 21px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .page-header {
     display: block;
@@ -3161,7 +3160,7 @@ label {
     line-height: 1.15;
   }
   .page-description {
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .page-header > .button-row {
     flex-direction: row;
@@ -3175,11 +3174,11 @@ label {
     gap: 19px;
   }
   .tabs > button {
-    font-size: 10px;
+    font-size: 12px;
     padding-block: 11px;
   }
   .tabs > button > span {
-    font-size: 10px;
+    font-size: 12px;
     margin-left: 4px;
     padding-inline: 3px;
   }
@@ -3193,7 +3192,7 @@ label {
   .library-toolbar select {
     flex: 1;
     min-width: 0;
-    font-size: 10px;
+    font-size: 12px;
   }
   .entry-list-head,
   .entry-list-row {
@@ -3205,10 +3204,10 @@ label {
     gap: 9px;
   }
   .entry-title strong {
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .entry-title p {
-    font-size: 10px;
+    font-size: 12px;
     max-width: 230px;
   }
   .entry-icon {
@@ -3219,18 +3218,18 @@ label {
     width: 15px;
   }
   .entry-list-row > div > .badge {
-    font-size: 10px;
+    font-size: 12px;
     padding: 3px 5px;
   }
   .list-footer {
-    font-size: 10px;
+    font-size: 12px;
     gap: 5px;
   }
   .list-footer > span {
     max-width: 190px;
   }
   .library-footnote {
-    font-size: 10px;
+    font-size: 12px;
     align-items: flex-start;
   }
   .preset-grid {
@@ -3241,13 +3240,13 @@ label {
     padding: 14px 12px;
   }
   .source-list strong {
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .source-list > button > div > span {
-    font-size: 10px;
+    font-size: 12px;
   }
   .source-list .badge {
-    font-size: 10px;
+    font-size: 12px;
   }
   .source-list > button > svg:last-child {
     display: none;
@@ -3295,7 +3294,7 @@ label {
   }
   .directive-group > button {
     padding: 8px 10px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .directive-editor {
     padding: 23px 17px;
@@ -3305,11 +3304,11 @@ label {
     gap: 13px;
   }
   .directive-editor .form-two-columns label {
-    font-size: 10px;
+    font-size: 12px;
   }
   .directive-editor input,
   .directive-editor select {
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .title-input {
     font-size: 22px;
@@ -3318,14 +3317,14 @@ label {
     gap: 18px;
   }
   .rule-textarea {
-    font-size: 10px;
+    font-size: 12px;
     min-height: 280px;
   }
   .editor-bottom {
     gap: 8px;
   }
   .editor-bottom .button {
-    font-size: 10px;
+    font-size: 12px;
     min-height: 35px;
     padding: 9px 11px;
   }
@@ -3348,41 +3347,41 @@ label {
     font-size: 12px;
   }
   .settings-card > code {
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .settings-card small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .settings-section > p {
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .activity-plans > div:not(.section-caption) {
     padding: 14px 12px;
     gap: 8px;
   }
   .activity-plans .badge {
-    font-size: 10px;
+    font-size: 12px;
   }
   .activity-plans strong {
-    font-size: 10px;
+    font-size: 12px;
   }
   .activity-plans > div > .entry-icon {
     display: none;
   }
   .timeline time {
-    font-size: 10px;
+    font-size: 12px;
     max-width: 50px;
     white-space: normal;
     text-align: right;
   }
   .timeline p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .toast {
     left: 50%;
     bottom: 15px;
     width: calc(100vw - 30px);
-    font-size: 11px;
+    font-size: 12.5px;
     padding: 13px 15px;
   }
   .modal {
@@ -3399,7 +3398,7 @@ label {
     font-size: 26px;
   }
   .modal-head .muted {
-    font-size: 10px;
+    font-size: 12px;
   }
   .modal .form-two-columns {
     gap: 12px;
@@ -3408,18 +3407,18 @@ label {
     gap: 8px;
   }
   .modal-actions > .button {
-    font-size: 10px;
+    font-size: 12px;
     padding: 10px 12px;
   }
   .modal-actions > .muted {
     max-width: 160px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .tabs.compact {
     gap: 17px;
   }
   .tabs.compact > button {
-    font-size: 10px;
+    font-size: 12px;
   }
   .detail-overview {
     gap: 25px;
@@ -3430,14 +3429,14 @@ label {
   .detail-badges .muted {
     margin-left: 0;
     flex-basis: 100%;
-    font-size: 10px;
+    font-size: 12px;
   }
   .detail-danger {
     flex-wrap: wrap;
-    font-size: 10px;
+    font-size: 12px;
   }
   .detail-danger .button {
-    font-size: 10px;
+    font-size: 12px;
   }
   .source-skill-results > div:not(.search-box):not(.notice) {
     flex-wrap: wrap;
@@ -3446,12 +3445,12 @@ label {
     min-width: 170px;
   }
   .source-skill-results .button {
-    font-size: 10px;
+    font-size: 12px;
     padding: 8px;
   }
   .source-detail-top .text-link {
     flex-basis: 100%;
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .plan-layout {
     display: flex;
@@ -3463,7 +3462,7 @@ label {
     max-height: 160px;
   }
   .plan-files .plan-file {
-    font-size: 10px;
+    font-size: 12px;
   }
   .plan-content pre {
     max-height: 300px;
@@ -3472,34 +3471,34 @@ label {
     flex-wrap: wrap;
   }
   .content-preview {
-    font-size: 10px;
+    font-size: 12px;
     max-height: 400px;
   }
   .notice {
-    font-size: 10px;
+    font-size: 12px;
     padding: 11px 12px;
   }
   .location-list code {
-    font-size: 10px;
+    font-size: 12px;
   }
   .location-list > div {
     gap: 8px;
   }
   .location-list .badge {
-    font-size: 10px;
+    font-size: 12px;
   }
   .file-list {
     max-height: 350px;
   }
   .file-list code {
-    font-size: 10px;
+    font-size: 12px;
   }
   .file-list > div {
     gap: 7px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .file-list .badge {
-    font-size: 10px;
+    font-size: 12px;
   }
   .review-check {
     font-size: 13px;
@@ -3568,11 +3567,12 @@ label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 20px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 4px 16px;
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
-  min-height: 54px;
+  min-height: 50px;
 }
 .project-inspector-nav .tabs {
   margin: 0;
@@ -3581,7 +3581,7 @@ label {
 .project-inspector-nav .button {
   min-height: 32px;
   padding: 6px 10px;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .project-inspector-files {
   display: flex;
@@ -3634,13 +3634,13 @@ label {
   flex-shrink: 0;
 }
 .file-sidebar-heading h3 {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.04em;
 }
 .file-sidebar-heading > span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 .file-workspace-sidebar .ai-file-filters {
@@ -3677,7 +3677,7 @@ label {
 }
 .file-sidebar-help {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--muted);
 }
@@ -3712,7 +3712,7 @@ label {
 }
 .file-reader-header small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 3px;
   white-space: nowrap;
@@ -3754,7 +3754,7 @@ label {
 }
 .file-reader-note {
   padding: 10px 18px;
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.7;
   color: var(--muted);
   background: var(--surface-subtle);
@@ -3792,7 +3792,7 @@ label {
   margin: 0;
 }
 .file-reader-footer .button {
-  font-size: 11px;
+  font-size: 12.5px;
   min-height: 34px;
 }
 @media (max-width: 800px) {
@@ -3830,10 +3830,10 @@ label {
     padding: 4px 10px;
     border-bottom: 1px solid var(--line);
     color: var(--muted);
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .file-workspace-mobile-nav .button {
-    font-size: 11px;
+    font-size: 12.5px;
     min-height: 32px;
   }
   .file-workspace[data-pane="reader"] > .file-workspace-sidebar,
@@ -3867,13 +3867,13 @@ label {
   display: block;
   white-space: normal;
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .snapshot-file-name small {
   display: block;
   margin-top: 4px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .modal:has(.file-workspace) > .modal-body > :not(.file-workspace):not(.project-inspector-files) {
   flex-shrink: 0;
@@ -4084,7 +4084,7 @@ label {
 }
 .backup-credential-help code {
   display: block;
-  font-size: 11px;
+  font-size: 12.5px;
   overflow-wrap: anywhere;
 }
 .backup-review-modal .modal-body {
@@ -4307,7 +4307,7 @@ label {
 
 .plan-files .plan-file > small {
   color: var(--faint);
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .plan-group > summary {
@@ -4320,7 +4320,7 @@ label {
   display: block;
   padding-left: 14px;
   color: var(--faint);
-  font-size: 10px;
+  font-size: 12px;
 }
 .plan-group > .plan-file {
   padding-left: 18px;
@@ -4328,5 +4328,5 @@ label {
 
 .plan-group > summary .plan-leave-out {
   float: right;
-  font-size: 11px;
+  font-size: 12.5px;
 }

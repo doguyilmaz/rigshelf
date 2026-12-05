@@ -180,7 +180,7 @@ export interface Project {
   requirements: string;
   warnings?: string[];
   workspaces?: { name: string; path: string; stacks: string[] }[];
-  discovery?: 'files' | 'configuration';
+  discovery?: 'files' | 'configuration' | 'explicit';
 }
 export const PresetSchema = z.object({
   id: SafeName,
@@ -249,6 +249,7 @@ export interface Plan {
   manifestHash?: string;
   requiresAdoption?: boolean;
   createdDirectories?: string[];
+  installationsBefore?: Installation[];
 }
 export const SettingsSchema = z.object({
   roots: z.array(z.string().min(1)).max(20),

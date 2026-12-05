@@ -203,7 +203,11 @@ export function startServer(
       if (url.pathname.startsWith('/api/v2/')) {
         if (!services.api.handles(request.method, url.pathname))
           return Response.json({ error: 'Unknown route.' }, { status: 404, headers });
-        if (/^\/api\/v2\/(?:ai|updates|link|install|mcp)\//.test(url.pathname))
+        if (
+          /^\/api\/v2\/(?:ai|updates|link|install|mcp)\/|^\/api\/v2\/project-scan$/.test(
+            url.pathname,
+          )
+        )
           server.timeout(request, 0);
         const response = await services.api.fetch(request);
         if (response.ok && url.pathname.startsWith('/api/v2/automation/')) await automation.sync();

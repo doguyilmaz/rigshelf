@@ -1,7 +1,8 @@
-import { FileText } from 'lucide-react';
+import { BookOpenText, FileText, Package, Plug } from 'lucide-react';
 import { useState } from 'react';
 import { type DocumentChoice, documentChoices } from '../../src/core/document-index';
-import type { DocumentLocation, Project } from '../../src/core/model';
+import type { DocumentLocation, Entry, Installation, Project } from '../../src/core/model';
+import type { AssetKind } from '../../src/services/asset-model';
 import { shortPath } from '../api';
 import { clientLabel } from '../client-label';
 import { Button, Notice, SearchBox } from '../components';
@@ -9,17 +10,31 @@ import { FileScrollArea } from '../FileWorkspace';
 import { PAGE_SIZE } from '../format';
 import { t } from '../i18n';
 import { Select } from '../Select';
+import { kindNames } from './AssetRow';
 
 export type { DocumentChoice } from '../../src/core/document-index';
+export type ProjectEntryChoice = Omit<Entry, 'body'> & {
+  installPaths: string[];
+  providers: string[];
+};
+
 export function ProjectDocuments({
   project,
   onOpen,
+  entries = [],
+  installations = [],
+  selectedEntryId,
+  onOpenEntry,
   sharedFiles = [],
   sharedWarnings = [],
   selectedKey,
 }: {
   project: Project;
   onOpen: (file: DocumentChoice) => void;
+  entries?: Omit<Entry, 'body'>[];
+  installations?: Installation[];
+  selectedEntryId?: string;
+  onOpenEntry?: (entry: ProjectEntryChoice) => void;
   sharedFiles?: DocumentLocation[];
   sharedWarnings?: string[];
   selectedKey?: string;
@@ -28,14 +43,35 @@ export function ProjectDocuments({
   const [kind, setKind] = useState('all');
   const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
   const files = documentChoices(project, sharedFiles);
+  const projectEntries: ProjectEntryChoice[] = entries
+    .map((entry) => {
+      const installs = installations.filter(
+        (item) => item.projectId === project.id && item.entryId === entry.id,
+      );
+      return {
+        ...entry,
+        installPaths: installs.map((item) => item.path.split('#')[0]!),
+        providers: [...new Set(installs.map((item) => item.provider))],
+      };
+    })
+    .filter((entry) => entry.installPaths.length > 0);
   const warnings = [...new Set([...(project.inventoryWarnings || []), ...sharedWarnings])];
+  const needle = query.toLocaleLowerCase();
+  const filteredEntries = projectEntries.filter(
+    (entry) =>
+      (kind === 'all' || entry.kind === kind) &&
+      `${entry.name} ${entry.description} ${entry.installPaths.join(' ')} ${entry.providers.map(clientLabel).join(' ')} ${entry.kind}`
+        .toLocaleLowerCase()
+        .includes(needle),
+  );
   const filtered = files.filter(
     (file) =>
       (kind === 'all' || file.kind === kind) &&
       `${file.path} ${file.sourcePath} ${file.provider} ${clientLabel(file.provider)} ${file.kind}`
         .toLocaleLowerCase()
-        .includes(query.toLocaleLowerCase()),
+        .includes(needle),
   );
+  const totalCount = files.length + projectEntries.length;
   const groups = [
     { scope: 'project', title: 'Project files' },
     { scope: 'user-project', title: 'Project memory outside the repository' },
@@ -45,9 +81,9 @@ export function ProjectDocuments({
     <>
       <div className="file-sidebar-heading">
         <h3>{t('AI FILES')}</h3>
-        <span>{files.length}</span>
+        <span>{totalCount}</span>
       </div>
-      {files.length > 0 && (
+      {totalCount > 0 && (
         <div className="ai-file-filters">
           <Select
             value={kind}
@@ -57,7 +93,25 @@ export function ProjectDocuments({
             }}
             label={t('AI file type')}
             options={[
-              { value: 'all', label: t('All AI files'), count: files.length },
+              { value: 'all', label: t('All AI files'), count: totalCount },
+              ...(projectEntries.some((entry) => entry.kind === 'skill')
+                ? [
+                    {
+                      value: 'skill',
+                      label: t('Skills'),
+                      count: projectEntries.filter((entry) => entry.kind === 'skill').length,
+                    },
+                  ]
+                : []),
+              ...(projectEntries.some((entry) => entry.kind === 'mcp')
+                ? [
+                    {
+                      value: 'mcp',
+                      label: t('MCP servers'),
+                      count: projectEntries.filter((entry) => entry.kind === 'mcp').length,
+                    },
+                  ]
+                : []),
               ...(
                 [
                   ['instruction', 'Instructions'],
@@ -72,7 +126,11 @@ export function ProjectDocuments({
               ).map(([value, label]) => ({
                 value,
                 label: t(label),
-                count: files.filter((file) => file.kind === value).length,
+                count:
+                  files.filter((file) => file.kind === value).length +
+                  (value === 'plugin'
+                    ? projectEntries.filter((entry) => entry.kind === 'plugin').length
+                    : 0),
               })),
             ]}
           />
@@ -88,6 +146,37 @@ export function ProjectDocuments({
         </div>
       )}
       <FileScrollArea className="project-file-list" label={t('AI file list')}>
+        {onOpenEntry && filteredEntries.length > 0 && (
+          <details className="project-document-group" open>
+            <summary>
+              {t('Skills & MCP')} <span>{filteredEntries.length}</span>
+            </summary>
+            <div className="document-buttons">
+              {filteredEntries.map((entry) => {
+                const EntryIcon =
+                  entry.kind === 'skill' ? BookOpenText : entry.kind === 'mcp' ? Plug : Package;
+                return (
+                  <button
+                    type="button"
+                    key={entry.id}
+                    aria-label={entry.name}
+                    aria-pressed={selectedEntryId === entry.id}
+                    onClick={() => onOpenEntry(entry)}
+                  >
+                    <EntryIcon size={15} aria-hidden="true" />
+                    <span>
+                      <strong>{entry.name}</strong>
+                      <small>
+                        {entry.providers.map(clientLabel).join(', ')} ·{' '}
+                        {t(kindNames[entry.kind as AssetKind] ?? entry.kind)}
+                      </small>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </details>
+        )}
         {groups.map((group) => {
           const matches = filtered.filter((file) => file.scope === group.scope);
           const visible = matches.slice(0, visibleCounts[group.scope] || PAGE_SIZE);
@@ -115,7 +204,7 @@ export function ProjectDocuments({
                       <strong>{file.path}</strong>
                       <small>
                         {file.scope === 'project'
-                          ? `${clientLabel(file.provider)} · ${file.kind}`
+                          ? `${clientLabel(file.provider)} · ${t(kindNames[file.kind as AssetKind] ?? file.kind)}`
                           : shortPath(file.sourcePath)}
                       </small>
                     </span>
@@ -146,14 +235,14 @@ export function ProjectDocuments({
             </details>
           );
         })}
-        {!files.length && (
+        {totalCount === 0 && (
           <Notice>
             {t(
               'No AI files found in the inspected locations. Scan again after adding files or changing roots.',
             )}
           </Notice>
         )}
-        {files.length > 0 && !filtered.length && (
+        {totalCount > 0 && !filtered.length && !filteredEntries.length && (
           <p className="field-help">{t('No files match this search.')}</p>
         )}
         {Boolean(warnings.length) && (

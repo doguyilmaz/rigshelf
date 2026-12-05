@@ -8,6 +8,7 @@ import type { Project } from '../core/model';
 export type { Report } from '../api/schemas';
 
 import { inside, now, redact } from '../core/safety';
+import { inventoryScan } from '../core/scan-lifecycle';
 import { scan } from '../core/scanner';
 import type { Store } from '../core/store';
 
@@ -119,7 +120,15 @@ export async function processPendingReports(store: Store, at = Date.now()): Prom
     ),
   ];
   const globals = pending.some((report) => !report.projectId && inside(homedir(), report.path));
-  if (roots.length || globals) await scan(store, { roots, globals });
+  if (roots.length || globals) {
+    try {
+      await inventoryScan(store).run(() =>
+        scan(store, { roots, globals, exactProject: roots.length > 0 }),
+      );
+    } catch {
+      return 0;
+    }
+  }
   store.put('report-cursor', { id: 'main', at: pending[0].createdAt, scannedAt: at });
   return pending.length;
 }

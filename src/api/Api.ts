@@ -109,6 +109,7 @@ import {
   SaveDocument,
   ScanCheckpoint,
   ScanProgress,
+  ScanResult,
   SecretStatus,
   Shelf,
   TaskChoices,
@@ -398,6 +399,13 @@ export class ScanGroup extends HttpApiGroup.make('scan').add(
   HttpApiEndpoint.post('start', '/scan', {
     success: Schema.Struct({ started: Schema.Boolean }),
     error: Conflict,
+  }),
+  HttpApiEndpoint.post('project', '/project-scan', {
+    payload: Schema.Struct({
+      projectPath: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+    }),
+    success: ScanResult,
+    error: [BadRequest, Conflict],
   }),
   HttpApiEndpoint.get('history', '/scan-history', { success: Schema.Array(ScanCheckpoint) }),
   HttpApiEndpoint.get('checkpoint', '/scan-history/:id', {

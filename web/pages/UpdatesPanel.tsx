@@ -1,10 +1,11 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Check, RefreshCw, Undo2 } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import type { ApplyUpdates, UpdateReceipt } from '../../src/api/schemas';
 import { updatedFolderCount } from '../../src/core/update-receipt';
 import type { ProjectSummary } from '../../src/core/workbench-state';
-import { call, invalidateCatalog } from '../app/client';
+import { formatDate } from '../api';
+import { call, invalidateCatalog, queryClient } from '../app/client';
 import { useUpdates } from '../app/useUpdates';
 import { Button, Modal, Spinner } from '../components';
 import { countText } from '../format';
@@ -35,8 +36,20 @@ export function UpdatesPanel({
     () => groupUpdates(data?.groups ?? [], client, projectId),
     [data, client, projectId],
   );
+  const receiptScope = `${projectId ?? 'all'}:${client ?? 'all'}`;
+  const receiptQuery = useQuery<UpdateReceipt | null>({
+    queryKey: ['update-receipt', receiptScope],
+    queryFn: () =>
+      queryClient.getQueryData<UpdateReceipt | null>(['update-receipt', receiptScope]) ?? null,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
+  });
+  const receipt = receiptQuery.data ?? undefined;
+  const setReceipt = (next: UpdateReceipt | undefined) => {
+    queryClient.setQueryData(['update-receipt', receiptScope], next ?? null);
+  };
   const [selection, setSelection] = useState<UpdateSelection>();
-  const [receipt, setReceipt] = useState<UpdateReceipt>();
+  const [applyError, setApplyError] = useState<string>();
   const [pageSize, setPageSize] = useState(PREVIEW);
   const [batch, setBatch] = useState<ReturnType<typeof eligibleFolders>>();
   const check = useMutation({
@@ -45,10 +58,19 @@ export function UpdatesPanel({
       notify(
         summary.failed.length
           ? `${summary.failed[0].source} · ${summary.failed[0].error}`
-          : t('Checked {{sources}} sources, {{count}} new revisions.', {
-              sources: summary.sources,
-              count: summary.imported,
-            }),
+          : summary.applied
+            ? t(
+                'Checked {{sources}} sources, {{count}} new revisions, {{updated}} updated automatically.',
+                {
+                  sources: summary.sources,
+                  count: summary.imported,
+                  updated: countText(summary.applied, 'folder'),
+                },
+              )
+            : t('Checked {{sources}} sources, {{count}} new revisions.', {
+                sources: summary.sources,
+                count: summary.imported,
+              }),
         Boolean(summary.failed.length),
       );
       await invalidateCatalog();
@@ -56,15 +78,26 @@ export function UpdatesPanel({
     onError: (error) => notify(error.message, true),
   });
   const apply = useMutation({
-    mutationFn: (input: typeof ApplyUpdates.Type) => call('POST /api/v2/updates/apply', input),
+    mutationFn: (input: typeof ApplyUpdates.Type) => {
+      setApplyError(undefined);
+      return call('POST /api/v2/updates/apply', input);
+    },
     onSuccess: async (result) => {
       if (result.items.length) setReceipt(result);
-      setSelection(undefined);
-      setBatch(undefined);
-      if (result.failed?.length) notify(result.failed[0].error, true);
+      if (result.failed?.length && !result.items.length) {
+        if (selection || batch) setApplyError(result.failed[0].error);
+        else notify(result.failed[0].error, true);
+      } else {
+        setSelection(undefined);
+        setBatch(undefined);
+        if (result.failed?.length) notify(result.failed[0].error, true);
+      }
       await invalidateCatalog();
     },
-    onError: (error) => notify(error.message, true),
+    onError: (error) => {
+      if (selection || batch) setApplyError(error.message);
+      else notify(error.message, true);
+    },
   });
   const autoPolicy = useMutation({
     mutationFn: (autoKeys: string[]) => call('POST /api/v2/updates/policy', { autoKeys }),
@@ -74,8 +107,9 @@ export function UpdatesPanel({
   const undo = useMutation({
     mutationFn: (receiptId: string) => call('POST /api/v2/updates/undo', { receiptId }),
     onSuccess: async () => {
-      setReceipt(undefined);
-      notify('Restored the previous files.');
+      for (const query of queryClient.getQueryCache().findAll({ queryKey: ['update-receipt'] }))
+        queryClient.setQueryData(query.queryKey, null);
+      notify(t('Restored the previous files.'));
       await invalidateCatalog();
     },
     onError: (error) => notify(error.message, true),
@@ -92,7 +126,7 @@ export function UpdatesPanel({
         <h2>{t(projectId ? 'Updates in this project' : 'Updates')}</h2>
         {data?.lastCheck && (
           <span className="rs-muted">
-            {t('Checked {{date}}', { date: new Date(data.lastCheck.at).toLocaleString() })}
+            {t('Checked {{date}}', { date: formatDate(data.lastCheck.at) })}
           </span>
         )}
         <span className="rs-spacer" />
@@ -102,7 +136,14 @@ export function UpdatesPanel({
         </Button>
         {assets.filter((asset) => eligibleFolders(asset.sources, projectId).count > 0).length >
           1 && (
-          <Button variant="secondary" disabled={busy} onClick={() => setBatch(ready)}>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => {
+              setApplyError(undefined);
+              setBatch(ready);
+            }}
+          >
             {t(projectId ? 'Update this project' : 'Update all')}
           </Button>
         )}
@@ -145,7 +186,10 @@ export function UpdatesPanel({
               globalAuto={data.policy.mode === 'auto'}
               savingPolicy={autoPolicy.isPending}
               onApply={(paths) => apply.mutate({ paths })}
-              onSelect={setSelection}
+              onSelect={(next) => {
+                setApplyError(undefined);
+                setSelection(next);
+              }}
               onAuto={(key, enable) =>
                 autoPolicy.mutate(
                   enable
@@ -170,6 +214,11 @@ export function UpdatesPanel({
             onClose={() => setBatch(undefined)}
           >
             <p>{t('Only folders matching a saved revision of their source will be updated.')}</p>
+            {applyError && (
+              <p className="rs-chat-error" role="alert">
+                {applyError}
+              </p>
+            )}
             <div className="modal-actions">
               <Button variant="secondary" disabled={busy} onClick={() => setBatch(undefined)}>
                 {t('Cancel')}
@@ -188,7 +237,11 @@ export function UpdatesPanel({
             projects={projects}
             projectId={projectId}
             busy={apply.isPending}
-            onClose={() => setSelection(undefined)}
+            applyError={applyError}
+            onClose={() => {
+              setApplyError(undefined);
+              setSelection(undefined);
+            }}
             onApply={(input) => apply.mutate(input)}
           />
         )}

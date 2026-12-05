@@ -76,7 +76,7 @@ textarea {
   margin-left: 8px;
   padding-left: 14px;
   border-left: 1px solid var(--experience-line);
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--experience-muted);
   white-space: nowrap;
 }
@@ -145,7 +145,7 @@ textarea {
 .experience-more-menu > p {
   margin: 8px 10px 12px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .experience-more-menu > button {
   display: flex;
@@ -173,7 +173,7 @@ textarea {
   font-weight: 500;
 }
 .experience-more-menu small {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   line-height: 1.5;
 }
@@ -191,7 +191,7 @@ textarea {
   color: var(--muted);
 }
 .experience-tools kbd {
-  font-size: 10px;
+  font-size: 12px;
   font-family: inherit;
   color: var(--muted);
   white-space: nowrap;
@@ -209,7 +209,7 @@ textarea {
   padding: 24px 0;
   border-color: var(--experience-line);
   background: transparent;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .experience-shell h1 {
   font-family: var(--font-ui);
@@ -272,7 +272,7 @@ textarea {
   gap: 12px;
 }
 .experience-shell .library-result-list .entry-list-head {
-  font-size: 10px;
+  font-size: 12px;
   text-transform: none;
   letter-spacing: 0.01em;
 }
@@ -327,7 +327,7 @@ textarea {
     text-overflow: ellipsis;
     white-space: nowrap;
     text-align: center;
-    font-size: 11px;
+    font-size: 12.5px;
     font-weight: 600;
     color: var(--experience-ink);
   }
@@ -384,36 +384,35 @@ textarea {
 }
 
 .project-launchpad {
-  width: min(100%, 1060px);
-  margin: 12px auto 0;
+  width: 100%;
+  margin: 0;
 }
 .launchpad-intro {
-  text-align: center;
-  margin: 12px auto 36px;
-  max-width: 720px;
+  text-align: left;
+  margin: 0 0 22px;
 }
-.experience-shell .launchpad-intro h1 {
-  font-family: var(--font-editorial);
-  font-size: clamp(38px, 4vw, 54px);
-  font-weight: 400;
-  letter-spacing: -0.04em;
-  line-height: 1.1;
-  margin: 0 0 16px;
+.launchpad-intro h1 {
+  font-family: var(--sans);
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 0;
 }
 .launchpad-folder {
-  max-width: 800px;
-  margin: 0 auto 40px;
-  padding: 28px;
+  max-width: none;
+  margin: 0 0 28px;
+  padding: 24px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   background: var(--surface);
-  box-shadow: 0 6px 22px color-mix(in srgb, var(--ink) 1%, transparent);
+  box-shadow: var(--shadow-card);
 }
 .launchpad-folder-heading {
   display: flex;
   gap: 14px;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 .launchpad-folder-heading > span {
   display: grid;
@@ -426,22 +425,23 @@ textarea {
 }
 .launchpad-folder-heading h2 {
   font-size: 16px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  margin: 0 0 6px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0 0 4px;
 }
 .launchpad-folder-heading p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .launchpad-folder .field-label {
-  font-size: 11px;
+  font-size: 12.5px;
+  font-weight: 550;
 }
 .launchpad-folder .path-input {
-  min-height: 46px;
-  background: var(--surface);
-  border-radius: 7px;
+  min-height: 44px;
+  background: var(--inset);
+  border-radius: var(--radius-m);
 }
 .launchpad-folder .path-input input {
   font-size: 13px;
@@ -455,13 +455,14 @@ textarea {
 }
 .launchpad-folder-footer > p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 .launchpad-lower {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 52px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.95fr);
+  gap: 28px;
+  align-items: start;
   padding-top: 4px;
 }
 .launchpad-section-heading {
@@ -469,35 +470,42 @@ textarea {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 .launchpad-section-heading h2 {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
 }
 .launchpad-section-heading .inline-button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
+}
+.launchpad-section-heading .inline-button:hover {
+  color: var(--ink);
 }
 .launchpad-project-search input {
   width: 100%;
-  min-height: 36px;
-  font-size: 12px;
-  background: none;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  padding: 8px 0;
+  min-height: 38px;
+  font-size: 13px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  padding: 8px 12px;
+  margin-bottom: 6px;
 }
 .launchpad-project-list.setup-known-projects {
   display: grid;
   grid-template-columns: 1fr;
   gap: 0;
-  margin: 10px 0 0;
+  margin: 8px 0 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  overflow: hidden;
 }
 .launchpad-project-list.setup-known-projects > button {
   display: flex;
@@ -506,27 +514,33 @@ textarea {
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
-  min-height: 75px;
+  min-height: 68px;
   width: 100%;
-  padding: 15px 0;
+  padding: 12px 16px;
   text-align: left;
   background: transparent;
 }
+.launchpad-project-list.setup-known-projects > button:last-child {
+  border-bottom: 0;
+}
+.launchpad-project-list.setup-known-projects > button:hover {
+  background: var(--surface-hover);
+}
 .launchpad-project-list.setup-known-projects > button > span:nth-child(2) {
   display: grid;
-  gap: 5px;
+  gap: 3px;
   min-width: 0;
   flex: 1;
 }
 .launchpad-project-list strong {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .launchpad-project-list small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -534,7 +548,7 @@ textarea {
 }
 .launchpad-project-state {
   flex: 0 1 auto;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   text-align: right;
 }
@@ -546,31 +560,36 @@ textarea {
   padding-top: 2px;
 }
 .launchpad-import {
-  padding: 24px;
-  background: var(--surface-subtle);
-  border-radius: 11px;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
 }
 .launchpad-import > svg {
   color: var(--muted);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 .launchpad-import h2 {
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  margin-bottom: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin-bottom: 8px;
 }
 .launchpad-import p {
   color: var(--muted);
-  font-size: 12px;
-  line-height: 1.75;
-  margin-bottom: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  margin-bottom: 18px;
 }
 .launchpad-import .inline-button {
   display: block;
-  margin: 14px auto 0;
+  margin: 14px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
+}
+.launchpad-import .inline-button:hover {
+  color: var(--ink);
 }
 .launchpad-empty {
   padding: 28px 0;
@@ -637,6 +656,7 @@ textarea {
   gap: 24px;
   margin-bottom: 18px;
 }
+.rs-shell .workspace-project-identity.detection-result,
 .experience-shell .workspace-project-identity.detection-result {
   border: 0;
   border-radius: 0;
@@ -661,20 +681,24 @@ textarea {
 }
 .workspace-project-identity > div {
   display: grid;
-  gap: 6px;
+  gap: 3px;
   min-width: 0;
 }
 .workspace-project-identity p {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
+.rs-shell .workspace-project-identity h1,
 .experience-shell .workspace-project-identity h1 {
   margin: 0;
+  line-height: 1.15;
 }
+.rs-shell .workspace-project-identity h1 strong,
 .experience-shell .workspace-project-identity h1 strong {
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: -0.04em;
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .workspace-heading > .inline-button {
@@ -683,7 +707,10 @@ textarea {
   gap: 6px;
   white-space: nowrap;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
+}
+.workspace-heading > .inline-button:hover {
+  color: var(--ink);
 }
 .workspace-path {
   display: flex;
@@ -696,23 +723,23 @@ textarea {
   max-width: 840px;
 }
 .workspace-path .path-input {
-  min-height: 36px;
+  min-height: 40px;
   background: var(--surface);
 }
 .workspace-path .path-input input {
-  font-size: 12px;
+  font-size: 13px;
 }
 .workspace-stack {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 0 0 24px;
+  margin: 0 0 22px;
 }
 .workspace-stack > span:first-child {
   margin-right: 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .workspace-columns {
   display: grid;
@@ -753,7 +780,7 @@ textarea {
   margin-top: 6px;
 }
 .workspace-optional {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 .workspace-brief textarea {
@@ -780,7 +807,7 @@ textarea {
 }
 .workspace-brief-actions > .button {
   min-height: 34px;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .workspace-agents {
   padding: 20px 24px;
@@ -793,22 +820,27 @@ textarea {
 }
 .workspace-agents .agent-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 9px;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 10px;
 }
 .workspace-agents .agent-choice {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 9px;
   min-height: 46px;
-  padding: 9px 10px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface);
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-soft);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
   min-width: 0;
+}
+.workspace-agents .agent-choice:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
 }
 .workspace-agents .agent-choice > span:nth-child(2) {
   flex: 1;
@@ -816,19 +848,21 @@ textarea {
   overflow-wrap: anywhere;
 }
 .workspace-agents .agent-choice.chosen {
-  border-color: var(--line-strong);
+  border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--ink);
 }
-
 .workspace-agents .checkbox {
   flex-shrink: 0;
   margin-left: auto;
 }
+.workspace-agents .agent-choice:not(.chosen) .checkbox {
+  border-color: var(--muted);
+}
 .workspace-help {
   margin-top: 12px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .workspace-help summary {
   cursor: pointer;
@@ -855,23 +889,23 @@ textarea {
   margin-bottom: 12px;
 }
 .workspace-kit-kind-heading > strong {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 600;
 }
 .workspace-kit-kind-heading > span {
   display: grid;
   place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
   background: var(--surface-subtle);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .workspace-kit-kind-heading p {
   width: 100%;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   line-height: 1.6;
 }
@@ -893,7 +927,7 @@ textarea {
   align-items: center;
   gap: 5px;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .workspace-kit .kit-entry {
   background: var(--surface);
@@ -908,7 +942,7 @@ textarea {
   font-size: 12px;
 }
 .workspace-kit .capability-row > div > span {
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.6;
 }
 .workspace-rule-list {
@@ -933,10 +967,10 @@ textarea {
 }
 .workspace-rule-list > button > small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .workspace-guidance .workspace-section-title > .inline-button {
-  font-size: 11px;
+  font-size: 12.5px;
   flex-shrink: 0;
 }
 .workspace-sidebar {
@@ -949,14 +983,14 @@ textarea {
   min-width: 0;
 }
 .workspace-preset .workspace-section-title p {
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .workspace-missing,
 .workspace-replacement {
   padding-top: 18px;
   margin-top: 18px;
   border-top: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.7;
 }
 .workspace-missing > summary,
@@ -980,7 +1014,7 @@ textarea {
 }
 .workspace-replacement .check-label {
   margin-top: 14px;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .workspace-review {
   margin-top: 22px;
@@ -991,7 +1025,7 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 7px 12px;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   margin-bottom: 16px;
 }
@@ -1000,7 +1034,7 @@ textarea {
   min-height: 42px;
 }
 .workspace-review > p {
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.7;
   color: var(--muted);
   margin-top: 10px;
@@ -1008,7 +1042,7 @@ textarea {
 .workspace-private-note {
   margin: 22px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   overflow-wrap: anywhere;
   line-height: 1.7;
 }
@@ -1047,7 +1081,7 @@ textarea {
     max-width: 110px;
     white-space: normal;
     text-align: right;
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .experience-shell .workspace-project-identity h1 strong {
     font-size: 25px;
@@ -1359,7 +1393,7 @@ textarea {
   display: block;
   flex-basis: 100%;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .project-maintenance-check {
   padding: 18px 22px;
@@ -1391,7 +1425,7 @@ textarea {
 }
 .project-check-result small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   margin-left: auto;
 }
 .project-suggestion-names {
@@ -1455,7 +1489,7 @@ textarea {
 }
 .project-pending small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   margin-left: 12px;
 }
 @media (max-width: 600px) {
@@ -1481,7 +1515,7 @@ textarea {
 }
 .ollama-model-actions .inline-button {
   white-space: normal;
-  font-size: 11px;
+  font-size: 12.5px;
   text-align: left;
 }
 .ollama-model-picker .field-help {
@@ -1608,5 +1642,5 @@ textarea {
   overflow-wrap: anywhere;
 }
 .backup-change code {
-  font-size: 11px;
+  font-size: 12.5px;
 }

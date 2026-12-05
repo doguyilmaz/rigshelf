@@ -189,15 +189,24 @@ export function groupState(group: UpdateGroup): InstallState {
 
 const MAX_LOCK_BYTES = 1024 * 1024;
 
-/** `skills-lock.json` in a project names the repository each installed Skill came from. */
+/** `skills-lock.json` or `.skill-lock.json` in a project names the repository each installed Skill came from. */
 export function lockEvidence(
   projects: Project[],
   installations: Installation[],
+  entries: Metadata[] = [],
 ): Map<string, string> {
+  const entryMeta = new Map(entries.map((entry) => [entry.id, entry]));
   const byProject = new Map<string, Installation[]>();
   for (const installation of installations) {
-    if (!installation.projectId || installation.plugin || installation.storage === 'plugin-cache')
+    if (
+      !installation.projectId ||
+      installation.plugin ||
+      installation.storage === 'plugin-cache' ||
+      installation.path.includes('#')
+    )
       continue;
+    const meta = entryMeta.get(installation.entryId);
+    if (meta && meta.kind !== 'skill') continue;
     const group = byProject.get(installation.projectId) ?? [];
     group.push(installation);
     byProject.set(installation.projectId, group);
@@ -206,34 +215,60 @@ export function lockEvidence(
   for (const project of projects) {
     const copies = byProject.get(project.id);
     if (!copies) continue;
-    let fd: number | undefined;
-    try {
-      fd = openSync(
-        join(project.path, 'skills-lock.json'),
-        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-      );
-      const info = fstatSync(fd);
-      if (!info.isFile() || info.nlink !== 1 || info.size > MAX_LOCK_BYTES) continue;
-      const bytes = Buffer.alloc(info.size + 1);
-      let length = 0;
-      while (length < bytes.length) {
-        const count = readSync(fd, bytes, length, bytes.length - length, null);
-        if (!count) break;
-        length += count;
+    const foldersByName = new Map<string, Set<string>>();
+    for (const copy of copies) {
+      const skillName = entryMeta.get(copy.entryId)?.name;
+      const folderName = copy.path.split('/').at(-1);
+      if (!skillName || !folderName) continue;
+      const folders = foldersByName.get(skillName) ?? new Set<string>();
+      folders.add(folderName);
+      foldersByName.set(skillName, folders);
+    }
+    for (const lockName of ['skills-lock.json', '.skill-lock.json']) {
+      let fd: number | undefined;
+      try {
+        fd = openSync(
+          join(project.path, lockName),
+          constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+        );
+        const info = fstatSync(fd);
+        if (!info.isFile() || info.nlink !== 1 || info.size > MAX_LOCK_BYTES) continue;
+        const bytes = Buffer.alloc(info.size + 1);
+        let length = 0;
+        while (length < bytes.length) {
+          const count = readSync(fd, bytes, length, bytes.length - length, null);
+          if (!count) break;
+          length += count;
+        }
+        if (length !== info.size) continue;
+        const parsed = JSON.parse(bytes.toString('utf8', 0, length));
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
+        const skills = parsed.skills;
+        if (!skills || typeof skills !== 'object' || Array.isArray(skills)) continue;
+        for (const copy of copies) {
+          if (repos.has(copy.path)) continue;
+          const folderName = copy.path.split('/').at(-1);
+          const skillName = entryMeta.get(copy.entryId)?.name;
+          const unambiguousName =
+            skillName && (foldersByName.get(skillName)?.size ?? 0) <= 1 ? skillName : undefined;
+          const record =
+            (folderName && Object.hasOwn(skills, folderName) ? skills[folderName] : undefined) ??
+            (unambiguousName && Object.hasOwn(skills, unambiguousName)
+              ? skills[unambiguousName]
+              : undefined);
+          if (
+            record &&
+            typeof record === 'object' &&
+            !Array.isArray(record) &&
+            typeof record.source === 'string'
+          )
+            repos.set(copy.path, record.source.toLowerCase());
+        }
+      } catch {
+        // Missing or unreadable locks supply no upstream evidence.
+      } finally {
+        if (fd !== undefined) closeSync(fd);
       }
-      if (length !== info.size) continue;
-      const skills = JSON.parse(bytes.toString('utf8', 0, length))?.skills;
-      if (!skills || typeof skills !== 'object' || Array.isArray(skills)) continue;
-      for (const copy of copies) {
-        const name = copy.path.split('/').at(-1);
-        if (!name || !Object.hasOwn(skills, name)) continue;
-        const source = skills[name]?.source;
-        if (typeof source === 'string') repos.set(copy.path, source.toLowerCase());
-      }
-    } catch {
-      // Missing or unreadable locks supply no upstream evidence.
-    } finally {
-      if (fd !== undefined) closeSync(fd);
     }
   }
   return repos;

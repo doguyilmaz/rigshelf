@@ -20,9 +20,10 @@ import type { ReactNode } from 'react';
 import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
 import { ClientMark } from '../ClientMark';
-import { clientLabel, clientSummary } from '../client-label';
+import { clientLabel } from '../client-label';
 import { countText } from '../format';
 import { t } from '../i18n';
+import { Tooltip } from '../Tooltip';
 
 export const kindLabels: Record<AssetKind, string> = {
   skill: 'Skills',
@@ -128,26 +129,48 @@ export function AssetRow({
               : asset.description || asset.path}
           </span>
         </span>
-        {!title && (
-          <span className="rs-asset-meta">
-            <span title={asset.providers?.map(clientLabel).join(', ')}>
-              {!!asset.providers?.length && (
-                <span className="asset-client-marks" aria-hidden="true">
-                  {asset.providers.slice(0, 3).map((id) => (
-                    <ClientMark key={id} id={id} size={14} />
-                  ))}
-                </span>
-              )}
-              {asset.providers?.length
-                ? clientSummary(asset.providers)
-                : (asset.source?.name ?? where(asset, projects))}
-            </span>
-            <small>
-              {asset.source ? where(asset, projects) : t(kindNames[asset.kind])}
-              {asset.versionCount > 1 && `, ${countText(asset.versionCount, 'version')}`}
-            </small>
-          </span>
-        )}
+        {!title &&
+          (() => {
+            const realClients = (asset.providers ?? []).filter(
+              (id) => id !== 'project' && id !== 'agents' && id !== 'custom',
+            );
+            return (
+              <span className="rs-asset-meta">
+                {realClients.length > 0 ? (
+                  <span className="asset-client-marks">
+                    <span className="sr-only">
+                      {countText(realClients.length, 'client')}.{' '}
+                      {realClients.map(clientLabel).join(', ')}
+                    </span>
+                    {realClients.slice(0, 4).map((id) => (
+                      <Tooltip key={id} content={clientLabel(id)}>
+                        <span className="client-chip small" aria-hidden="true">
+                          <ClientMark id={id} size={18} />
+                        </span>
+                      </Tooltip>
+                    ))}
+                    {realClients.length > 4 && (
+                      <Tooltip content={realClients.slice(4).map(clientLabel).join(', ')}>
+                        <span className="client-chip small client-overflow" aria-hidden="true">
+                          +{realClients.length - 4}
+                        </span>
+                      </Tooltip>
+                    )}
+                  </span>
+                ) : (
+                  <span>
+                    {asset.providers?.length
+                      ? asset.providers.map(clientLabel).join(', ')
+                      : (asset.source?.name ?? where(asset, projects))}
+                  </span>
+                )}
+                <small>
+                  {asset.source ? where(asset, projects) : t(kindNames[asset.kind])}
+                  {asset.versionCount > 1 && `, ${countText(asset.versionCount, 'version')}`}
+                </small>
+              </span>
+            );
+          })()}
       </button>
       {(onInstall || onAsk) && (
         <span className="rs-row-actions">

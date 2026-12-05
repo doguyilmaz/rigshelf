@@ -108,7 +108,13 @@ export function PlanReview({
     try {
       setPlan(await call('POST /api/v2/plans/:id/apply', undefined, { params: { id: plan.id } }));
       onApplied();
-      notify(t('Project kit applied. Start or reload your agent session.'));
+      notify(
+        t(
+          plan.purpose === 'document'
+            ? 'Document updated.'
+            : 'Project kit applied. Start or reload your agent session.',
+        ),
+      );
     } catch (error) {
       notify(error instanceof Error ? error.message : t('Setup failed'), true);
     } finally {

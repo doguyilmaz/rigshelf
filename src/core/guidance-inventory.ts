@@ -155,11 +155,13 @@ export async function projectAiContexts(root: string): Promise<ProjectAiContexts
         (current.path === root && generated.has(entry.name))
       )
         continue;
+      const childPath = join(current.path, entry.name);
+      if (await lstat(join(childPath, '.git')).catch(() => undefined)) continue;
       if (pending.length + visited >= MAX_DIRECTORIES) {
         limited = true;
         break;
       }
-      pending.push({ path: join(current.path, entry.name), depth: current.depth + 1 });
+      pending.push({ path: childPath, depth: current.depth + 1 });
     }
   }
   if (pending.length || limited)
@@ -529,7 +531,7 @@ export async function nativeAiFiles(directory: string, context: Context, roots: 
   const candidates: { path: string; context: Context }[] = [];
   const rootFiles =
     context.provider === 'project'
-      ? ['.mcp.json', 'opencode.json', 'opencode.jsonc']
+      ? ['.mcp.json', 'opencode.json', 'opencode.jsonc', 'skills-lock.json', '.skill-lock.json']
       : [
           'settings.json',
           'settings.local.json',
@@ -543,6 +545,8 @@ export async function nativeAiFiles(directory: string, context: Context, roots: 
           '.mcp.json',
           '.lsp.json',
           'hooks.json',
+          'skills-lock.json',
+          '.skill-lock.json',
           'plugins/installed_plugins.json',
           'plugins/known_marketplaces.json',
         ];

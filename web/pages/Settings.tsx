@@ -17,7 +17,13 @@ import { languages, setLocale, t, useLocaleState } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import { Select } from '../Select';
 
-export function Settings({ state, refresh, notify, navigate }: ShellProps): ReactNode {
+export function Settings({
+  state,
+  refresh,
+  notify,
+  navigate,
+  embedded = false,
+}: ShellProps & { embedded?: boolean }): ReactNode {
   const localeState = useLocaleState();
   const locale = localeState.locale;
   const [value, setValue] = useState(state.settings);
@@ -121,8 +127,8 @@ export function Settings({ state, refresh, notify, navigate }: ShellProps): Reac
   }
   return (
     <>
-      <PageHeader title={t('Settings')} />
-      <div className="settings-layout">
+      {!embedded && <PageHeader title={t('Settings')} />}
+      <div className={`settings-layout ${embedded ? 'rs-embedded-settings' : ''}`}>
         <form onSubmit={(event) => void save(event)} className="settings-main editor-form">
           <section className="settings-section">
             <h2>{t('Language')}</h2>
@@ -312,7 +318,7 @@ export function Settings({ state, refresh, notify, navigate }: ShellProps): Reac
           </section>
           <section className="settings-card">
             <Terminal size={22} />
-            <h3>{t('At home in your session.')}</h3>
+            <h3>{t('Connect an Agent over MCP')}</h3>
             <p>
               {t(
                 'Connect the stdio MCP server to your agent. Start with read/plan tools; enable writes only for authorized setup.',

@@ -86,6 +86,7 @@ const catalogKeys = new Set([
   'asset',
   'inbox',
   'updates',
+  'update-policy',
   'update-diff',
   'kits',
   'kit-items',

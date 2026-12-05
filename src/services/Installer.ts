@@ -1,9 +1,9 @@
 export type { InstallResult, InstallTarget } from '../api/schemas';
 
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { Context, Effect, Layer, Schema, type Types } from 'effect';
 import type { InstallResult, InstallTarget } from '../api/schemas';
 import type { Project } from '../core/model';
@@ -25,6 +25,25 @@ const globalSkillRoots: Record<string, string> = {
 };
 
 const fail = (message: string) => new InstallError({ message });
+const destinationLocks = new Map<string, Promise<void>>();
+
+async function withDestinationLock<T>(destination: string, run: () => Promise<T>): Promise<T> {
+  const key = resolve(destination);
+  const previous = destinationLocks.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolveLock) => {
+    release = resolveLock;
+  });
+  const tail = previous.then(() => current);
+  destinationLocks.set(key, tail);
+  await previous;
+  try {
+    return await run();
+  } finally {
+    release();
+    if (destinationLocks.get(key) === tail) destinationLocks.delete(key);
+  }
+}
 
 export class Installer extends Context.Service<
   Installer,
@@ -141,44 +160,106 @@ export class Installer extends Context.Service<
             try: async () => {
               for (const relativeDirectory of roots) {
                 const directory = join(base, relativeDirectory);
-                const linked = await assertWritePath(
-                  base,
-                  join(relativeDirectory, 'SKILL.md'),
-                ).then(
-                  () => false,
-                  () => true,
-                );
-                if (linked) {
-                  result.conflicts.push(directory);
-                  continue;
-                }
-                const current = await readFile(join(directory, 'SKILL.md'))
-                  .then((bytes) => bytes.toString('base64'))
-                  .catch(() => null);
-                const skill = files.find((file) => file.path === 'SKILL.md');
-                if (current !== null && current === skill?.content) {
-                  result.unchanged.push(directory);
-                  continue;
-                }
-                if (current !== null && !options.overwrite) {
-                  result.conflicts.push(directory);
-                  continue;
-                }
-                for (const file of files) {
-                  const path = await assertWritePath(
-                    base,
-                    join(relativeDirectory, safeRelative(file.path)),
-                  );
-                  await mkdir(dirname(path), { recursive: true });
-                  const temporary = join(dirname(path), `.rigshelf-${randomUUID()}.tmp`);
-                  await writeFile(temporary, Buffer.from(file.content, 'base64'), {
-                    mode: file.executable ? 0o755 : 0o644,
-                    flag: 'wx',
-                  });
-                  await rename(temporary, path);
-                }
-                await stat(directory);
-                result.written.push(directory);
+                await withDestinationLock(directory, async () => {
+                  const resolvedPaths: {
+                    file: (typeof files)[number];
+                    relativePath: string;
+                    path: string;
+                  }[] = [];
+                  let blocked = false;
+                  for (const file of files) {
+                    const relativePath = join(relativeDirectory, safeRelative(file.path));
+                    const path = await assertWritePath(base, relativePath).catch(() => null);
+                    if (!path) {
+                      blocked = true;
+                      break;
+                    }
+                    resolvedPaths.push({ file, relativePath, path });
+                  }
+                  if (blocked) {
+                    result.conflicts.push(directory);
+                    return;
+                  }
+                  let anyExisting = false;
+                  let allMatch = true;
+                  for (const { file, path } of resolvedPaths) {
+                    const info = await stat(path).catch(() => null);
+                    if (!info) {
+                      allMatch = false;
+                      continue;
+                    }
+                    anyExisting = true;
+                    const bytes = await readFile(path)
+                      .then((value) => value.toString('base64'))
+                      .catch(() => null);
+                    const exec = Boolean(info.mode & 0o111);
+                    if (bytes !== file.content || exec !== file.executable) allMatch = false;
+                  }
+                  if (anyExisting && allMatch) {
+                    result.unchanged.push(directory);
+                    return;
+                  }
+                  if (anyExisting && !options.overwrite) {
+                    result.conflicts.push(directory);
+                    return;
+                  }
+                  const createdFiles: string[] = [];
+                  let conflictDetected = false;
+                  for (const { file, relativePath } of resolvedPaths) {
+                    const targetPreview = resolve(base, relativePath);
+                    await mkdir(dirname(targetPreview), { recursive: true });
+                    const targetPath = await assertWritePath(base, relativePath);
+                    const parentDir = dirname(targetPath);
+                    const parentBefore = await stat(parentDir);
+                    const bytes = Buffer.from(file.content, 'base64');
+                    const mode = file.executable ? 0o755 : 0o644;
+                    if (!options.overwrite) {
+                      try {
+                        await writeFile(targetPath, bytes, { mode, flag: 'wx' });
+                        const parentAfter = await stat(parentDir);
+                        if (
+                          parentAfter.dev !== parentBefore.dev ||
+                          parentAfter.ino !== parentBefore.ino
+                        ) {
+                          await unlink(targetPath).catch(() => undefined);
+                          throw new Error('Destination parent changed during write.');
+                        }
+                        createdFiles.push(targetPath);
+                      } catch (error) {
+                        if ((error as NodeJS.ErrnoException)?.code === 'EEXIST') {
+                          for (const created of createdFiles)
+                            await unlink(created).catch(() => undefined);
+                          conflictDetected = true;
+                          break;
+                        }
+                        throw error;
+                      }
+                    } else {
+                      const temporary = join(parentDir, `.rigshelf-${randomUUID()}.tmp`);
+                      await writeFile(temporary, bytes, { mode, flag: 'wx' });
+                      try {
+                        const verifiedTarget = await assertWritePath(base, relativePath);
+                        const parentAfter = await stat(parentDir);
+                        if (
+                          verifiedTarget !== targetPath ||
+                          parentAfter.dev !== parentBefore.dev ||
+                          parentAfter.ino !== parentBefore.ino
+                        )
+                          throw new Error('Destination parent changed during write.');
+                        await rename(temporary, verifiedTarget);
+                      } catch (error) {
+                        await unlink(temporary).catch(() => undefined);
+                        throw error;
+                      }
+                    }
+                  }
+                  if (conflictDetected) {
+                    result.conflicts.push(directory);
+                    return;
+                  }
+                  await stat(directory);
+                  result.written.push(directory);
+                });
               }
             },
             catch: (error) =>

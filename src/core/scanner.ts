@@ -1,5 +1,5 @@
 import type { Dirent } from 'node:fs';
-import { lstat, readdir, realpath } from 'node:fs/promises';
+import { lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import type { Types } from 'effect';
@@ -22,6 +22,7 @@ import {
   instructionNames,
   privateRuntimeDirectories,
   projectSkillPaths,
+  skillPaths,
   userSkillPaths,
 } from './inventory-paths';
 import type { Kit } from './kit';
@@ -54,8 +55,11 @@ const mcpPaths: [string, string, string, 'json' | 'toml' | 'jsonc'][] = [
   ['.kiro/settings/mcp.json', 'kiro', 'mcpServers', 'json'],
   ['opencode.json', 'opencode', 'mcp', 'jsonc'],
   ['opencode.jsonc', 'opencode', 'mcp', 'jsonc'],
+  ['.opencode/opencode.json', 'opencode', 'mcp', 'jsonc'],
+  ['.opencode/opencode.jsonc', 'opencode', 'mcp', 'jsonc'],
   ['.agents/mcp_config.json', 'antigravity', 'mcpServers', 'json'],
   ['.cursor/mcp.json', 'cursor', 'mcpServers', 'json'],
+  ['.roo/mcp.json', 'roo', 'mcpServers', 'json'],
   ['.vscode/mcp.json', 'copilot', 'servers', 'json'],
   ['.gemini/settings.json', 'gemini', 'mcpServers', 'json'],
   ['.grok/config.toml', 'grok', 'mcp_servers', 'toml'],
@@ -80,11 +84,53 @@ function configMcpPaths(root: AiConfigRoot): typeof mcpPaths {
   return paths[root.provider] || [];
 }
 
+const nestedGeneratedDirs = new Set([
+  'dist',
+  'build',
+  'out',
+  'coverage',
+  'target',
+  '.next',
+  '.nuxt',
+  '.svelte-kit',
+  '.turbo',
+]);
+
+async function discoverNestedGitRepos(root: string, output: Set<string>): Promise<void> {
+  const pending: { path: string; depth: number }[] = [{ path: root, depth: 0 }];
+  let visited = 0;
+  while (pending.length && visited < 600) {
+    const current = pending.shift()!;
+    if (current.depth >= 4) continue;
+    visited++;
+    const entries = await readdir(current.path, { withFileTypes: true }).catch(() => undefined);
+    if (!entries) continue;
+    for (const entry of entries) {
+      if (
+        !entry.isDirectory() ||
+        entry.name.startsWith('.') ||
+        ignoredDirectories.has(entry.name) ||
+        (current.depth === 0 && nestedGeneratedDirs.has(entry.name))
+      )
+        continue;
+      const childPath = join(current.path, entry.name);
+      if (await lstat(join(childPath, '.git')).catch(() => undefined)) {
+        output.add(childPath);
+        pending.push({ path: childPath, depth: 0 });
+        continue;
+      }
+      if (pending.length + visited >= 600) break;
+      pending.push({ path: childPath, depth: current.depth + 1 });
+    }
+  }
+}
+
 async function discoverProjects(
   root: string,
   output: Set<string>,
   skipped: string[],
   depth = 0,
+  insideAiParent = false,
 ): Promise<boolean> {
   if (depth > 8) {
     skipped.push(`${root}: Project discovery depth limit reached.`);
@@ -98,7 +144,7 @@ async function discoverProjects(
     return false;
   }
   const names = entries.map((entry) => entry.name);
-  if (
+  const hasRepoMarker =
     names.some(
       (name) =>
         [
@@ -108,16 +154,40 @@ async function discoverProjects(
           'go.mod',
           'Package.swift',
           'build.gradle.kts',
+          'build.gradle',
           'Cargo.toml',
           'pubspec.yaml',
-          'AGENTS.md',
-          'CLAUDE.md',
+          'pyproject.toml',
+          'requirements.txt',
+          'composer.json',
+          'Gemfile',
+          'ProjectSettings',
         ].includes(name) ||
+        name.endsWith('.xcodeproj') ||
+        name.endsWith('.xcworkspace') ||
+        name.endsWith('.sln') ||
+        name.endsWith('.csproj'),
+    ) ||
+    (names.includes('plugin.json') &&
+      (await inspectPortable(root, await pluginBoundaries([root]), skipped)));
+  if (hasRepoMarker) {
+    output.add(root);
+    await discoverNestedGitRepos(root, output);
+    return true;
+  }
+  const hasAiMarker =
+    !insideAiParent &&
+    names.some(
+      (name) =>
         instructionNames.has(name) ||
         [
           '.claude',
           '.codex',
           '.agents',
+          '.cursor',
+          '.windsurf',
+          '.cline',
+          '.roo',
           '.kiro',
           '.opencode',
           '.agent',
@@ -125,33 +195,42 @@ async function discoverProjects(
           '.grok',
           '.aims',
           '.ai',
+          '.github',
+          '.vscode',
           '.claude-plugin',
           '.codex-plugin',
           'opencode.json',
           'opencode.jsonc',
           '.mcp.json',
           'SKILL.md',
-        ].includes(name) ||
-        name.endsWith('.xcodeproj'),
-    ) ||
-    (names.includes('plugin.json') &&
-      (await inspectPortable(root, await pluginBoundaries([root]), skipped)))
-  ) {
-    output.add(root);
-    return true;
-  }
+          'skills',
+        ].includes(name),
+    );
+  const before = output.size;
   let complete = true;
   for (const entry of entries)
     if (entry.isDirectory() && !entry.name.startsWith('.') && !ignoredDirectories.has(entry.name))
       complete =
-        (await discoverProjects(join(root, entry.name), output, skipped, depth + 1)) && complete;
+        (await discoverProjects(
+          join(root, entry.name),
+          output,
+          skipped,
+          depth + 1,
+          insideAiParent || hasAiMarker,
+        )) && complete;
+  if (hasAiMarker && output.size === before) output.add(root);
   return complete;
 }
 
 async function discoverSkills(
   root: string,
   onSkill: (path: string) => Promise<void>,
-  bounds: { roots: string[]; skipped: string[]; scope: 'project' | 'global' },
+  bounds: {
+    roots: string[];
+    skipped: string[];
+    scope: 'project' | 'global';
+    allowSymlinkRoots?: () => Promise<string[]>;
+  },
   visited = new Set<string>(),
   depth = 0,
 ): Promise<void> {
@@ -169,14 +248,21 @@ async function discoverSkills(
     bounds.skipped.push(`${root}: Dependency or private skill target excluded.`);
     return;
   }
-  if (!bounds.roots.some((allowed) => inside(allowed, canonical))) {
+  let allowedRoots = bounds.roots;
+  if (
+    !allowedRoots.some((allowed) => inside(allowed, canonical)) &&
+    bounds.allowSymlinkRoots &&
+    (await lstat(root).catch(() => undefined))?.isSymbolicLink()
+  )
+    allowedRoots = [...allowedRoots, ...(await bounds.allowSymlinkRoots())];
+  if (!allowedRoots.some((allowed) => inside(allowed, canonical))) {
     bounds.skipped.push(
       `${root}: External ${bounds.scope} skill link excluded. Import its target explicitly, or include its known global skill root in the scan.`,
     );
     return;
   }
   if (
-    bounds.roots
+    allowedRoots
       .filter((allowed) => inside(allowed, canonical))
       .every((allowed) =>
         relative(allowed, canonical)
@@ -192,9 +278,10 @@ async function discoverSkills(
     await onSkill(root);
     return;
   }
+  const childBounds = allowedRoots === bounds.roots ? bounds : { ...bounds, roots: allowedRoots };
   for (const entry of await readdir(root, { withFileTypes: true }).catch(() => [])) {
     if (!ignoredDirectories.has(entry.name) && (entry.isDirectory() || entry.isSymbolicLink()))
-      await discoverSkills(join(root, entry.name), onSkill, bounds, visited, depth + 1);
+      await discoverSkills(join(root, entry.name), onSkill, childBounds, visited, depth + 1);
   }
 }
 
@@ -380,10 +467,14 @@ async function inventoryProject(
   shared: DocumentLocation[],
   home: string,
   refreshGlobals: boolean,
+  exactProject = false,
 ) {
   const previous = store.get<Project>('project', `project-${hash(path).slice(0, 20)}`);
-  const project = {
+  const project: Project = {
     ...(await detectProject(path)),
+    ...(previous?.discovery === 'explicit' || exactProject
+      ? { discovery: 'explicit' as const }
+      : {}),
     ...store.get<object>('project-override', `project-${hash(path).slice(0, 20)}`),
   };
   const discovered = await projectAiContexts(path);
@@ -425,6 +516,7 @@ export async function scan(
     globals?: boolean;
     home?: string;
     environment?: NodeJS.ProcessEnv;
+    exactProject?: boolean;
   } = {},
 ): Promise<ScanResult> {
   if (scanProgress.state === 'running') throw new Error('A scan is already running.');
@@ -487,7 +579,27 @@ export async function scan(
     for (const root of options.roots || store.settings().roots) {
       const expanded = resolve(root.startsWith('~/') ? join(home, root.slice(2)) : root);
       selectedRoots.push(expanded);
-      if (await discoverProjects(expanded, projects, result.skipped)) completeRoots.push(expanded);
+      if (options.exactProject) {
+        if ((await lstat(expanded).catch(() => undefined))?.isDirectory()) {
+          projects.add(expanded);
+          completeRoots.push(expanded);
+        } else {
+          result.skipped.push(`${expanded}: Directory unavailable; existing inventory retained.`);
+        }
+      } else if (await discoverProjects(expanded, projects, result.skipped)) {
+        completeRoots.push(expanded);
+      }
+    }
+    if (!options.exactProject) {
+      for (const existing of store.projects()) {
+        if (
+          existing.discovery === 'explicit' &&
+          !projects.has(existing.path) &&
+          selectedRoots.some((root) => inside(root, existing.path)) &&
+          (await stat(existing.path).catch(() => undefined))?.isDirectory()
+        )
+          projects.add(existing.path);
+      }
     }
     const completeBoundaries = await pluginBoundaries(completeRoots);
     const nativeBoundaries = await pluginBoundaries([
@@ -528,6 +640,7 @@ export async function scan(
           sharedGuidance.files,
           home,
           includeGlobals && !globalPartial,
+          Boolean(options.exactProject),
         );
         const { project } = detail;
         pluginProjects.set(path, detail);
@@ -564,6 +677,7 @@ export async function scan(
         root: root.path,
         paths: [
           ['skills', root.provider],
+          ...(root.provider === 'opencode' ? [['skill', 'opencode'] as [string, string]] : []),
           ...(['codex', 'claude'].includes(root.provider)
             ? [['plugins/cache', `${root.provider}-plugin`] as [string, string]]
             : []),
@@ -574,6 +688,25 @@ export async function scan(
       await Promise.all(configRoots.map((root) => realpath(root.path).catch(() => undefined)))
     ).filter((root): root is string => Boolean(root));
     const canonicalHome = await realpath(home).catch(() => resolve(home));
+    let cachedUserSkillRoots: Promise<string[]> | undefined;
+    const allowSymlinkRoots = () => {
+      cachedUserSkillRoots ??= Promise.all(
+        [...skillPaths, ...userSkillPaths].map(async ([local]) => {
+          const canonical = await realpath(join(home, local)).catch(() => undefined);
+          if (canonical !== join(canonicalHome, local)) return;
+          return canonical;
+        }),
+      ).then((roots) =>
+        roots.filter(
+          (root): root is string =>
+            Boolean(root) &&
+            !relative(canonicalHome, root!)
+              .split(sep)
+              .some((part) => privateRuntimeDirectories.has(part)),
+        ),
+      );
+      return cachedUserSkillRoots;
+    };
     const globalRoots = (
       await Promise.all(
         targets
@@ -614,6 +747,9 @@ export async function scan(
       scanProgress.message = target.project
         ? `Reading ${target.project.name}`
         : 'Reading global skills';
+      const canonicalProject = target.project
+        ? await realpath(target.project.path).catch(() => target.project!.path)
+        : undefined;
       for (const [localPath, provider] of target.paths) {
         if (!target.project) {
           const canonical = await realpath(join(target.root, localPath)).catch(() => undefined);
@@ -630,7 +766,14 @@ export async function scan(
                 (target.project
                   ? await pinnedSkill(store, target.project, canonical, kit)
                   : undefined) ||
-                (await importSkillDirectory(store, path, home));
+                (await importSkillDirectory(
+                  store,
+                  path,
+                  home,
+                  canonicalProject
+                    ? [canonicalProject, ...globalRoots, ...(await allowSymlinkRoots())]
+                    : [canonicalHome, ...configBoundaries, ...globalRoots],
+                ));
               imported.set(canonical, entry);
               observed.add(path);
               store.installation({
@@ -660,9 +803,10 @@ export async function scan(
             }
           },
           {
-            roots: target.project ? [target.project.path, ...globalRoots] : globalRoots,
+            roots: canonicalProject ? [canonicalProject, ...globalRoots] : globalRoots,
             skipped: result.skipped,
             scope: target.project ? 'project' : 'global',
+            allowSymlinkRoots: target.project ? allowSymlinkRoots : undefined,
           },
         );
       }
@@ -788,29 +932,33 @@ export async function scan(
     }
     result.skipped = [...new Set(result.skipped)];
     result.completedAt = now();
-    for (const project of store.projects())
-      if (
-        selectedRoots.some((root) => inside(root, project.path)) &&
-        !projects.has(project.path) &&
-        project.discovery !== 'configuration'
-      )
-        store.put('project', {
-          ...project,
-          inventoryWarnings: [
-            ...new Set([
-              ...(project.inventoryWarnings || []),
-              'Project was not rediscovered. Previous inventory retained; review its path or scan scope.',
-            ]),
-          ],
-        });
+    if (!options.exactProject)
+      for (const project of store.projects())
+        if (
+          selectedRoots.some((root) => inside(root, project.path)) &&
+          !projects.has(project.path) &&
+          project.discovery !== 'configuration'
+        )
+          store.put('project', {
+            ...project,
+            inventoryWarnings: [
+              ...new Set([
+                ...(project.inventoryWarnings || []),
+                'Project was not rediscovered. Previous inventory retained; review its path or scan scope.',
+              ]),
+            ],
+          });
+    const scannedProjectIds = new Set([...pluginProjects.values()].map((item) => item.project.id));
     for (const location of store.installations()) {
       if (observed.has(location.path)) continue;
+      if (location.scope === 'global' && !includeGlobals) continue;
       if (location.plugin) {
         // A failed/partial read must never erase earlier observations or snapshots.
         if (
           pluginPartial ||
           (location.scope === 'global' && globalPartial) ||
-          (location.projectId && partialProjects.has(location.projectId))
+          (location.projectId &&
+            (partialProjects.has(location.projectId) || !scannedProjectIds.has(location.projectId)))
         )
           continue;
         const file = location.path.split('#plugin:')[0]!;
@@ -831,9 +979,18 @@ export async function scan(
         continue;
       }
       if (location.scope === 'global' && globalPartial) continue;
-      if (location.projectId && partialProjects.has(location.projectId)) continue;
+      if (
+        location.projectId &&
+        (partialProjects.has(location.projectId) ||
+          (options.exactProject && !scannedProjectIds.has(location.projectId)))
+      )
+        continue;
       const [file, name] = location.path.split('#');
-      if (name !== undefined && configurations.has(file)) {
+      if (
+        name !== undefined &&
+        configurations.has(file) &&
+        (!location.projectId || scannedProjectIds.has(location.projectId))
+      ) {
         store.removeInstallation(location.path);
         continue;
       }

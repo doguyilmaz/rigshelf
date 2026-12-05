@@ -1,11 +1,15 @@
 #!/usr/bin/env bun
 import { hostname } from 'node:os';
 import { parseArgs } from 'node:util';
+import { Effect, Layer } from 'effect';
 import { backupHelp, runBackupCommand } from './backup-cli';
 import { readImport, setupProject, writeExport } from './cli-operations';
+import type { AiFileInventory } from './core/ai-files';
 import { connection } from './core/connection';
 import { writeDefinition } from './core/definitions';
 import { discoverSkills } from './core/discovery';
+import { documentChoices } from './core/document-index';
+import { projectDocument } from './core/documents';
 import {
   archiveEntry,
   editEntry,
@@ -22,6 +26,7 @@ import { executePlan } from './core/planner';
 import { detectSetup } from './core/project-setup';
 import { recoverPlan } from './core/recovery';
 import { checkedProject } from './core/safety';
+import { inventoryScan, scanSingleProject } from './core/scan-lifecycle';
 import { scan } from './core/scanner';
 import { seed } from './core/seeds';
 import { addSource } from './core/source-library';
@@ -32,8 +37,29 @@ import { machineHelp, openRemoteWorkbench, runMachineCommand } from './machine-c
 import { serveMcp } from './mcp';
 import { serveProxy } from './mcp-proxy';
 import { openWorkbenchServer } from './platform/workbench-start';
+import { Catalog } from './services/Catalog';
 import { recordReport, reportFromHook } from './services/reports';
+import { Secrets } from './services/Secrets';
+import { type UpdateError, Updates } from './services/Updates';
 import { VERSION } from './version';
+
+function runUpdates<A>(
+  store: Store,
+  task: (updates: Updates['Service']) => Effect.Effect<A, UpdateError>,
+): Promise<A> {
+  const layer = Updates.layer.pipe(
+    Layer.provideMerge(Layer.mergeAll(Catalog.layer(store), Secrets.layer)),
+  );
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const updates = yield* Updates;
+      return yield* task(updates);
+    }).pipe(
+      Effect.provide(layer),
+      Effect.mapError((error) => new Error(error.message)),
+    ),
+  );
+}
 
 const help = `Rigshelf · Project setup for coding agents
 
@@ -41,6 +67,15 @@ const help = `Rigshelf · Project setup for coding agents
                                                 Open the workbench; with an SSH alias, that machine's
                                                 workbench here through an SSH tunnel
   rigshelf scan [--root /path] [--no-global]     Import actual local files; no project edits
+  rigshelf project-scan /project                 Scan a single project folder without global state
+  rigshelf projects [query]                      List inventoried projects
+  rigshelf project-files <project-id>            List inventoried AI files for a project
+  rigshelf project-document <project-id> <path>  Read one inventoried project AI document
+  rigshelf updates [project-id]                  List installed Skill update status
+  rigshelf update-check [source-id]              Check upstream sources for new revisions
+  rigshelf update-diff <installed-path>          Compare an installed Skill folder with upstream
+  rigshelf update-apply <installed-path> [--force]  Update installed Skill folder(s)
+  rigshelf update-undo <receipt-id>              Restore files from an update receipt
   rigshelf report <path> [--action added]        Tell the workbench an agent changed an AI asset
   rigshelf catalog [query]                      Search installed library metadata
   rigshelf detect /project [--requirements text] Suggest a focused kit
@@ -100,6 +135,7 @@ async function main(): Promise<void> {
       reviewed: { type: 'boolean' },
       file: { type: 'string' },
       'replace-existing': { type: 'boolean' },
+      force: { type: 'boolean' },
       limit: { type: 'string' },
       'reset-access': { type: 'boolean' },
       'create-only': { type: 'boolean' },
@@ -244,7 +280,62 @@ async function main(): Promise<void> {
         break;
       }
       case 'scan':
-        result = await scan(store, { roots: values.root, globals: !values['no-global'] });
+        result = await inventoryScan(store).run(() =>
+          scan(store, {
+            roots: values.root ?? (subject ? [subject] : undefined),
+            globals: !values['no-global'],
+          }),
+        );
+        break;
+      case 'project-scan':
+        result = await scanSingleProject(store, required());
+        break;
+      case 'projects':
+        result = store
+          .projects()
+          .filter((project) =>
+            `${project.name} ${project.path}`.toLowerCase().includes((subject || '').toLowerCase()),
+          );
+        break;
+      case 'project-files': {
+        const project = store.get<import('./core/model').Project>('project', required());
+        if (!project) throw new Error('Project not found. Scan the project first.');
+        result = documentChoices(
+          project,
+          store.get<AiFileInventory>('global-ai-inventory', 'main')?.files,
+        );
+        break;
+      }
+      case 'project-document': {
+        const projectId = required();
+        const target = extra || values.file;
+        if (!target) throw new Error('Provide a document path or ID.');
+        result = await projectDocument(
+          store,
+          target.startsWith('doc-')
+            ? { projectId, documentId: target }
+            : { projectId, path: target },
+        );
+        break;
+      }
+      case 'updates':
+        result = await runUpdates(store, (updates) => updates.list(subject));
+        break;
+      case 'update-check':
+        result = await runUpdates(store, (updates) =>
+          updates.check(subject ? [RecordIdSchema.parse(subject)] : undefined),
+        );
+        break;
+      case 'update-diff':
+        result = await runUpdates(store, (updates) => updates.diff(required()));
+        break;
+      case 'update-apply':
+        result = await runUpdates(store, (updates) =>
+          updates.apply([required(), ...positionals.slice(2)], { force: Boolean(values.force) }),
+        );
+        break;
+      case 'update-undo':
+        result = await runUpdates(store, (updates) => updates.undo(required()));
         break;
       case 'report': {
         if (values['from-hook']) {

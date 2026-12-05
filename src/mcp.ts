@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { registerBackupTools } from './backup-mcp';
 import { aiDraft, completeAiDraft, listAiDrafts } from './core/ai-assistance';
@@ -30,10 +31,32 @@ import {
   runPlan,
 } from './core/project-setup';
 import { checkedProject, inside, redact } from './core/safety';
+import { resolveScanProjectPath, scanSingleProject } from './core/scan-lifecycle';
 import { addSource } from './core/source-library';
 import type { Store } from './core/store';
 import { discoverSourceSkills, importUpstreamSkill } from './core/upstream';
+import { Catalog } from './services/Catalog';
 import { recordReport } from './services/reports';
+import { Secrets } from './services/Secrets';
+import { type UpdateError, type UpdateReceipt, Updates } from './services/Updates';
+
+function runUpdates<A>(
+  store: Store,
+  task: (updates: Updates['Service']) => Effect.Effect<A, UpdateError>,
+): Promise<A> {
+  const layer = Updates.layer.pipe(
+    Layer.provideMerge(Layer.mergeAll(Catalog.layer(store), Secrets.layer)),
+  );
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const updates = yield* Updates;
+      return yield* task(updates);
+    }).pipe(
+      Effect.provide(layer),
+      Effect.mapError((error) => new Error(error.message)),
+    ),
+  );
+}
 
 export async function serveMcp(
   store: Store,
@@ -41,6 +64,9 @@ export async function serveMcp(
   allowedRoots = [process.cwd()],
 ): Promise<void> {
   const roots = writable ? await Promise.all(allowedRoots.map((root) => checkedProject(root))) : [];
+  const scanRoots = (
+    await Promise.all(allowedRoots.map((root) => checkedProject(root).catch(() => undefined)))
+  ).filter((root): root is string => Boolean(root));
   const assertPlanScope = (id: string) => {
     const plan = store.get<Plan>('plan', id);
     if (!plan || !roots.some((root) => inside(root, plan.projectPath)))
@@ -474,12 +500,63 @@ export async function serveMcp(
     },
   );
   server.tool(
+    'rigshelf_project_scan',
+    'Scan one project folder inside this session’s allowed roots (or an already inventoried project) into the private library without modifying project files.',
+    { projectPath: z.string().min(1).max(4096) },
+    async ({ projectPath }) => {
+      const resolved = await resolveScanProjectPath(store, projectPath);
+      if (
+        !store.projects().some((project) => project.path === resolved) &&
+        !scanRoots.some((root) => inside(root, resolved))
+      )
+        throw new Error('Project is outside this MCP session’s allowed roots.');
+      return output(await scanSingleProject(store, resolved));
+    },
+  );
+  server.tool(
+    'rigshelf_updates',
+    'List installed Skill update status against saved upstream revisions. Does not fetch network sources or modify files.',
+    { projectId: RecordIdSchema.optional() },
+    async ({ projectId }) => output(await runUpdates(store, (updates) => updates.list(projectId))),
+  );
+  server.tool(
+    'rigshelf_update_diff',
+    'Compare one installed Skill folder with its latest saved upstream snapshot.',
+    { path: z.string().min(1).max(4096) },
+    async ({ path }) => output(await runUpdates(store, (updates) => updates.diff(path))),
+  );
+  server.tool(
     'rigshelf_plan_file',
     'Read one bounded, redacted file preview from a prepared plan. Never returns private preimages in bulk.',
     { planId: z.string().uuid(), index: z.number().int().min(0) },
     async ({ planId, index }) => output(planChange(store, planId, index)),
   );
   if (writable) {
+    server.tool(
+      'rigshelf_update_apply',
+      'Apply saved Skill updates to folders inside this session’s allowed project roots.',
+      {
+        paths: z.array(z.string().min(1).max(4096)).min(1).max(50),
+        force: z.boolean().default(false),
+      },
+      async ({ paths, force }) => {
+        for (const path of paths)
+          if (!roots.some((root) => inside(root, path)))
+            throw new Error('Update path is outside this MCP session’s allowed roots.');
+        return output(await runUpdates(store, (updates) => updates.apply(paths, { force })));
+      },
+    );
+    server.tool(
+      'rigshelf_update_undo',
+      'Undo an applied Skill update receipt inside this session’s allowed project roots.',
+      { receiptId: RecordIdSchema },
+      async ({ receiptId }) => {
+        const receipt = store.get<UpdateReceipt>('update-receipt', receiptId);
+        if (!receipt?.items.every((item) => roots.some((root) => inside(root, item.path))))
+          throw new Error('Update receipt is outside this MCP session’s allowed roots.');
+        return output(await runUpdates(store, (updates) => updates.undo(receiptId)));
+      },
+    );
     server.tool(
       'rigshelf_snapshot_approval',
       'Approve or revoke this exact clean snapshot for automatic installation. Use only on an explicit owner request.',

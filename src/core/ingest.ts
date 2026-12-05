@@ -1,5 +1,5 @@
 import { lstat, readdir, realpath } from 'node:fs/promises';
-import { basename, dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { ignoredDirectories, inferTags, readText } from './detect';
 import { readLocalBytes } from './local-files';
@@ -295,13 +295,36 @@ async function originFor(
   directory: string,
   name: string,
   home: string,
+  allowedRoots?: string[],
 ): Promise<{ source: Source; upstreamPath?: string; upstreamRef?: string }> {
   let ancestor = dirname(directory);
+  const homeParent = dirname(resolve(home));
+  const canonicalBounds = allowedRoots
+    ? (
+        await Promise.all(allowedRoots.map((root) => realpath(root).catch(() => resolve(root))))
+      ).filter(Boolean)
+    : undefined;
   for (let step = 0; step < 5; step++) {
+    const canonicalAncestor = await realpath(ancestor).catch(() => undefined);
+    if (
+      canonicalBounds &&
+      (!canonicalAncestor || !canonicalBounds.some((bound) => inside(bound, canonicalAncestor)))
+    )
+      break;
     for (const lockName of ['skills-lock.json', '.skill-lock.json']) {
-      const text = await readText(join(ancestor, lockName)).catch(() => undefined);
+      const lockPath = join(ancestor, lockName);
+      const info = await lstat(lockPath).catch(() => undefined);
+      if (!info?.isFile() || info.isSymbolicLink() || info.nlink !== 1) continue;
+      const text = await readText(lockPath).catch(() => undefined);
       if (!text) continue;
-      const lock = JSON.parse(text) as {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        continue;
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
+      const lock = parsed as {
         skills?: Record<
           string,
           {
@@ -313,26 +336,36 @@ async function originFor(
           }
         >;
       };
-      const record = lock.skills?.[name] || lock.skills?.[basename(directory)];
-      if (record?.source && /^[\w.-]+\/[\w.-]+$/.test(record.source)) {
-        const url = `https://github.com/${record.source}`;
+      if (!lock.skills || typeof lock.skills !== 'object' || Array.isArray(lock.skills)) continue;
+      const folder = basename(directory);
+      const rawRecord = Object.hasOwn(lock.skills, folder)
+        ? lock.skills[folder]
+        : Object.hasOwn(lock.skills, name)
+          ? lock.skills[name]
+          : undefined;
+      if (!rawRecord || typeof rawRecord !== 'object' || Array.isArray(rawRecord)) continue;
+      if (typeof rawRecord.source === 'string' && /^[\w.-]+\/[\w.-]+$/.test(rawRecord.source)) {
+        const url = `https://github.com/${rawRecord.source}`;
         return {
           source: {
             id: `github-${hash(url.toLowerCase()).slice(0, 20)}`,
-            name: record.source,
+            name: rawRecord.source,
             url,
             type: 'github',
-            recipe: `bunx skills add ${record.source}`,
+            recipe: `bunx skills add ${rawRecord.source}`,
             status: 'unchecked',
             notes: lockSourceNote,
           },
-          upstreamPath: record.skillPath?.replace(/(?:^|\/)SKILL\.md$/, ''),
-          upstreamRef: record.ref,
+          upstreamPath:
+            typeof rawRecord.skillPath === 'string'
+              ? rawRecord.skillPath.replace(/(?:^|\/)SKILL\.md$/, '')
+              : undefined,
+          upstreamRef: typeof rawRecord.ref === 'string' ? rawRecord.ref : undefined,
         };
       }
     }
     const next = dirname(ancestor);
-    if (next === ancestor || !inside(home, next)) break;
+    if (next === ancestor || next === homeParent) break;
     ancestor = next;
   }
   // Plugin caches retain publisher/repository hints, but a path is not verification.
@@ -356,18 +389,29 @@ export async function importSkillDirectory(
   store: Store,
   directory: string,
   home: string,
+  allowedRoots?: string[],
 ): Promise<Entry> {
-  const leaf = await lstat(join(directory, 'SKILL.md'));
+  let targetDirectory = directory;
+  if (allowedRoots) {
+    const canonicalDir = await realpath(directory);
+    const canonicalBounds = (
+      await Promise.all(allowedRoots.map((root) => realpath(root).catch(() => undefined)))
+    ).filter((bound): bound is string => Boolean(bound));
+    if (!canonicalBounds.some((bound) => inside(bound, canonicalDir)))
+      throw new Error('Skill directory escaped allowed roots.');
+    targetDirectory = canonicalDir;
+  }
+  const leaf = await lstat(join(targetDirectory, 'SKILL.md'));
   if (!leaf.isFile() || leaf.isSymbolicLink() || leaf.nlink !== 1)
     throw new Error('SKILL.md must be a regular file without symbolic or hard links.');
-  const packed = await packDirectory(directory);
+  const packed = await packDirectory(targetDirectory);
   const skillFile = packed.files.find((file) => file.path === 'SKILL.md');
   if (!skillFile || Buffer.byteLength(skillFile.content, 'base64') > MAX_TEXT_BYTES)
     throw new Error('SKILL.md is missing or exceeds the 512 KiB instruction limit.');
   const body = Buffer.from(skillFile.content, 'base64').toString('utf8');
   if (!body) throw new Error('SKILL.md is empty.');
   const metadata = skillMetadata(body);
-  const origin = await originFor(directory, metadata.name, home);
+  const origin = await originFor(directory, metadata.name, home, allowedRoots);
   return saveSkill(store, body, packed.files, origin.source, {
     observedOnly: true,
     upstreamPath: origin.upstreamPath,

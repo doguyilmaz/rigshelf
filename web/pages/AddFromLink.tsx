@@ -69,7 +69,7 @@ export function AddFromLink({
       subtitle={t(
         'Paste GitHub or skills.sh links, X posts, install commands or just names, one per line.',
       )}
-      wide
+      className="rs-link-modal"
       onClose={onClose}
     >
       <div className="rs-link-form">

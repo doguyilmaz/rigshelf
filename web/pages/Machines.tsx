@@ -107,7 +107,10 @@ function NameLine({ label, values }: { label: string; values: string[] }): React
   );
 }
 
-export function Machines({ notify }: ShellProps): ReactNode {
+export function Machines({
+  notify,
+  embedded = false,
+}: ShellProps & { embedded?: boolean }): ReactNode {
   const [hosts, setHosts] = useState<readonly string[]>();
   const [alias, setAlias] = useState('');
   const [compared, setCompared] = useState<Compared>();
@@ -208,12 +211,23 @@ export function Machines({ notify }: ShellProps): ReactNode {
     compared?.report.projects.filter((project) => project.local && project.remote) ?? [];
   return (
     <>
-      <PageHeader
-        title={t('Machines')}
-        description={t(
-          'Compare and sync project kits with a server over your own SSH. Nothing changes there until you apply a reviewed plan.',
-        )}
-      />
+      {embedded ? (
+        <header className="rs-embedded-head">
+          <h2>{t('Machines')}</h2>
+          <p>
+            {t(
+              'Compare and sync project kits with a server over your own SSH. Nothing changes there until you apply a reviewed plan.',
+            )}
+          </p>
+        </header>
+      ) : (
+        <PageHeader
+          title={t('Machines')}
+          description={t(
+            'Compare and sync project kits with a server over your own SSH. Nothing changes there until you apply a reviewed plan.',
+          )}
+        />
+      )}
       {hosts === undefined ? (
         <Spinner />
       ) : !hosts.length ? (

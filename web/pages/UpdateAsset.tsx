@@ -41,6 +41,27 @@ const versionStates = {
   current: { label: 'Up to date', icon: Check },
 };
 
+function versionNote(state: InstalledVersion['state'], canCompare: boolean): string {
+  switch (state) {
+    case 'update':
+      return 'Matches an earlier saved revision with no local edits.';
+    case 'edited':
+      return canCompare
+        ? 'Edited locally — automatic updates skip this copy; click Compare to inspect differences before replacing.'
+        : 'Edited locally — automatic updates skip this copy.';
+    case 'unknown':
+      return canCompare
+        ? 'Found on disk with the same name, not linked to a verified source — click Compare before replacing.'
+        : 'Found on disk without a verified upstream source.';
+    case 'conflict':
+      return 'Scan again to verify this folder before updating.';
+    case 'mixed':
+      return 'Copies in this group have different states — expand folders to review each copy.';
+    case 'current':
+      return 'Matches the latest saved revision from this source.';
+  }
+}
+
 function VersionRow({
   version,
   projects,
@@ -63,6 +84,7 @@ function VersionRow({
     scopes.set(location.projectId, scoped);
   }
   const { icon: Icon, label } = versionStates[version.state];
+  const explain = versionNote(version.state, Boolean(onCompare));
   const ref = version.revision ?? version.digest;
   return (
     <li className="rs-version-row" data-state={version.state}>
@@ -78,6 +100,7 @@ function VersionRow({
               </>
             )}
           </div>
+          <p className="rs-version-note">{t(explain)}</p>
           {Array.from(scopes, ([key, scoped]) => (
             <div key={key ?? ''} className="rs-version-clients">
               {!singleScope && <b>{locationScope(scoped[0]!, projects)} · </b>}

@@ -31,8 +31,8 @@ function chain(presets: Preset[], preset: Preset, seen = new Set<string>()): Pre
   const parent = presets.find((value) => value.id === preset.parentId);
   return [...(parent ? chain(presets, parent, seen) : []), preset];
 }
-export function Presets(props: PageProps): ReactNode {
-  const { state } = props;
+export function Presets(props: PageProps & { embedded?: boolean }): ReactNode {
+  const { state, embedded = false } = props;
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Preset>();
   const matchingPresets = state.presets.filter((preset) =>
@@ -53,15 +53,28 @@ export function Presets(props: PageProps): ReactNode {
   });
   return (
     <>
-      <PageHeader
-        title={t('Presets')}
-        action={
+      {embedded ? (
+        <header className="rs-embedded-head rs-embedded-row">
+          <div>
+            <h2>{t('Presets')}</h2>
+            <p>{t('Presets inherit. Your choices stay editable.')}</p>
+          </div>
           <Button onClick={() => setEditing(fresh())}>
             <Plus size={16} />
             {t('New preset')}
           </Button>
-        }
-      />
+        </header>
+      ) : (
+        <PageHeader
+          title={t('Presets')}
+          action={
+            <Button onClick={() => setEditing(fresh())}>
+              <Plus size={16} />
+              {t('New preset')}
+            </Button>
+          }
+        />
+      )}
       <div className="library-toolbar">
         <SearchBox
           value={query}
@@ -69,7 +82,9 @@ export function Presets(props: PageProps): ReactNode {
           label={t('Find a preset…')}
           placeholder={t('Find a preset…')}
         />
-        <span className="muted">{t('Presets inherit. Your choices stay editable.')}</span>
+        {!embedded && (
+          <span className="muted">{t('Presets inherit. Your choices stay editable.')}</span>
+        )}
       </div>
       <div className="preset-grid">
         {matchingPresets.map((preset) => {

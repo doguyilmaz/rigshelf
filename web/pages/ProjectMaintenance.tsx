@@ -41,7 +41,7 @@ export function ProjectMaintenance({
     <section className="project-maintenance" aria-label={t('Project setup overview')}>
       <div className="project-maintenance-heading">
         <div>
-          <h3>{t('Ready for your next session')}</h3>
+          <h3>{t('Project kit status')}</h3>
           <p>
             {lastSetup
               ? t('Last applied {{date}}. Inspect the kit before making changes.', {

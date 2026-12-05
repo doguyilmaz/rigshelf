@@ -70,20 +70,25 @@ function Appearance(): ReactNode {
       </div>
       <div className="rs-field">
         <span>{t('Accent')}</span>
-        <div className="rs-swatches" role="radiogroup" aria-label={t('Accent')}>
-          {accents.map((accent) => (
-            <label key={accent} data-accent-swatch={accent} title={t(accentNames[accent])}>
-              <input
-                type="radio"
-                name="accent"
-                value={accent}
-                checked={appearance.accent === accent}
-                aria-label={t(accentNames[accent])}
-                onChange={() => setAppearance({ accent })}
-              />
-              {appearance.accent === accent && <Check size={13} aria-hidden />}
-            </label>
-          ))}
+        <div className="rs-swatch-row">
+          <div className="rs-swatches" role="radiogroup" aria-label={t('Accent')}>
+            {accents.map((accent) => (
+              <label key={accent} data-accent-swatch={accent} title={t(accentNames[accent])}>
+                <input
+                  type="radio"
+                  name="accent"
+                  value={accent}
+                  checked={appearance.accent === accent}
+                  aria-label={t(accentNames[accent])}
+                  onChange={() => setAppearance({ accent })}
+                />
+                {appearance.accent === accent && <Check size={14} aria-hidden />}
+              </label>
+            ))}
+          </div>
+          <span className="rs-swatch-active" aria-live="polite">
+            {t(accentNames[appearance.accent])}
+          </span>
         </div>
       </div>
       <div className="rs-field">
@@ -148,18 +153,20 @@ function KeyRow({ name, status }: { name: string; status: string }): ReactNode {
         aria-label={t('{{name}} key', { name: t(keyLabels[name] ?? name) })}
         onChange={(event) => setValue(event.target.value)}
       />
-      <Button
-        variant="secondary"
-        disabled={!value.trim() || save.isPending}
-        onClick={() => save.mutate(value)}
-      >
-        {t('Save')}
-      </Button>
-      {status === 'keychain' && (
-        <Button variant="ghost" disabled={save.isPending} onClick={() => save.mutate(undefined)}>
-          {t('Remove')}
+      <div className="rs-key-actions">
+        <Button
+          variant="secondary"
+          disabled={!value.trim() || save.isPending}
+          onClick={() => save.mutate(value)}
+        >
+          {t('Save')}
         </Button>
-      )}
+        {status === 'keychain' && (
+          <Button variant="ghost" disabled={save.isPending} onClick={() => save.mutate(undefined)}>
+            {t('Remove')}
+          </Button>
+        )}
+      </div>
       {save.isError && <p role="alert">{save.error.message}</p>}
     </div>
   );
@@ -382,8 +389,8 @@ function UpdateSettings(): ReactNode {
         </span>
         <span className="rs-muted">
           {policy.data.autoKeys.length
-            ? policy.data.autoKeys.map((key) => key.split(':').slice(1).join(':')).join(', ')
-            : t('None yet. Choose “Always update” on an item in Inbox.')}
+            ? policy.data.autoKeys.map((key) => key.split(':').at(-1) || key).join(', ')
+            : t('None yet. Turn on automatic updates inside an item’s Update settings in Inbox.')}
         </span>
       </div>
     </div>
@@ -418,9 +425,9 @@ export function SettingsHome(props: ShellProps): ReactNode {
           {section === 'updates' && <UpdateSettings />}
           <Suspense fallback={<Spinner />}>
             {section === 'ai' && <DraftAiSettings {...props} />}
-            {section === 'discovery' && <LegacySettings {...props} />}
-            {section === 'backups' && <Backups {...props} />}
-            {section === 'machines' && <Machines {...props} />}
+            {section === 'discovery' && <LegacySettings {...props} embedded />}
+            {section === 'backups' && <Backups {...props} embedded />}
+            {section === 'machines' && <Machines {...props} embedded />}
           </Suspense>
         </section>
       </div>

@@ -31,7 +31,12 @@ type Review =
   | { kind: 'sync'; value: SavedBackupReview }
   | { kind: 'restore'; value: RestoreReview }
   | { kind: 'merge'; value: MergeReview };
-export function Backups({ notify, navigate, refresh }: ShellProps) {
+export function Backups({
+  notify,
+  navigate,
+  refresh,
+  embedded = false,
+}: ShellProps & { embedded?: boolean }) {
   const [destinations, setDestinations] = useState<DestinationRow[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);
@@ -171,17 +176,24 @@ export function Backups({ notify, navigate, refresh }: ShellProps) {
   }
   const ready = selected && !selected.missingCredentials.length;
   return (
-    <div className="backups-page">
-      <PageHeader
-        title={t('Backups')}
-        description={t('Review changes, save one Snapshot, restore when you need it.')}
-        action={
-          <Button variant="secondary" onClick={() => navigate('settings')}>
-            <ArrowLeft size={14} />
-            {t('Settings')}
-          </Button>
-        }
-      />
+    <div className={`backups-page ${embedded ? 'rs-embedded-page' : ''}`}>
+      {embedded ? (
+        <header className="rs-embedded-head">
+          <h2>{t('Backups')}</h2>
+          <p>{t('Review changes, save one Snapshot, restore when you need it.')}</p>
+        </header>
+      ) : (
+        <PageHeader
+          title={t('Backups')}
+          description={t('Review changes, save one Snapshot, restore when you need it.')}
+          action={
+            <Button variant="secondary" onClick={() => navigate('settings')}>
+              <ArrowLeft size={14} />
+              {t('Settings')}
+            </Button>
+          }
+        />
+      )}
       <Notice>
         {t(
           'Backups include portable Skills, MCP, Plugins, sources, Presets and directives. Project files, sessions, credentials and permissions stay out.',

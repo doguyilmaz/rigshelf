@@ -154,6 +154,16 @@ export function useProjectSetup({
     previousProject.current = id ? { id, classification: projectClassification } : undefined;
   }, [detected?.project.id, projectClassification, inspectedClassification, invalidate]);
 
+  const lastScanAt = state.lastScan?.completedAt;
+  const previousScanAt = useRef(lastScanAt);
+  useEffect(() => {
+    if (previousScanAt.current === lastScanAt) return;
+    previousScanAt.current = lastScanAt;
+    if (path && detected && !busy && candidatePath.trim() === path) {
+      void inspect(path, requirements, preset);
+    }
+  });
+
   async function inspect(
     projectPath = path,
     nextRequirements = requirements,

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, Paperclip, Plus, Square, Trash2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
+import { formatDate } from '../api';
 import type { ShellProps } from '../app/CatalogPage';
 import { call, type Success } from '../app/client';
 import { ATTACH_KEY } from '../assistant/attach';
@@ -398,7 +399,7 @@ export function Assistant(props: ShellProps): ReactNode {
             >
               <button type="button" onClick={() => void open(conversation.id)}>
                 <span>{conversation.title}</span>
-                <small>{new Date(conversation.updatedAt).toLocaleDateString()}</small>
+                <small>{formatDate(conversation.updatedAt)}</small>
               </button>
               <button
                 type="button"

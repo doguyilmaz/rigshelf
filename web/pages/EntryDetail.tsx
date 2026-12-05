@@ -215,7 +215,11 @@ export function EntryDetail(props: Props): ReactNode {
             }}
             options={versions.map((version) => ({
               value: version.id,
-              label: `${version.digest.slice(0, 10)} · ${formatDate(version.updatedAt)}${version.archived ? ' · Archived' : ''}`,
+              label: [
+                version.digest.slice(0, 10),
+                formatDate(version.updatedAt),
+                ...(version.archived ? [t('Archived')] : []),
+              ].join(' · '),
             }))}
           />
         </label>
