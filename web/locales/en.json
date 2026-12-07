@@ -1869,6 +1869,8 @@
   "Revoked an automation approval": "Revoked an automation approval",
   "Saved a file": "Saved a file",
   "Copied a file to a project": "Copied a file to a project",
+  "Advanced": "Advanced",
+  "chosen by this kit’s rules": "chosen by this kit’s rules",
   "Standing instructions for your agents. They are written into a project’s guidance files when you set it up.": "Standing instructions for your agents. They are written into a project’s guidance files when you set it up.",
   "Which ones a project gets": "Which ones a project gets",
   "Global ones go to every project. The rest go only to projects with a matching tag.": "Global ones go to every project. The rest go only to projects with a matching tag.",

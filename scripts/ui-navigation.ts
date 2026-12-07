@@ -18,7 +18,7 @@ export async function openPresetEditor(page: Page): Promise<void> {
   await navigateTo(page, turkish ? 'Kitler' : 'Kits');
   await page
     .getByRole('radio', {
-      name: turkish ? 'Kurallar ve kalıtım' : 'Rules and inheritance',
+      name: turkish ? 'Gelişmiş' : 'Advanced',
       exact: true,
     })
     .click();

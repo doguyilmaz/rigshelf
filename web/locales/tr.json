@@ -1869,6 +1869,8 @@
   "Revoked an automation approval": "Otomasyon onayı geri alındı",
   "Saved a file": "Dosya kaydedildi",
   "Copied a file to a project": "Dosya bir projeye kopyalandı",
+  "Advanced": "Gelişmiş",
+  "chosen by this kit’s rules": "bu kitin kurallarıyla seçildi",
   "Standing instructions for your agents. They are written into a project’s guidance files when you set it up.": "Agent’ların için kalıcı talimatlar. Bir projeyi kurduğunda o projenin yönerge dosyalarına yazılır.",
   "Which ones a project gets": "Bir proje hangilerini alır",
   "Global ones go to every project. The rest go only to projects with a matching tag.": "Global olanlar her projeye gider. Diğerleri yalnızca etiketi eşleşen projelere gider.",

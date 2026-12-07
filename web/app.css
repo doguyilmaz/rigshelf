@@ -2350,6 +2350,21 @@ body {
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
+@media (min-width: 1400px) {
+  .rs-kits-main {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+    align-items: start;
+  }
+  .rs-kit-detail-slot {
+    position: sticky;
+    top: 20px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+  }
+  .rs-kit-detail .rs-section-head {
+    flex-wrap: wrap;
+  }
+}
 .rs-kit-detail .button svg {
   margin-right: 4px;
   vertical-align: -2px;

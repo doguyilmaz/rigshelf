@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderPlus, Plus, X } from 'lucide-react';
-import { lazy, type ReactNode, Suspense, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useRef, useState } from 'react';
 import type { AssetSummary } from '../../src/services/asset-model';
 import type { KitSummary } from '../../src/services/Kits';
 import { CatalogPage, type ShellProps } from '../app/CatalogPage';
@@ -299,9 +299,7 @@ function KitDetail({ kit, onUse }: { kit: KitSummary; onUse: () => void }): Reac
                     ? `, ${t('added by you')}`
                     : item.inherited
                       ? `, ${t('from the parent kit')}`
-                      : item.reasons.length
-                        ? `, ${item.reasons[0]}`
-                        : ''}
+                      : `, ${t('chosen by this kit’s rules')}`}
                 </small>
               </span>
               <button
@@ -336,6 +334,7 @@ export function KitsHome(props: ShellProps): ReactNode {
   const [shelf, setShelf] = useState('all');
   const [selected, setSelected] = useState<string>();
   const [creating, setCreating] = useState(false);
+  const detail = useRef<HTMLDivElement>(null);
   const kits = useQuery({ queryKey: ['kits'], queryFn: () => call('GET /api/v2/kits') });
   const shelves = useQuery({
     queryKey: ['shelves'],
@@ -362,7 +361,7 @@ export function KitsHome(props: ShellProps): ReactNode {
             onChange={setView}
             options={[
               { value: 'overview', label: t('Overview') },
-              { value: 'advanced', label: t('Rules and inheritance') },
+              { value: 'advanced', label: t('Advanced') },
             ]}
           />
           {view === 'overview' && (
@@ -408,7 +407,10 @@ export function KitsHome(props: ShellProps): ReactNode {
                   <button
                     type="button"
                     aria-pressed={current?.id === kit.id}
-                    onClick={() => setSelected(kit.id)}
+                    onClick={() => {
+                      setSelected(kit.id);
+                      detail.current?.scrollIntoView({ block: 'nearest' });
+                    }}
                   >
                     <strong>{kit.name}</strong>
                     <small>
@@ -426,13 +428,15 @@ export function KitsHome(props: ShellProps): ReactNode {
               ))}
             </ul>
             {current && (
-              <KitDetail
-                kit={current}
-                onUse={() => {
-                  handOffKit(current.id);
-                  props.navigate('setup');
-                }}
-              />
+              <div className="rs-kit-detail-slot" ref={detail}>
+                <KitDetail
+                  kit={current}
+                  onUse={() => {
+                    handOffKit(current.id);
+                    props.navigate('setup');
+                  }}
+                />
+              </div>
             )}
           </div>
         </div>
