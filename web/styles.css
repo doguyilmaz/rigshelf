@@ -1704,7 +1704,7 @@ label {
 }
 .modal.rs-link-modal {
   width: 760px;
-  height: auto;
+  height: fit-content;
 }
 .modal::backdrop {
   background: transparent;

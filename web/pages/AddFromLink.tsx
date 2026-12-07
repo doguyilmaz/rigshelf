@@ -74,6 +74,7 @@ export function AddFromLink({
     >
       <div className="rs-link-form">
         <textarea
+          data-autofocus
           value={input}
           rows={5}
           aria-label={t('Links, commands or names')}
