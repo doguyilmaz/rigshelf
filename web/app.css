@@ -438,6 +438,9 @@ body {
   font-weight: 500;
 }
 .rs-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--warn);
   flex: none;
 }
@@ -2726,4 +2729,24 @@ body {
 .entry-snapshot {
   margin-top: 12px;
   font-size: 12px;
+}
+.rs-row-actions[data-labelled] {
+  position: static;
+  gap: 4px;
+  margin: 0 14px 10px 54px;
+  padding: 0;
+  opacity: 1;
+  transform: none;
+  box-shadow: none;
+  background: transparent;
+}
+.rs-row-actions[data-labelled] .rs-icon-button {
+  display: inline-flex;
+  gap: 6px;
+  width: auto;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  font: inherit;
+  font-size: 12.5px;
 }

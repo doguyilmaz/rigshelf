@@ -129,7 +129,7 @@ export function familySummary(id: string, members: IndexedAsset[]): AssetSummary
     ].sort(),
     kind: first.kind,
     name: members[0]!.familyName ?? first.name,
-    description: '',
+    description: summaries.find((summary) => summary.description)?.description ?? '',
     source: sources.size === 1 ? first.source : undefined,
     shelves: [...new Set(summaries.flatMap((summary) => summary.shelves))],
     technologies: [...new Set(summaries.flatMap((summary) => summary.technologies))],

@@ -124,8 +124,11 @@ export function AssetRow({
   project,
   title,
   showKind = true,
+  labelled = false,
   children,
 }: {
+  /** Shows each row action with its name, where the list is short enough to afford it. */
+  labelled?: boolean;
   asset: AssetSummary;
   /** Off where the surrounding list already holds one kind. */
   showKind?: boolean;
@@ -165,7 +168,10 @@ export function AssetRow({
               {asset.state === 'update' && <mark>{t('Update')}</mark>}
               {asset.state === 'edited' && <span className="rs-tag">{t('Edited')}</span>}
               {asset.flagged && (
-                <TriangleAlert size={13} className="rs-flag" aria-label={t('Needs review')} />
+                <span className="rs-tag rs-flag">
+                  <TriangleAlert size={11} aria-hidden />
+                  {t('Needs review')}
+                </span>
               )}
             </span>
             {showKind && <span className="rs-asset-kind">{t(kindNames[asset.kind])}</span>}
@@ -179,7 +185,9 @@ export function AssetRow({
             );
             const origin = asset.providers?.length
               ? asset.providers.map(clientLabel).join(', ')
-              : (asset.source?.name ?? place);
+              : asset.source && asset.source.type !== 'local'
+                ? asset.source.name
+                : place;
             return (
               <span className="rs-asset-meta">
                 {realClients.length > 0 ? (
@@ -210,7 +218,7 @@ export function AssetRow({
                   {[
                     (asset.familyId && !asset.description) || place === detail || place === origin
                       ? ''
-                      : place,
+                      : (asset.familyId && usedIn(asset, projects)) || place,
                     asset.familyId && asset.installCount > 1 ? copiesText(asset.installCount) : '',
                     asset.versionCount > 1 ? countText(asset.versionCount, 'version') : '',
                   ]
@@ -222,7 +230,7 @@ export function AssetRow({
           })()}
       </button>
       {(onInstall || onAsk || project) && (
-        <span className="rs-row-actions">
+        <span className="rs-row-actions" data-labelled={labelled || undefined}>
           {project && (
             <button
               type="button"
@@ -240,6 +248,7 @@ export function AssetRow({
               onClick={project.add}
             >
               <FolderPlus size={15} />
+              {labelled && <span>{t('Add to kit')}</span>}
             </button>
           )}
           {onInstall &&
@@ -262,6 +271,9 @@ export function AssetRow({
                 onClick={onInstall}
               >
                 <Download size={15} />
+                {labelled && (
+                  <span>{t(asset.kind === 'skill' ? 'Install' : 'Copy to a project')}</span>
+                )}
               </button>
             )}
           {onAddToKit && asset.entryId && (asset.kind === 'skill' || asset.kind === 'mcp') && (
@@ -273,6 +285,7 @@ export function AssetRow({
               onClick={onAddToKit}
             >
               <Shapes size={15} />
+              {labelled && <span>{t('Add to a kit')}</span>}
             </button>
           )}
           {onAsk && (
@@ -284,6 +297,7 @@ export function AssetRow({
               onClick={onAsk}
             >
               <MessageSquare size={15} />
+              {labelled && <span>{t('Ask')}</span>}
             </button>
           )}
         </span>
