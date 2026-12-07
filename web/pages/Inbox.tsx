@@ -7,10 +7,10 @@ import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call, invalidateCatalog } from '../app/client';
 import { CurrentProjectBanner } from '../CurrentProjectBanner';
 import { Button, Modal, Spinner } from '../components';
-import { t } from '../i18n';
+import { getLocale, t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import { AssetCopies } from './AssetCopies';
-import { AssetRow, kindNames } from './AssetRow';
+import { AssetRow, kindLabels, kindNames } from './AssetRow';
 import { HealthPanel } from './HealthPanel';
 import { UpdatesPanel } from './UpdatesPanel';
 
@@ -90,14 +90,19 @@ function Welcome({
   );
 }
 
+const kindRank = Object.keys(kindNames) as AssetSummary['kind'][];
+
 function Section({
   title,
+  note,
   items,
   projects,
   onOpen,
   total,
 }: {
   title: string;
+  /** One line on what this list is and what, if anything, to do about it. */
+  note: string;
   total: number;
   items: readonly AssetSummary[];
   projects: ShellProps['state']['projects'];
@@ -105,13 +110,31 @@ function Section({
 }): ReactNode {
   const [all, setAll] = useState(false);
   if (!items.length) return null;
+  const ordered = [...items].sort(
+    (left, right) => kindRank.indexOf(left.kind) - kindRank.indexOf(right.kind),
+  );
+  const perKind = new Map<AssetSummary['kind'], number>();
+  for (const item of items) perKind.set(item.kind, (perKind.get(item.kind) ?? 0) + 1);
   return (
     <section className="rs-inbox-section">
       <h2>
         {title} <small>{total}</small>
       </h2>
+      <p className="rs-section-note">
+        {note}
+        {items.length === total && perKind.size > 1 && (
+          <>
+            {' '}
+            {[...perKind]
+              .sort(([left], [right]) => kindRank.indexOf(left) - kindRank.indexOf(right))
+              .map(([kind, count]) => `${count.toLocaleString(getLocale())} ${t(kindLabels[kind])}`)
+              .join(', ')}
+            .
+          </>
+        )}
+      </p>
       <ul className="rs-asset-list">
-        {(all ? items : items.slice(0, PREVIEW)).map((asset) => (
+        {(all ? ordered : ordered.slice(0, PREVIEW)).map((asset) => (
           <AssetRow key={asset.id} asset={asset} projects={projects} onOpen={() => onOpen(asset)} />
         ))}
       </ul>
@@ -276,14 +299,16 @@ export function Inbox(props: ShellProps): ReactNode {
       ) : (
         <>
           <Section
-            title={t('New')}
+            title={t('New on this machine')}
+            note={t('Found by the last scan. Nothing in your projects was changed.')}
             items={data.added}
             total={data.counts.added}
             projects={state.projects}
             onOpen={inspect}
           />
           <Section
-            title={t('Changed')}
+            title={t('Changed on this machine')}
+            note={t('Edited or replaced since you last looked.')}
             items={data.changed}
             total={data.counts.changed}
             projects={state.projects}
