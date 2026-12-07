@@ -93,19 +93,29 @@ const kindOrder: AssetKind[] = [
   'resource',
 ];
 
-export function AssetLibrary(props: ShellProps & { initialProject?: string }): ReactNode {
+export function AssetLibrary(
+  props: ShellProps & {
+    initialProject?: string;
+    initialQuery?: string;
+    initialAsset?: AssetSummary;
+  },
+): ReactNode {
   const { state, refresh, notify, currentProject, addToKit } = props;
   const [filters, setFilters] = useState<Filters>(() => {
     const saved = storedFilters();
+    if (props.initialQuery)
+      return { ...initialFilters, browse: saved.browse, q: props.initialQuery };
     return props.initialProject
       ? { ...initialFilters, browse: saved.browse, project: props.initialProject }
       : saved;
   });
   const [sourceSearch, setSourceSearch] = useState('');
   const [query, setQuery] = useState(filters.q);
-  const [family, setFamily] = useState<AssetSummary>();
+  const [family, setFamily] = useState(
+    props.initialAsset?.familyId ? props.initialAsset : undefined,
+  );
   const DetailPresence = family ? Fragment : ModalPresence;
-  const [open, setOpen] = useState<AssetSummary>();
+  const [open, setOpen] = useState(props.initialAsset?.familyId ? undefined : props.initialAsset);
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(false);
   const [installing, setInstalling] = useState<AssetSummary>();

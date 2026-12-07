@@ -95,6 +95,7 @@ export function Modal({
   }, [presence]);
   useEffect(() => {
     dialog.current?.showModal();
+    dialog.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     return () => dialog.current?.close();
   }, []);
   return (
@@ -165,16 +166,20 @@ export function SearchBox({
   onChange,
   placeholder = t('Search the library…'),
   label = t('Search'),
+  autoFocus = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   label?: string;
+  /** Takes the focus when its dialog opens, ahead of the Close button. */
+  autoFocus?: boolean;
 }): ReactNode {
   return (
     <label className="search-box">
       <Search size={17} />
       <input
+        data-autofocus={autoFocus || undefined}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}

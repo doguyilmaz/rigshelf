@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { ArrowUpRight, Check, Settings2, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import React, {
   lazy,
   type ReactNode,
@@ -11,19 +11,20 @@ import React, {
 } from 'react';
 import { createRoot } from 'react-dom/client';
 import { brand } from '../src/core/brand';
+import type { AssetSummary } from '../src/services/asset-model';
 import { type AppState, api } from './api';
 import { CatalogPage, type ShellProps, type ShellState } from './app/CatalogPage';
 import { call, invalidateCatalog, queryClient } from './app/client';
-import { navigation, Sidebar } from './app/Sidebar';
+import { SearchPalette } from './app/SearchPalette';
+import { Sidebar } from './app/Sidebar';
 import { applyAppearance } from './app/theme';
 import { BrandMark } from './BrandMark';
 import { BuildUpdate } from './BuildUpdate';
-import { Button, Modal, SearchBox, Spinner } from './components';
+import { Button, Modal, Spinner } from './components';
 import { type DiscardRequest, hasNavigationDrafts, requestDiscard } from './drafts';
 import { GettingStarted, rememberOnboarding } from './GettingStarted';
 import { localeReady, t, useLocale } from './i18n';
 import { ModalPresence } from './ModalPresence';
-import { ProjectStamp } from './ProjectIdentity';
 import type { CurrentProject, KitEntryRequest } from './project-context';
 import { TooltipProvider } from './Tooltip';
 
@@ -147,7 +148,14 @@ function App(): ReactNode {
   const [error, setError] = useState('');
   const [toast, setToast] = useState<{ text: string; error: boolean }>();
   const [palette, setPalette] = useState(false);
-  const [query, setQuery] = useState('');
+  const [librarySearch, setLibrarySearch] = useState<{
+    query?: string;
+    asset?: AssetSummary;
+    request: number;
+  }>();
+  useEffect(() => {
+    if (page !== 'library') setLibrarySearch((value) => value && { request: value.request });
+  }, [page]);
   const [projectPath, setProjectPath] = useState('');
   const [libraryProjectId, setLibraryProjectId] = useState<string>();
   const [projectRequest, setProjectRequest] = useState(0);
@@ -426,9 +434,11 @@ function App(): ReactNode {
             {page === 'inbox' && <Inbox {...props} />}
             {page === 'library' && (
               <AssetLibrary
-                key={libraryProjectId ?? 'all'}
+                key={`${libraryProjectId ?? 'all'}:${librarySearch?.request ?? 0}`}
                 {...props}
                 initialProject={libraryProjectId}
+                initialQuery={librarySearch?.query}
+                initialAsset={librarySearch?.asset}
               />
             )}
             {page === 'sources' && (
@@ -477,40 +487,17 @@ function App(): ReactNode {
       )}
       <ModalPresence>
         {palette && (
-          <Modal title={t('Where to?')} onClose={() => setPalette(false)}>
-            <SearchBox
-              value={query}
-              onChange={setQuery}
-              placeholder={t('Find a page or project…')}
-            />
-            <div className="command-results">
-              {[...navigation, { id: 'settings' as const, name: t('Settings'), icon: Settings2 }]
-                .filter((item) =>
-                  t(item.name).toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale)),
-                )
-                .map((item) => (
-                  <button type="button" key={item.id} onClick={() => navigate(item.id)}>
-                    <item.icon size={17} />
-                    <span>{t(item.name)}</span>
-                    <ArrowUpRight size={15} />
-                  </button>
-                ))}
-              {state.projects
-                .filter((project) => project.name.toLowerCase().includes(query.toLowerCase()))
-                .slice(0, 8)
-                .map((project) => (
-                  <button
-                    type="button"
-                    key={project.id}
-                    onClick={() => navigate('setup', project.path)}
-                  >
-                    <ProjectStamp stacks={project.stacks} small />
-                    <span>{project.name}</span>
-                    <small>{t('Set up project')}</small>
-                  </button>
-                ))}
-            </div>
-          </Modal>
+          <SearchPalette
+            projects={state.projects}
+            onPage={navigate}
+            onProject={(path) => navigate('setup', path)}
+            onLibrary={(query, asset) => {
+              setLibrarySearch((value) => ({ query, asset, request: (value?.request ?? 0) + 1 }));
+              if (page === 'library') setPalette(false);
+              else navigate('library');
+            }}
+            onClose={() => setPalette(false)}
+          />
         )}
       </ModalPresence>
       <ModalPresence>
