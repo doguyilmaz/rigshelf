@@ -137,8 +137,10 @@ export function Library(props: PageProps): ReactNode {
   return (
     <div className="library-explorer">
       <PageHeader
-        title={t('Library')}
-        description={t('Find saved items by type, platform, technology or task.')}
+        title={t('Sources')}
+        description={t(
+          'Where your Skills, MCP servers and Plugins come from, with every saved version. Browse everything you have in Library.',
+        )}
         action={
           <div className="button-row">
             <Button

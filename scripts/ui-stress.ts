@@ -201,7 +201,7 @@ try {
         await navigateTo(page, section === 'Library' ? 'Sources' : section);
         await expect(
           page.getByRole('heading', {
-            name: section === 'Library' ? 'Library' : 'Your projects',
+            name: section === 'Library' ? 'Sources' : 'Your projects',
             exact: true,
           }),
         ).toBeVisible();

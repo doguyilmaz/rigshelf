@@ -67,7 +67,7 @@ try {
     ['Directives', 'directives', 'Directives'],
     ['Activity', 'activity', 'Activity'],
     ['Settings', 'settings', 'Settings'],
-    ['Sources', 'sources', 'Library'],
+    ['Sources', 'sources', 'Sources'],
   ] as const) {
     await navigateTo(page, nav);
     await page.waitForURL(`**/#${hash}`);

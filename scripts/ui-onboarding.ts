@@ -92,9 +92,9 @@ try {
     'Example review, Apply and rollback make zero API requests and leave real projects and plans unchanged.',
   );
   await page.setViewportSize({ width: 1440, height: 1080 });
-  await dialog.getByRole('button', { name: 'Workflow guide', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Choose a focused project kit', exact: false }).click();
-  await expect(dialog.getByRole('heading', { name: 'Choose a focused project kit' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'The four steps', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Pick a kit for a project', exact: false }).click();
+  await expect(dialog.getByRole('heading', { name: 'Pick a kit for a project' })).toBeVisible();
   await audit('guide-desktop');
   await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await expect(page.getByLabel('Project directory', { exact: true })).toHaveValue(data.project);
@@ -113,10 +113,10 @@ try {
   await page.getByRole('option', { name: 'Türkçe', exact: true }).click();
   await navigateTo(page, 'Proje kur');
   await page.getByRole('button', { name: 'Güvenli bir örnekle dene', exact: true }).click();
-  await page.getByRole('button', { name: 'Kullanım rehberi', exact: true }).click();
+  await page.getByRole('button', { name: 'Dört adım', exact: true }).click();
   dialog = page.getByRole('dialog', { name: 'Başlangıç rehberi', exact: true });
   await expect(
-    dialog.getByRole('heading', { name: 'Mevcut araçlarını keşfet', exact: true }),
+    dialog.getByRole('heading', { name: 'Zaten sahip olduklarını bul', exact: true }),
   ).toBeVisible();
   await dialog.getByRole('button', { name: 'Örnekle dene', exact: true }).click();
   await expect(

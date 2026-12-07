@@ -99,7 +99,7 @@ const viewports = [
 ];
 const routes = [
   ['Set up a project', 'Set up a project'],
-  ['Sources', 'Library'],
+  ['Sources', 'Sources'],
   ['Projects', 'Your projects'],
   ['Kits', 'Kits'],
   ['Directives', 'Directives'],

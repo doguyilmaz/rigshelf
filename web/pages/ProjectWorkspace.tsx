@@ -684,6 +684,11 @@ export function ProjectWorkspace({
                 )}
               </div>
             )}
+            {!!needsReview && !blocked && !setup.reviewed && (
+              <p role="status">
+                {t('Some selected items are marked Needs review. Tick the box above to continue.')}
+              </p>
+            )}
             {!setup.providers.length && <p role="status">{t('Choose at least one agent')}</p>}
             {setup.selected.length > MAX_PROJECT_KIT_ENTRIES && (
               <p role="status">

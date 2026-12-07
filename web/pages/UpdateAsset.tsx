@@ -106,15 +106,17 @@ function VersionRow({
         <div className="rs-version-info">
           <div className="rs-version-title">
             <strong>{t(label)}</strong>
-            <span className="rs-version-ref">
-              <code title={ref}>{shortRevision(ref)}</code>
-              {version.state === 'update' && latestRevision && (
-                <>
-                  <ArrowRight size={12} aria-label={t('Newest version')} />
-                  <code title={latestRevision}>{shortRevision(latestRevision)}</code>
-                </>
-              )}
-            </span>
+            {!isHash(ref) && (
+              <span className="rs-version-ref">
+                <code title={ref}>{shortRevision(ref)}</code>
+                {version.state === 'update' && latestRevision && !isHash(latestRevision) && (
+                  <>
+                    <ArrowRight size={12} aria-label={t('Newest version')} />
+                    <code title={latestRevision}>{shortRevision(latestRevision)}</code>
+                  </>
+                )}
+              </span>
+            )}
           </div>
           <p className="rs-version-note">
             {t(note)}
@@ -135,10 +137,9 @@ function VersionRow({
             onClick={() => setExpanded(!expanded)}
           >
             <ChevronDown size={12} aria-hidden />
-            {countText(version.folders.length, 'folder')}
-            {locations.length > version.folders.length && (
-              <> · {countText(locations.length, 'path')}</>
-            )}
+            {t('Show where: {{folders}}', {
+              folders: countText(version.folders.length, 'folder'),
+            })}
           </button>
         </div>
         {onCompare && (

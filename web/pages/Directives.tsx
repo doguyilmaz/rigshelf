@@ -40,7 +40,9 @@ export function Directives(props: ShellProps): ReactNode {
     <>
       <PageHeader
         title={t('Directives')}
-        description={t('Create shared instructions for selected projects.')}
+        description={t(
+          'Standing instructions for your agents. They are written into a project’s guidance files when you set it up.',
+        )}
         action={
           <Button onClick={create}>
             <Plus size={16} />
@@ -53,11 +55,11 @@ export function Directives(props: ShellProps): ReactNode {
           <div className="scope-explainer">
             <Layers2 size={20} />
             <div>
-              <strong>{t('Scope, then specificity.')}</strong>
+              <strong>{t('Which ones a project gets')}</strong>
               <p>
-                {t('Global → domain → stack → project.')}
-                <br />
-                {t('Only matching guidance is generated.')}
+                {t(
+                  'Global ones go to every project. The rest go only to projects with a matching tag.',
+                )}
               </p>
             </div>
           </div>
@@ -277,7 +279,7 @@ export function RuleEditor({
           </label>
           <label>
             {t('Priority ')}
-            <span>{t('Later values are more specific')}</span>
+            <span>{t('Lower numbers are written first')}</span>
             <input
               type="number"
               min={0}
@@ -360,7 +362,7 @@ export function RuleEditor({
           required
         />
         <label>
-          {t('Origin / reason')}
+          {t('Why this exists')}
           <input
             value={value.provenance}
             onChange={(event) => update('provenance', event.target.value)}

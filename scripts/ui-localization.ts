@@ -78,7 +78,7 @@ try {
       ['Kütüphane', 'Kütüphane'],
       ['Projeler', 'Projeleriniz'],
       ['Kitler', 'Kitler'],
-      ['Kaynaklar', 'Kütüphane'],
+      ['Kaynaklar', 'Kaynaklar'],
       ['Yönergeler', 'Yönergeler'],
       ['Etkinlik', 'Etkinlik'],
       ['Ayarlar', 'Ayarlar'],

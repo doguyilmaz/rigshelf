@@ -126,7 +126,7 @@ try {
         'Gemini CLI',
       ])
         await expect(review).toContainText(client);
-      const folders = review.getByRole('button', { name: '2 folders · 10 paths', exact: true });
+      const folders = review.getByRole('button', { name: 'Show where: 2 folders', exact: true });
       await folders.click();
       await expect(review.locator('.rs-folder-list > li')).toHaveCount(2);
       await expect(review.locator('.rs-folder-list')).toContainText('.cline/skills/');

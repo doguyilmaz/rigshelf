@@ -10,6 +10,45 @@ import type { PageProps } from '../main';
 import { PlanReview } from './PlanReview';
 import { ProjectSuggestions } from './ProjectSuggestions';
 
+const eventTitles: Record<string, string> = {
+  'scan.completed': 'Scan finished',
+  'scan.failed': 'Scan failed',
+  'updates.checked': 'Checked sources for newer versions',
+  'updates.applied': 'Updated installed copies',
+  'updates.undone': 'Undid an update',
+  'source.imported': 'Saved a version from a source',
+  'source.added': 'Added a source',
+  'source.checked': 'Checked a source',
+  'source.edited': 'Edited a source',
+  'library.imported': 'Added items found on this machine',
+  'skill.installed': 'Installed a Skill',
+  'skill.created': 'Created a Skill',
+  'skill.revised': 'Saved an edited Skill',
+  'mcp.created': 'Created an MCP server',
+  'setup.planned': 'Prepared a project setup',
+  'setup.failed': 'Project setup failed',
+  'project.checked': 'Checked a project',
+  'preset.saved': 'Saved a kit',
+  'rule.saved': 'Saved a Directive',
+  'entry.archived': 'Archived an item',
+  'entry.deleted': 'Deleted an item',
+  'entry.trusted': 'Approved an item for automation',
+  'entry.untrusted': 'Revoked an automation approval',
+  'document.saved': 'Saved a file',
+  'document.copied': 'Copied a file to a project',
+};
+
+/** Consecutive events of one kind read as a single line with a count. */
+function runs<T extends { action: string }>(events: readonly T[]): T[][] {
+  const grouped: T[][] = [];
+  for (const event of events) {
+    const last = grouped.at(-1);
+    if (last && last[0]!.action === event.action) last.push(event);
+    else grouped.push([event]);
+  }
+  return grouped;
+}
+
 export function Activity({ state, refresh, notify, navigate }: PageProps): ReactNode {
   const [plan, setPlan] = useState<PlanView>();
   const [rollback, setRollback] = useState<string>();
@@ -139,25 +178,39 @@ export function Activity({ state, refresh, notify, navigate }: PageProps): React
         </section>
       )}
       <div className="section-caption activity-label">
-        <span>{t('RECENT ACTIVITY')}</span>
+        <span>{t('Recent activity')}</span>
         <span>{t('Last 100 events · this machine')}</span>
       </div>
       {events.length ? (
         <div className="timeline">
-          {events.map((event) => (
-            <div key={event.id}>
+          {runs(events).map((run) => (
+            <div key={run[0]!.id}>
               <span className="timeline-marker">
-                {/failed|unavailable/.test(event.action) ? (
+                {/failed|unavailable/.test(run[0]!.action) ? (
                   <AlertTriangle size={12} />
                 ) : (
                   <Check size={12} />
                 )}
               </span>
               <div>
-                <strong>{event.action.replaceAll('.', ' / ')}</strong>
-                <p>{shortPath(event.detail)}</p>
+                <strong>
+                  {eventTitles[run[0]!.action]
+                    ? t(eventTitles[run[0]!.action]!)
+                    : run[0]!.action.replaceAll('.', ' / ')}
+                  {run.length > 1 && <small> ×{run.length}</small>}
+                </strong>
+                {run.length === 1 ? (
+                  <p>{shortPath(run[0]!.detail)}</p>
+                ) : (
+                  <details>
+                    <summary>{t('Show all {{count}}', { count: run.length })}</summary>
+                    {run.map((event) => (
+                      <p key={event.id}>{shortPath(event.detail)}</p>
+                    ))}
+                  </details>
+                )}
               </div>
-              <time>{formatDate(event.createdAt)}</time>
+              <time>{formatDate(run[0]!.createdAt)}</time>
             </div>
           ))}
         </div>
