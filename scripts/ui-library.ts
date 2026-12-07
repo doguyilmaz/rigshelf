@@ -87,12 +87,14 @@ try {
   );
   await page.getByRole('button', { name: 'Open expo-login-guide', exact: true }).click();
   const detail = page.getByRole('dialog', { name: 'expo-login-guide', exact: true });
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
   await detail.locator('summary').filter({ hasText: 'Classification' }).click();
   await detail.getByLabel('Classification Platform & area', { exact: true }).click();
   await page.getByRole('button', { name: 'Clear selection', exact: true }).click();
   await page.getByRole('option', { name: 'Backend / API', exact: true }).click();
   await page.keyboard.press('Escape');
-  await detail.getByRole('button', { name: 'Save relationships', exact: true }).click();
+  await detail.getByRole('button', { name: 'Save tags and source', exact: true }).click();
+  await detail.getByRole('button', { name: 'Overview', exact: true }).click();
   await expect.poll(() => data.store.entry(expo.id)?.tags.includes('platform:backend')).toBe(true);
   const basePreset = data.store.get<{ id: string; entryIds: string[] }>('preset', 'base')!;
   data.store.put('preset', { ...basePreset, entryIds: [...basePreset.entryIds, backend.id] });

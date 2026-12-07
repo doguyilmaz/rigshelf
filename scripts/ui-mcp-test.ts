@@ -69,6 +69,7 @@ try {
       await route.fulfill({ json: { latest: '2.1.0' } });
     });
     await page.locator('.rs-asset').filter({ hasText: 'registry-fixture' }).click();
+    await dialog.getByRole('button', { name: 'Details', exact: true }).click();
     const check = dialog.getByRole('button', { name: 'Check fixture-mcp on npm' });
     await expect(check).toBeVisible();
     expect(queries).toBe(0);

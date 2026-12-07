@@ -59,10 +59,11 @@ try {
   await page.locator('.entry-list-row').first().click();
   const dialog = page.getByRole('dialog', { name: 'Library', exact: true });
   await expect(dialog).toBeVisible();
-  const relationship = dialog.getByLabel('Kaynak ilişkisi', { exact: true });
+  await dialog.getByRole('button', { name: 'Ayrıntılar', exact: true }).click();
+  const relationship = dialog.getByLabel('Kaynak', { exact: true });
   await expect(relationship).toHaveText('Settings');
   await relationship.click();
-  await page.getByLabel('kaynak ilişkisi içinde ara', { exact: true }).fill('Settings');
+  await page.getByLabel('kaynak içinde ara', { exact: true }).fill('Settings');
   await expect(page.getByRole('option', { name: 'Settings', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await dialog.getByRole('button', { name: 'Pencereyi kapat', exact: true }).click();

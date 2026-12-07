@@ -109,7 +109,7 @@ try {
   await expect(collection.locator('.source-group-count')).toHaveText('1 of 47 items');
   await collection.getByRole('button', { name: `Open ${original.name}`, exact: true }).click();
   let detail = page.getByRole('dialog', { name: original.name, exact: true });
-  await expect(detail.getByLabel('Snapshot version', { exact: true })).toBeVisible();
+  await expect(detail.getByLabel('Version', { exact: true })).toBeVisible();
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await page.getByLabel('Search library', { exact: true }).fill('my-custom-guide');
   await expect(
@@ -140,10 +140,11 @@ try {
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await collection.getByRole('button', { name: `Open ${original.name}`, exact: true }).click();
   detail = page.getByRole('dialog', { name: original.name, exact: true });
-  await detail.getByLabel('Source relationship', { exact: true }).click();
-  await page.getByLabel('Search source relationship', { exact: true }).fill('Custom skills');
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
+  await detail.getByLabel('Source', { exact: true }).click();
+  await page.getByLabel('Search source', { exact: true }).fill('Custom skills');
   await page.getByRole('option', { name: 'Custom skills', exact: true }).click();
-  await detail.getByRole('button', { name: 'Save relationships', exact: true }).click();
+  await detail.getByRole('button', { name: 'Save tags and source', exact: true }).click();
   await expect.poll(() => data.store.entry(revision.id)?.sourceId).toBe('custom');
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await expect(

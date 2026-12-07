@@ -125,19 +125,20 @@ try {
   await expect(detail.getByLabel('File content')).toHaveValue('Original reference content.\n');
   await detail.getByLabel('File content').fill('Revised reference with retained provenance.\n');
   await detail.getByRole('button', { name: 'Save file revision' }).click();
-  await expect(detail.getByText('CONTENT REVIEW', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Where it is installed' })).toBeVisible();
   await detail.getByRole('button', { name: /^Files/ }).click();
   await detail.getByRole('button', { name: 'Add supporting file', exact: true }).click();
   await detail.getByLabel('Relative file path').fill('references/new-note.md');
   await detail.getByLabel('New file content').fill('A reusable supporting note.');
   await detail.getByRole('button', { name: 'Save new file', exact: true }).click();
-  await expect(detail.getByText('CONTENT REVIEW', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Where it is installed' })).toBeVisible();
   await detail.getByRole('button', { name: /^Files/ }).click();
   await detail.getByRole('button', { name: /references\/new-note.md/ }).click();
   await expect(detail.getByLabel('File content')).toHaveValue('A reusable supporting note.');
   await detail.getByRole('button', { name: 'Remove supporting file…', exact: true }).click();
   await detail.getByRole('button', { name: 'Remove file', exact: true }).click();
-  await expect(detail.getByText('CONTENT REVIEW', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Where it is installed' })).toBeVisible();
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
   await detail
     .getByRole('button', { name: 'Approve snapshot for automation', exact: true })
     .click();
@@ -158,6 +159,7 @@ try {
   await page.getByRole('option', { name: 'Custom content', exact: true }).click();
   await page.locator('.entry-list-row').first().click();
   detail = page.getByRole('dialog').first();
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
   await detail.getByRole('button', { name: 'Archive snapshot', exact: true }).click();
   await detail.getByRole('button', { name: 'Archive snapshot', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -165,6 +167,7 @@ try {
   await page.getByRole('option', { name: 'Archived only', exact: true }).click();
   await page.locator('.entry-list-row').first().click();
   detail = page.getByRole('dialog').first();
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
   await detail.getByRole('button', { name: 'Restore snapshot' }).click();
   await close(detail);
   checks.push('Archive and restore operate without deleting project copies.');

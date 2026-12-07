@@ -455,7 +455,19 @@ export function AssetLibrary(props: ShellProps & { initialProject?: string }): R
           <Suspense fallback={null}>
             <CatalogPage shell={props}>
               {(full) => (
-                <EntryDetail {...full} id={open.entryId!} onClose={() => setOpen(undefined)} />
+                <EntryDetail
+                  {...full}
+                  id={open.entryId!}
+                  onClose={() => setOpen(undefined)}
+                  onInstall={(entryId) => {
+                    setInstalling({ ...open, entryId });
+                    setOpen(undefined);
+                  }}
+                  onAddToKit={(entryId) => {
+                    setKitting({ ...open, entryId });
+                    setOpen(undefined);
+                  }}
+                />
               )}
             </CatalogPage>
           </Suspense>

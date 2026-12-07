@@ -1,5 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
-import { Check, Copy, FileText, FolderOpen, RefreshCw, Save, Trash2 } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Download,
+  FileText,
+  FolderOpen,
+  RefreshCw,
+  Save,
+  Shapes,
+  Trash2,
+} from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { Entry } from '../../src/core/model';
 import type { NpmReference } from '../../src/core/npm-release';
@@ -9,6 +19,7 @@ import { AiAssist } from '../AiAssist';
 import { formatDate, shortPath } from '../api';
 import { call } from '../app/client';
 import { ClassificationEditor } from '../ClassificationEditor';
+import { ClientMark } from '../ClientMark';
 import { clientLabel } from '../client-label';
 import {
   Badge,
@@ -23,11 +34,12 @@ import {
 } from '../components';
 import { useDraftGuard } from '../drafts';
 import { type FilePane, FileScrollArea, FileWorkspace } from '../FileWorkspace';
-import { PAGE_SIZE } from '../format';
+import { copiesText, PAGE_SIZE } from '../format';
 import { t } from '../i18n';
 import { McpTest } from '../McpTest';
 import type { PageProps } from '../main';
 import { Select } from '../Select';
+import { kindNames } from './AssetRow';
 
 interface Detail {
   npm?: NpmReference;
@@ -67,7 +79,22 @@ interface FileContent {
   redacted: boolean;
   truncated: boolean;
 }
-type Props = PageProps & { id: string; onClose: () => void };
+type Props = PageProps & {
+  id: string;
+  onClose: () => void;
+  /** Opens the install dialog for the Snapshot on screen. */
+  onInstall?: (entryId: string) => void;
+  /** Opens the kit picker for the Snapshot on screen. */
+  onAddToKit?: (entryId: string) => void;
+};
+const COPIES_PREVIEW = 4;
+const tabNames = {
+  overview: 'Overview',
+  content: 'Content',
+  files: 'Files',
+  locations: 'Copies',
+  details: 'Details',
+} as const;
 
 /** Pinning in the root Preset adds this exact Snapshot to every project kit, which machine sync then carries per project. */
 function EveryProjectAction({
@@ -122,13 +149,11 @@ function EveryProjectAction({
     <div className="entry-kit-action">
       <div>
         <strong>{t('Use in every project')}</strong>
-        <small>
-          {t(
-            'Pins this exact Snapshot in the base Preset. Each project still gets its own copy, and machine sync carries it.',
-          )}
-        </small>
+        <small>{t('Every project you set up gets its own copy of this version.')}</small>
         {otherRevision && (
-          <small>{t('Another revision is pinned; adding this one replaces it.')}</small>
+          <small>
+            {t('Another version is already used in every project; adding this one replaces it.')}
+          </small>
         )}
         {excludedBy.length > 0 && (
           <small>
@@ -139,7 +164,7 @@ function EveryProjectAction({
         )}
         {gated && (
           <small>
-            {t('This Snapshot has findings, so setups leave it out until it is reviewed.')}
+            {t('This version has review findings, so setups leave it out until it is reviewed.')}
           </small>
         )}
       </div>
@@ -169,19 +194,26 @@ export function EntryDetail(props: Props): ReactNode {
         entry.name === metadata.name,
     )
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  const source = props.state.sources.find((value) => value.id === metadata.sourceId);
+  const kind = t(kindNames[metadata.kind]);
+  const usable = ['skill', 'mcp'].includes(metadata.kind);
   return (
     <Modal
       title={metadata.name}
-      subtitle={t('Immutable snapshots. Project changes always go through a plan.')}
+      subtitle={
+        source && source.type !== 'local'
+          ? t('{{kind}} from {{source}}', { kind, source: source.name })
+          : t('{{kind}} found on this machine', { kind })
+      }
       onClose={() => guard(props.onClose)}
       wide
     >
-      {props.currentProject && props.addToKit && ['skill', 'mcp'].includes(metadata.kind) && (
+      {props.currentProject && props.addToKit && usable && (
         <div className="entry-kit-action">
           <div>
             <strong>{t('Use in {{project}}', { project: props.currentProject.name })}</strong>
             <small>
-              {t('Select this exact Snapshot. Review project changes before applying.')}
+              {t('Adds this version to the kit. You review the changes before applying.')}
             </small>
           </div>
           <Button
@@ -196,28 +228,22 @@ export function EntryDetail(props: Props): ReactNode {
           </Button>
         </div>
       )}
-      {['skill', 'mcp'].includes(metadata.kind) && (
-        <EveryProjectAction
-          {...props}
-          entryId={selected}
-          revisionIds={versions.map((version) => version.id).filter((id) => id !== selected)}
-        />
-      )}
       {versions.length > 1 && (
         <label className="version-picker" htmlFor="snapshot-version">
-          {t('Snapshot version')}
+          {t('Version')}
           <Select
-            label={t('Snapshot version')}
+            label={t('Version')}
             id="snapshot-version"
             value={selected}
             onValueChange={(value) => {
               guard(() => setSelected(value));
             }}
-            options={versions.map((version) => ({
+            options={versions.map((version, index) => ({
               value: version.id,
               label: [
-                version.digest.slice(0, 10),
+                ...(index === 0 ? [t('Newest')] : []),
                 formatDate(version.updatedAt),
+                version.digest.slice(0, 10),
                 ...(version.archived ? [t('Archived')] : []),
               ].join(' · '),
             }))}
@@ -231,6 +257,36 @@ export function EntryDetail(props: Props): ReactNode {
         onRevision={setSelected}
         onDirtyChange={setDirty}
         guard={guard}
+        actions={
+          usable && (
+            <>
+              {(props.onInstall || props.onAddToKit) && (
+                <div className="button-row entry-actions">
+                  {props.onInstall && metadata.kind === 'skill' && (
+                    <Button onClick={() => guard(() => props.onInstall?.(selected))}>
+                      <Download size={14} />
+                      {t('Install in a project…')}
+                    </Button>
+                  )}
+                  {props.onAddToKit && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => guard(() => props.onAddToKit?.(selected))}
+                    >
+                      <Shapes size={14} />
+                      {t('Add to a kit…')}
+                    </Button>
+                  )}
+                </div>
+              )}
+              <EveryProjectAction
+                {...props}
+                entryId={selected}
+                revisionIds={versions.map((version) => version.id).filter((id) => id !== selected)}
+              />
+            </>
+          )
+        }
       />
     </Modal>
   );
@@ -245,15 +301,17 @@ function EntryInspector({
   onRevision,
   onDirtyChange,
   guard,
+  actions,
 }: Props & {
   onRevision: (id: string) => void;
   onDirtyChange: (dirty: boolean) => void;
   guard: (action: () => void) => void;
+  actions: ReactNode;
 }): ReactNode {
   const entry = state.entries.find((value) => value.id === id)!;
   const [detail, setDetail] = useState<Detail>();
   const [error, setError] = useState('');
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState<keyof typeof tabNames>('overview');
   const [tags, setTags] = useState(entry.tags.join(', '));
   const [source, setSource] = useState(entry.sourceId);
   const [busy, setBusy] = useState(false);
@@ -335,30 +393,34 @@ function EntryInspector({
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean);
+  const reviewable = entry.findings.filter((finding) => finding.level !== 'info');
+  const findings = entry.findings.map((finding) => (
+    <div className={`finding ${finding.level}`} key={`${finding.code}:${finding.file}`}>
+      <Badge
+        tone={finding.level === 'block' ? 'red' : finding.level === 'review' ? 'amber' : 'neutral'}
+      >
+        {finding.level}
+      </Badge>
+      <p>{finding.message}</p>
+      <small>{finding.file}</small>
+    </div>
+  ));
   return (
     <>
       <div className="detail-badges">
-        <Badge>{entry.kind}</Badge>
         {entry.custom && <Badge tone="green">{t('Custom')}</Badge>}
         {entry.archived && <Badge tone="amber">{t('Archived')}</Badge>}
-        <Badge>
-          {t('Snapshot ')}
-          {entry.digest.slice(0, 10)}
-        </Badge>
-        <span className="muted">
-          {t('Imported ')}
-          {formatDate(entry.updatedAt)}
-        </span>
+        <span className="muted">{t('Saved {{date}}', { date: formatDate(entry.updatedAt) })}</span>
       </div>
       <div className="tabs compact">
-        {['overview', 'content', 'files', 'locations'].map((value) => (
+        {(['overview', 'content', 'files', 'locations', 'details'] as const).map((value) => (
           <button
             type="button"
             key={value}
             className={tab === value ? 'active' : ''}
             onClick={() => (fileDirty || aiDirty ? guard(() => setTab(value)) : setTab(value))}
           >
-            {t(value === 'locations' ? 'Copies' : value.charAt(0).toUpperCase() + value.slice(1))}
+            {t(tabNames[value])}
             {value === 'files' && detail && ` (${detail.files.length})`}
             {value === 'locations' && ` (${locations.length})`}
           </button>
@@ -366,6 +428,56 @@ function EntryInspector({
       </div>
       {error && <Notice tone="warning">{error}</Notice>}
       {tab === 'overview' && (
+        <div className="entry-about">
+          {entry.description && entry.description !== entry.name && (
+            <p className="entry-summary">{entry.description}</p>
+          )}
+          {reviewable.length > 0 && (
+            <div className="entry-flags">
+              <Notice tone="warning">
+                {t(
+                  'Read these review findings before you use this. They are heuristic flags, not a security verdict.',
+                )}
+              </Notice>
+              {findings}
+            </div>
+          )}
+          <section className="entry-where" aria-labelledby="entry-where-title">
+            <h3 id="entry-where-title">{t('Where it is installed')}</h3>
+            {locations.length ? (
+              <>
+                <ul>
+                  {locations.slice(0, COPIES_PREVIEW).map((location) => (
+                    <li key={location.path + location.provider}>
+                      <ClientMark id={location.provider} size={16} />
+                      <strong translate="no">
+                        {state.projects.find((project) => project.id === location.projectId)
+                          ?.name ?? t('Global')}
+                      </strong>
+                      <span>{clientLabel(location.provider)}</span>
+                    </li>
+                  ))}
+                </ul>
+                {locations.length > COPIES_PREVIEW && (
+                  <button
+                    type="button"
+                    className="inline-button"
+                    onClick={() => setTab('locations')}
+                  >
+                    {t('See all: {{copies}}', { copies: copiesText(locations.length) })}
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="muted">
+                {t('Not installed yet. It stays in your Library until you add it to a project.')}
+              </p>
+            )}
+          </section>
+          {actions}
+        </div>
+      )}
+      {tab === 'details' && (
         <div className="detail-overview">
           <div className="editor-form">
             {detail?.npm && <PackageVersion key={id} id={id} reference={detail.npm} />}
@@ -400,9 +512,9 @@ function EntryInspector({
               onChange={(values) => setTags(values.join(', '))}
             />
             <label htmlFor="entry-source">
-              {t('Source relationship')}
+              {t('Source')}
               <Select
-                label={t('Source relationship')}
+                label={t('Source')}
                 id="entry-source"
                 value={source}
                 onValueChange={setSource}
@@ -421,11 +533,11 @@ function EntryInspector({
                       { tags: tagValues, sourceId: source },
                       { params: { id } },
                     ),
-                  'Relationships saved.',
+                  'Tags and source saved.',
                 )
               }
             >
-              {t('Save relationships')}
+              {t('Save tags and source')}
             </Button>
             {entry.derivedFrom && (
               <p className="muted">
@@ -435,7 +547,7 @@ function EntryInspector({
             )}
             {entry.origins?.length ? (
               <div>
-                <p className="eyebrow">{t('PROVENANCE RECEIPTS')}</p>
+                <p className="eyebrow">{t('Where it came from')}</p>
                 {entry.origins.map((origin) => (
                   <div
                     className="provenance-receipt"
@@ -452,28 +564,18 @@ function EntryInspector({
             ) : null}
           </div>
           <div>
-            <p className="eyebrow">{t('CONTENT REVIEW')}</p>
+            <p className="eyebrow">{t('Content review')}</p>
             {entry.findings.length ? (
-              entry.findings.map((finding) => (
-                <div className={`finding ${finding.level}`} key={`${finding.code}:${finding.file}`}>
-                  <Badge
-                    tone={
-                      finding.level === 'block'
-                        ? 'red'
-                        : finding.level === 'review'
-                          ? 'amber'
-                          : 'neutral'
-                    }
-                  >
-                    {finding.level}
-                  </Badge>
-                  <p>{finding.message}</p>
-                  <small>{finding.file}</small>
-                </div>
-              ))
+              findings
             ) : (
               <Notice>{t('No heuristic flags. This is not a security guarantee.')}</Notice>
             )}
+            <p className="muted entry-snapshot">
+              {t('Snapshot')} <code>{entry.digest.slice(0, 10)}</code>
+            </p>
+            <p className="muted">
+              {t('Approving lets automatic setup add this exact version to projects you approved.')}
+            </p>
             <div className="button-row detail-actions">
               <Button
                 variant="secondary"
@@ -725,81 +827,85 @@ function EntryInspector({
           )}
         </div>
       )}
-      <div className="detail-danger">
-        {entry.archived ? (
-          <>
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() =>
-                void act(
-                  () =>
-                    call(
-                      'PATCH /api/v2/entries/:id',
-                      { tags: entry.tags, archived: false },
-                      { params: { id } },
-                    ),
-                  'Snapshot restored to the library.',
-                )
-              }
-            >
-              {t('Restore snapshot')}
-            </Button>
-            {confirm ? (
-              <>
-                <span>
-                  {t('Permanently delete this snapshot? Referenced snapshots are protected.')}
-                </span>
-                <Button
-                  variant="danger"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      await call('DELETE /api/v2/entries/:id/purge', undefined, { params: { id } });
-                      onClose();
-                    }, 'Unreferenced snapshot deleted.')
-                  }
-                >
-                  {t('Delete permanently')}
-                </Button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="inline-button muted"
-                onClick={() => setConfirm(true)}
+      {tab === 'details' && (
+        <div className="detail-danger">
+          {entry.archived ? (
+            <>
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() =>
+                  void act(
+                    () =>
+                      call(
+                        'PATCH /api/v2/entries/:id',
+                        { tags: entry.tags, archived: false },
+                        { params: { id } },
+                      ),
+                    'Snapshot restored to the library.',
+                  )
+                }
               >
-                <Trash2 size={13} />
-                {t('Delete permanently…')}
-              </button>
-            )}
-          </>
-        ) : confirm ? (
-          <>
-            <span>{t('Archive this snapshot? Project pins and files stay available.')}</span>
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() =>
-                void act(async () => {
-                  await call('DELETE /api/v2/entries/:id', undefined, { params: { id } });
-                  onClose();
-                }, 'Snapshot archived.')
-              }
-            >
+                {t('Restore snapshot')}
+              </Button>
+              {confirm ? (
+                <>
+                  <span>
+                    {t('Permanently delete this snapshot? Referenced snapshots are protected.')}
+                  </span>
+                  <Button
+                    variant="danger"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(async () => {
+                        await call('DELETE /api/v2/entries/:id/purge', undefined, {
+                          params: { id },
+                        });
+                        onClose();
+                      }, 'Unreferenced snapshot deleted.')
+                    }
+                  >
+                    {t('Delete permanently')}
+                  </Button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="inline-button muted"
+                  onClick={() => setConfirm(true)}
+                >
+                  <Trash2 size={13} />
+                  {t('Delete permanently…')}
+                </button>
+              )}
+            </>
+          ) : confirm ? (
+            <>
+              <span>{t('Archive this snapshot? Project pins and files stay available.')}</span>
+              <Button
+                variant="danger"
+                disabled={busy}
+                onClick={() =>
+                  void act(async () => {
+                    await call('DELETE /api/v2/entries/:id', undefined, { params: { id } });
+                    onClose();
+                  }, 'Snapshot archived.')
+                }
+              >
+                {t('Archive snapshot')}
+              </Button>
+              <Button variant="ghost" onClick={() => setConfirm(false)}>
+                {t('Cancel')}
+              </Button>
+            </>
+          ) : (
+            <button type="button" className="inline-button muted" onClick={() => setConfirm(true)}>
+              <Trash2 size={13} />
               {t('Archive snapshot')}
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirm(false)}>
-              {t('Cancel')}
-            </Button>
-          </>
-        ) : (
-          <button type="button" className="inline-button muted" onClick={() => setConfirm(true)}>
-            <Trash2 size={13} />
-            {t('Archive snapshot')}
-          </button>
-        )}
-      </div>
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }

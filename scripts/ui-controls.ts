@@ -109,9 +109,10 @@ try {
   );
   await page.locator('.entry-list-row').first().click();
   const dialog = page.getByRole('dialog').first();
-  const relationship = dialog.getByLabel('Source relationship', { exact: true });
+  await dialog.getByRole('button', { name: 'Details', exact: true }).click();
+  const relationship = dialog.getByLabel('Source', { exact: true });
   await relationship.click();
-  const search = page.getByLabel('Search source relationship', { exact: true });
+  const search = page.getByLabel('Search source', { exact: true });
   await search.fill('collection-5');
   await expect(
     page.getByRole('option', { name: 'example-team/collection-5', exact: true }),
@@ -120,7 +121,7 @@ try {
   await expect(dialog).toBeVisible();
   await expect(relationship).toBeFocused();
   await relationship.click();
-  await page.getByLabel('Search source relationship', { exact: true }).fill('not-a-real-source');
+  await page.getByLabel('Search source', { exact: true }).fill('not-a-real-source');
   await expect(page.getByText('No matching options.', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();

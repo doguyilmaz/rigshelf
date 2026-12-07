@@ -67,7 +67,7 @@ try {
   await page.getByLabel('Search library', { exact: true }).fill('focused-guide');
   await page.getByRole('button', { name: 'Open focused-guide', exact: true }).click();
   let detail = page.getByRole('dialog', { name: 'focused-guide', exact: true });
-  await expect(detail.getByLabel('Snapshot version', { exact: true })).toContainText(
+  await expect(detail.getByLabel('Version', { exact: true })).toContainText(
     newer.digest.slice(0, 10),
   );
   await detail.getByRole('button', { name: 'Add to project kit', exact: true }).click();
@@ -88,6 +88,7 @@ try {
   await page.getByLabel('Search library', { exact: true }).fill('api-review');
   await page.getByRole('button', { name: 'Open api-review', exact: true }).click();
   detail = page.getByRole('dialog', { name: 'api-review', exact: true });
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
   await detail.getByLabel('Tags', { exact: true }).fill('backend, unsaved-note');
   await detail.getByRole('button', { name: 'Add to project kit', exact: true }).click();
   await page.getByRole('button', { name: 'Continue editing', exact: true }).click();
