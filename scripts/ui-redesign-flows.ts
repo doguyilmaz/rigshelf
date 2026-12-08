@@ -277,6 +277,24 @@ try {
           await assertBytes(agentPath, originalAgent);
         });
 
+        await run('search', async (page) => {
+          await open(page, 'Library');
+          const agents = page.locator('.rs-kinds').getByRole('tab', { name: /^Agents/ });
+          await agents.click();
+          await page.locator('.rs-search-trigger').click();
+          const palette = page.getByRole('dialog', { name: 'Search', exact: true });
+          await palette.getByRole('textbox').fill(agentName);
+          await palette.getByRole('button').filter({ hasText: agentName }).first().click();
+          const dialog = page.getByRole('dialog', { name: agentName, exact: true });
+          await expect(dialog).toBeVisible();
+          await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+          await expect(agents).toHaveAttribute('aria-selected', 'true');
+          await open(page, 'Inbox');
+          await open(page, 'Library');
+          await expect(page.getByRole('dialog')).toHaveCount(0);
+          await expect(agents).toHaveAttribute('aria-selected', 'true');
+        });
+
         await run('assistant', async (page) => {
           // Match the redesign suite's provider fixture to keep OS keychain access out of this test.
           await page.route('**/api/v2/ai/providers', (route) =>

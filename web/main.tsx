@@ -492,7 +492,11 @@ function App(): ReactNode {
             onPage={navigate}
             onProject={(path) => navigate('setup', path)}
             onLibrary={(query, asset) => {
-              setLibrarySearch((value) => ({ query, asset, request: (value?.request ?? 0) + 1 }));
+              setLibrarySearch((value) => ({
+                query: asset ? undefined : query,
+                asset,
+                request: (value?.request ?? 0) + 1,
+              }));
               if (page === 'library') setPalette(false);
               else navigate('library');
             }}
