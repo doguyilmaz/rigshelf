@@ -1845,5 +1845,10 @@
   "Loading files…": "Dosyalar yükleniyor…",
   "Loading file…": "Dosya yükleniyor…",
   "result": "sonuç",
-  "results": "sonuç"
+  "results": "sonuç",
+  "Part of the {{kit}} kit": "{{kit}} kitinin parçası",
+  "This project uses {{name}}": "Bu proje {{name}} kullanıyor",
+  "Matches “{{term}}” in your description": "Açıklamandaki “{{term}}” ile eşleşiyor",
+  "Picked for this kit": "Bu kit için seçildi",
+  "Needs review before selection": "Seçmeden önce incelenmeli"
 }

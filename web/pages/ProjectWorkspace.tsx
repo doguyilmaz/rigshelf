@@ -160,9 +160,11 @@ function WorkspaceKit({
   setup,
   add,
   inspect,
+  kitName,
 }: {
   entries: Metadata[];
   allEntries: Metadata[];
+  kitName: (id: string) => string;
   recommendations: NonNullable<SetupController['detected']>['recommendations'];
   setup: SetupController;
   add: (kind?: 'skill' | 'mcp') => void;
@@ -213,6 +215,7 @@ function WorkspaceKit({
               toggle={() => setup.toggleEntry(entry.id)}
               inspect={() => inspect(entry.id)}
               reason={reason(entry.id)}
+              kitName={kitName}
             />
             <KitSnapshotChoice entry={entry} entries={allEntries} onChoose={setup.addEntry} />
           </div>
@@ -271,6 +274,7 @@ function WorkspaceKit({
                 toggle={() => setup.toggleEntry(item.entry.id)}
                 inspect={() => inspect(item.entry.id)}
                 reason={item.reasons[0]}
+                kitName={kitName}
               />
             ))}
           </div>
@@ -509,6 +513,7 @@ export function ProjectWorkspace({
             entries={selected}
             allEntries={state.entries}
             recommendations={detected.recommendations}
+            kitName={(id) => state.presets.find((preset) => preset.id === id)?.name ?? id}
             {...{ setup, add, inspect }}
           />
           {missing.length > 0 && (

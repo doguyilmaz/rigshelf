@@ -1845,5 +1845,10 @@
   "Loading files…": "Loading files…",
   "Loading file…": "Loading file…",
   "result": "result",
-  "results": "results"
+  "results": "results",
+  "Part of the {{kit}} kit": "Part of the {{kit}} kit",
+  "This project uses {{name}}": "This project uses {{name}}",
+  "Matches “{{term}}” in your description": "Matches “{{term}}” in your description",
+  "Picked for this kit": "Picked for this kit",
+  "Needs review before selection": "Needs review before selection"
 }
