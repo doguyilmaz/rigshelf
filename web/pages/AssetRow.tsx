@@ -164,7 +164,9 @@ export function AssetRow({
         <span className="rs-asset-text">
           <span className="rs-asset-title">
             <span className="rs-asset-name" translate="no">
-              {title ?? asset.name}
+              <span className="rs-asset-label" title={title ?? asset.name}>
+                {title ?? asset.name}
+              </span>
               {asset.state === 'update' && <mark>{t('Update')}</mark>}
               {asset.state === 'edited' && <span className="rs-tag">{t('Edited')}</span>}
               {asset.flagged && (
@@ -176,7 +178,9 @@ export function AssetRow({
             </span>
             {showKind && <span className="rs-asset-kind">{t(kindNames[asset.kind])}</span>}
           </span>
-          <span className="rs-asset-desc">{detail}</span>
+          <span className="rs-asset-desc" title={typeof detail === 'string' ? detail : undefined}>
+            {detail}
+          </span>
         </span>
         {!title &&
           (() => {
