@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Plus, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { Fragment, lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import type { AssetKind, AssetSummary } from '../../src/services/asset-model';
 import { CatalogPage, type ShellProps } from '../app/CatalogPage';
@@ -110,6 +110,7 @@ export function AssetLibrary(
   });
   const [sourceSearch, setSourceSearch] = useState('');
   const [query, setQuery] = useState(filters.q);
+  const [showFilters, setShowFilters] = useState(false);
   const [family, setFamily] = useState(
     props.initialAsset?.familyId ? props.initialAsset : undefined,
   );
@@ -185,6 +186,9 @@ export function AssetLibrary(
     .map((id) => ({ value: id, label: clientLabel(id), icon: <ClientMark id={id} size={16} /> }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const showClients = clients.length > 1 || Boolean(filters.client);
+  const activeFilters = [filters.scope !== 'all', filters.project, filters.client].filter(
+    Boolean,
+  ).length;
   const visibleSources = sources.filter(
     (source) =>
       source.id === filters.source ||
@@ -314,36 +318,49 @@ export function AssetLibrary(
               onChange={setQuery}
               placeholder={t('Search names, descriptions, sources or paths…')}
             />
-            <Select
-              label={t('Where')}
-              value={filters.scope}
-              onValueChange={(value) => update({ scope: value as Filters['scope'] })}
-              options={[
-                { value: 'all', label: t('Anywhere') },
-                { value: 'library', label: t('Not installed') },
-                { value: 'global', label: t('Installed globally') },
-                { value: 'project', label: t('Installed in projects') },
-              ]}
-            />
-            <Select
-              label={t('Project')}
-              value={filters.project || 'all'}
-              onValueChange={(value) => update({ project: value === 'all' ? '' : value })}
-              options={[
-                { value: 'all', label: t('All projects') },
-                ...state.projects
-                  .map((project) => ({ value: project.id, label: project.name }))
-                  .sort((left, right) => left.label.localeCompare(right.label)),
-              ]}
-            />
-            {showClients && (
+            <button
+              type="button"
+              className="rs-filter-toggle"
+              aria-expanded={showFilters}
+              aria-controls="rs-library-filters"
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              <SlidersHorizontal size={15} aria-hidden />
+              {t('Filters')}
+              {activeFilters > 0 && <small>{activeFilters}</small>}
+            </button>
+            <div id="rs-library-filters" className="rs-toolbar-filters" data-open={showFilters}>
               <Select
-                label={t('Used by')}
-                value={filters.client || 'all'}
-                onValueChange={(value) => update({ client: value === 'all' ? '' : value })}
-                options={[{ value: 'all', label: t('Used by any agent') }, ...clients]}
+                label={t('Where')}
+                value={filters.scope}
+                onValueChange={(value) => update({ scope: value as Filters['scope'] })}
+                options={[
+                  { value: 'all', label: t('Anywhere') },
+                  { value: 'library', label: t('Not installed') },
+                  { value: 'global', label: t('Installed globally') },
+                  { value: 'project', label: t('Installed in projects') },
+                ]}
               />
-            )}
+              <Select
+                label={t('Project')}
+                value={filters.project || 'all'}
+                onValueChange={(value) => update({ project: value === 'all' ? '' : value })}
+                options={[
+                  { value: 'all', label: t('All projects') },
+                  ...state.projects
+                    .map((project) => ({ value: project.id, label: project.name }))
+                    .sort((left, right) => left.label.localeCompare(right.label)),
+                ]}
+              />
+              {showClients && (
+                <Select
+                  label={t('Used by')}
+                  value={filters.client || 'all'}
+                  onValueChange={(value) => update({ client: value === 'all' ? '' : value })}
+                  options={[{ value: 'all', label: t('Used by any agent') }, ...clients]}
+                />
+              )}
+            </div>
           </div>
           <div className="rs-kinds" role="tablist" aria-label={t('Type')}>
             <button
