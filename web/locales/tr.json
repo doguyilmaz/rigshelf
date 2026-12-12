@@ -407,7 +407,7 @@
   "All stacks": "Tüm teknolojiler",
   "Only when I ask": "Yalnızca istediğimde",
   "Apply {{count}} changes": "{{count}} değişikliği uygula",
-  "Inspect {{name}}": "{{name}} projesini incele",
+  "Inspect {{name}}": "{{name}} öğesini incele",
   "{{name}} imported. It is available for project setup.": "{{name}} içe aktarıldı. Proje kurulumu için kullanılabilir.",
   "· License: {{license}}": "· Lisans: {{license}}",
   "· {{count}} indexed skills": "· {{count}} skill dizine eklendi",

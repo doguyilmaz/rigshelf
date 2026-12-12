@@ -68,7 +68,7 @@ test('language switching preserves spacing, fallback diagnostics and inserted na
   expect(t('__proto__')).toBe('__proto__');
   expect(t('Unknown upstream diagnostic')).toBe('Unknown upstream diagnostic');
   expect(t('Inspect {{name}}', { name: 'Library <project>' })).toBe(
-    'Library <project> projesini incele',
+    'Library <project> öğesini incele',
   );
   expect(countText(2, 'project')).toBe('2 proje');
   await setLocale('unsupported');
