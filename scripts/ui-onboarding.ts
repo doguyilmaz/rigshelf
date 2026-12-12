@@ -204,6 +204,7 @@ try {
   await navigateTo(page, 'Projects');
   await page.getByRole('button', { name: 'Inspect project', exact: true }).click();
   dialog = page.getByRole('dialog', { name: 'project', exact: true });
+  await dialog.getByRole('button', { name: 'Files', exact: true }).click();
   const globalGroup = dialog
     .locator('.project-document-group')
     .filter({ has: page.locator('summary').filter({ hasText: 'Global AI files' }) });

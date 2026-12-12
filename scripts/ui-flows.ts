@@ -256,6 +256,7 @@ try {
   await nav('Projects');
   await page.getByRole('button', { name: /Inspect project/ }).click();
   dialog = page.getByRole('dialog').first();
+  await dialog.getByRole('button', { name: 'Files', exact: true }).click();
   const memorySearch = dialog.getByPlaceholder('Search AI files by name, path or provider…');
   await memorySearch.fill('feedback-evidence');
   await dialog.getByRole('button', { name: 'feedback-evidence.md', exact: true }).click();

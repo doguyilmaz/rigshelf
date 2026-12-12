@@ -116,7 +116,9 @@ try {
   );
 
   await openPresetEditor(page);
-  await page.getByRole('textbox', { name: 'Find a preset…', exact: true }).fill('no-fixture-match');
+  await page
+    .getByRole('searchbox', { name: 'Find a preset…', exact: true })
+    .fill('no-fixture-match');
   await expect(
     page.getByRole('heading', { name: 'No matching Presets', exact: true }),
   ).toBeVisible();
@@ -225,7 +227,7 @@ try {
     'Populated Include/Exclude controls align with their labels and consistent columns in English/Turkish at six widths. Full labels and keyboard Space/Tab retain independent selections without clipping long names.',
   );
   await dialog
-    .getByRole('textbox', { name: 'Find a skill or MCP snapshot…', exact: true })
+    .getByRole('searchbox', { name: 'Find a skill or MCP snapshot…', exact: true })
     .fill('no-fixture-match');
   await expect(
     dialog.getByText('No matching Skills or MCP servers.', { exact: true }),

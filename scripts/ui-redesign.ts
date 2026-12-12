@@ -263,6 +263,7 @@ try {
   await open('Projects', 'projects', 'Your projects');
   await page.getByRole('button', { name: 'Inspect gitignored-skills-app', exact: true }).click();
   const projectModal = page.getByRole('dialog', { name: 'gitignored-skills-app', exact: true });
+  await projectModal.getByRole('button', { name: 'Files', exact: true }).click();
   await expect(projectModal.getByText('Skills & MCP')).toBeVisible();
   await projectModal.getByRole('button', { name: 'gitignored-helper', exact: true }).click();
   await expect(projectModal.locator('.document-preview')).toContainText('Read local rules first.');

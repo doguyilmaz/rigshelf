@@ -170,7 +170,7 @@ await page.addInitScript((scenarios) => {
     const toolbar = document.createElement('div');
     toolbar.setAttribute('aria-label', 'Development fixture controls');
     toolbar.style.cssText =
-      'position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:9999;background:#ddd;padding:4px;border-radius:8px;display:flex;gap:3px;font:12px system-ui;max-width:96vw;overflow:auto;';
+      'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:9999;background:#ddd;padding:4px;border-radius:8px;display:flex;gap:3px;font:12px system-ui;max-width:96vw;overflow:auto;';
     for (const scenario of scenarios) {
       const button = document.createElement('button');
       button.type = 'button';
