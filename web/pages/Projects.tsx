@@ -121,7 +121,7 @@ function ProjectDetail({
   notify,
   refresh,
 }: PageProps & { project: Project }): ReactNode {
-  const [view, setView] = useState<'files' | 'setup'>('files');
+  const [view, setView] = useState<'overview' | 'files'>('overview');
   const [automationBusy, setAutomationBusy] = useState(false);
   const [name, setName] = useState(project.name);
   const [stacks, setStacks] = useState(project.stacks.join(', '));
@@ -175,19 +175,19 @@ function ProjectDetail({
         <nav className="tabs compact" aria-label={t('Project details')}>
           <button
             type="button"
+            aria-pressed={view === 'overview'}
+            className={view === 'overview' ? 'active' : ''}
+            onClick={() => setView('overview')}
+          >
+            {t('Overview')}
+          </button>
+          <button
+            type="button"
             aria-pressed={view === 'files'}
             className={view === 'files' ? 'active' : ''}
             onClick={() => setView('files')}
           >
             {t('Files')}
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === 'setup'}
-            className={view === 'setup' ? 'active' : ''}
-            onClick={() => setView('setup')}
-          >
-            {t('Project setup')}
           </button>
         </nav>
         <div className="button-row">
@@ -206,7 +206,7 @@ function ProjectDetail({
       <div className="project-inspector-files" hidden={view !== 'files'}>
         <ProjectFileBrowser {...{ state, project, refresh, notify, navigate }} />
       </div>
-      <div className="project-inspector-overview" hidden={view !== 'setup'}>
+      <div className="project-inspector-overview" hidden={view !== 'overview'}>
         <ProjectMaintenance
           {...{ project, state, refresh, notify }}
           onPrepare={() => navigate('setup', project.path)}

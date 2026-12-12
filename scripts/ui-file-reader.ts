@@ -124,6 +124,7 @@ try {
   const inspect = page.getByRole('button', { name: 'Inspect project', exact: true });
   await inspect.click();
   let dialog = page.getByRole('dialog', { name: 'project', exact: true });
+  await dialog.getByRole('button', { name: 'Files', exact: true }).click();
   await expect
     .poll(() => dialog.evaluate((element) => getComputedStyle(element).transform))
     .toBe('none');
@@ -248,7 +249,7 @@ try {
   await expect(dialog.getByLabel('Document content', { exact: true })).toHaveValue(
     'An unsaved, explicitly protected draft.',
   );
-  await dialog.getByRole('button', { name: 'Project setup', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Overview', exact: true }).click();
   await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await page.getByRole('button', { name: 'Continue editing', exact: true }).click();
   await dialog.getByRole('button', { name: 'Files', exact: true }).click();
@@ -382,6 +383,7 @@ try {
       })
       .click();
     const translated = localized.getByRole('dialog', { name: 'project', exact: true });
+    await translated.getByRole('button', { name: tr.Files, exact: true }).click();
     await translated.getByLabel(tr['Search AI files'], { exact: true }).fill('global-guidance');
     await translated.getByRole('button', { name: 'global-guidance.md', exact: true }).click();
     await expect(translated.locator('.document-preview')).toContainText(

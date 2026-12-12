@@ -52,7 +52,6 @@ try {
   await navigateTo(page, 'Projects');
   await page.getByRole('button', { name: 'Inspect project', exact: true }).click();
   let detail = page.getByRole('dialog', { name: 'project', exact: true });
-  await detail.getByRole('button', { name: 'Project setup', exact: true }).click();
   await expect(
     detail.getByRole('button', { name: 'Set up this project', exact: true }),
   ).toBeVisible();
