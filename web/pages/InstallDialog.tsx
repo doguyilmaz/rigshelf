@@ -42,6 +42,7 @@ export function InstallDialog({
     return mapped.length ? mapped : ['claude', 'codex'];
   });
   const [result, setResult] = useState<InstallResult>();
+  const [reviewed, setReviewed] = useState(!asset.flagged);
   const install = useMutation({
     mutationFn: (overwrite: boolean) =>
       call('POST /api/v2/install/skill', {
@@ -114,6 +115,23 @@ export function InstallDialog({
           </label>
         ))}
       </fieldset>
+      {asset.flagged && (
+        <div className="rs-attention rs-install-review">
+          <span>
+            {t(
+              'Read these review findings before you use this. They are heuristic flags, not a security verdict.',
+            )}
+          </span>
+          <label className="rs-check">
+            <input
+              type="checkbox"
+              checked={reviewed}
+              onChange={(event) => setReviewed(event.target.checked)}
+            />
+            {t('I read the review findings for this item.')}
+          </label>
+        </div>
+      )}
       {result?.conflicts.length ? (
         <div className="rs-attention" role="alert">
           <span>
@@ -123,7 +141,7 @@ export function InstallDialog({
           </span>
           <Button
             variant="secondary"
-            disabled={install.isPending}
+            disabled={install.isPending || !reviewed}
             onClick={() => install.mutate(true)}
           >
             {t('Replace')}
@@ -135,7 +153,9 @@ export function InstallDialog({
           {t('Cancel')}
         </Button>
         <Button
-          disabled={install.isPending || !agents.length || (scope === 'project' && !projectId)}
+          disabled={
+            install.isPending || !reviewed || !agents.length || (scope === 'project' && !projectId)
+          }
           onClick={() => install.mutate(false)}
         >
           {install.isPending ? t('Installing…') : t('Install')}

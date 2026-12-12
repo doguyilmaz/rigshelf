@@ -1842,5 +1842,6 @@
   "Which ones a project gets": "Bir proje hangilerini alır",
   "Global ones go to every project. The rest go only to projects with a matching tag.": "Global olanlar her projeye gider. Diğerleri yalnızca etiketi eşleşen projelere gider.",
   "Lower numbers are written first": "Küçük sayılar önce yazılır",
-  "Why this exists": "Neden var"
+  "Why this exists": "Neden var",
+  "I read the review findings for this item.": "Bu öğenin inceleme bulgularını okudum."
 }
