@@ -299,7 +299,12 @@ export function UpdateAsset({
     const ready = eligibleFolders(sources, projectId);
     return (
       ready.count > 0 && (
-        <Button variant="secondary" disabled={busy} onClick={() => onApply(ready.paths)}>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          aria-description={asset.name}
+          onClick={() => onApply(ready.paths)}
+        >
           {ready.count === 1 ? t('Update') : t('Update {{count}} copies', { count: ready.count })}
         </Button>
       )

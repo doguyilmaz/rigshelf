@@ -91,7 +91,12 @@ function SourceUpdateGroup({
           <ChevronDown className="rs-disclosure" size={16} aria-hidden />
         </button>
         {updatable.length > 0 && (
-          <Button variant="secondary" disabled={busy} onClick={() => onUpdate(updatable)}>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            aria-description={source.name}
+            onClick={() => onUpdate(updatable)}
+          >
             {t('Update {{count}}', { count: updatable.length })}
           </Button>
         )}

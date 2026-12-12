@@ -417,6 +417,7 @@ function EntryInspector({
           <button
             type="button"
             key={value}
+            aria-pressed={tab === value}
             className={tab === value ? 'active' : ''}
             onClick={() => (fileDirty || aiDirty ? guard(() => setTab(value)) : setTab(value))}
           >
@@ -426,7 +427,11 @@ function EntryInspector({
           </button>
         ))}
       </div>
-      {error && <Notice tone="warning">{error}</Notice>}
+      {error && (
+        <div role="alert">
+          <Notice tone="warning">{error}</Notice>
+        </div>
+      )}
       {tab === 'overview' && (
         <div className="entry-about">
           {entry.description && entry.description !== entry.name && (
@@ -774,7 +779,7 @@ function EntryInspector({
             {entry.kind === 'mcp' && !editing && <McpTest id={detail.entry.id} />}
           </>
         ) : (
-          <Spinner text={t('Loading content')} />
+          <Spinner text={t('Loading content…')} />
         ))}
       {tab === 'files' &&
         (detail ? (
@@ -783,7 +788,7 @@ function EntryInspector({
             onDirtyChange={setFileDirty}
           />
         ) : (
-          <Spinner text={t('Loading files')} />
+          <Spinner text={t('Loading files…')} />
         ))}
       {tab === 'locations' && (
         <div className="location-list">
@@ -1155,7 +1160,7 @@ function SnapshotFiles({
                 </Button>
               </div>
             ) : (
-              <Spinner text={t('Loading file')} />
+              <Spinner text={t('Loading file…')} />
             )}
           </FileScrollArea>
           {(adding || editable) && (

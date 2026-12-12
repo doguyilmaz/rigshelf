@@ -163,10 +163,7 @@
   "Last checked revision": "Son kontrol edilen sürüm",
   "Library": "Kütüphane",
   "Not installed": "Kurulu değil",
-  "Loading content": "İçerik yükleniyor",
-  "Loading file": "Dosya yükleniyor",
   "Loading file preview…": "Dosya önizlemesi yükleniyor…",
-  "Loading files": "Dosyalar yükleniyor",
   "Local folder": "Yerel klasör",
   "Local source": "Yerel kaynak",
   "Local storage, deliberate automation, and no account to manage.": "Yerel depolama, kontrollü otomasyon ve hesap gerektirmeyen kullanım.",
@@ -1843,5 +1840,10 @@
   "Global ones go to every project. The rest go only to projects with a matching tag.": "Global olanlar her projeye gider. Diğerleri yalnızca etiketi eşleşen projelere gider.",
   "Lower numbers are written first": "Küçük sayılar önce yazılır",
   "Why this exists": "Neden var",
-  "I read the review findings for this item.": "Bu öğenin inceleme bulgularını okudum."
+  "I read the review findings for this item.": "Bu öğenin inceleme bulgularını okudum.",
+  "Loading content…": "İçerik yükleniyor…",
+  "Loading files…": "Dosyalar yükleniyor…",
+  "Loading file…": "Dosya yükleniyor…",
+  "result": "sonuç",
+  "results": "sonuç"
 }

@@ -395,7 +395,9 @@ export function AssetLibrary(
           )}
           {assets.isSuccess && (
             <div className="rs-result-bar">
-              <p className="rs-result-count">{countText(first?.total ?? 0, 'item')}</p>
+              <p className="rs-result-count" role="status">
+                {countText(first?.total ?? 0, 'item')}
+              </p>
               <label className="rs-check">
                 <input
                   type="checkbox"

@@ -170,10 +170,7 @@
   "Last checked revision": "Last checked revision",
   "Library": "Library",
   "Not installed": "Not installed",
-  "Loading content": "Loading content",
-  "Loading file": "Loading file",
   "Loading file preview…": "Loading file preview…",
-  "Loading files": "Loading files",
   "Local folder": "Local folder",
   "Local source": "Local source",
   "Local storage, deliberate automation, and no account to manage.": "Local storage, deliberate automation, and no account to manage.",
@@ -1843,5 +1840,10 @@
   "Global ones go to every project. The rest go only to projects with a matching tag.": "Global ones go to every project. The rest go only to projects with a matching tag.",
   "Lower numbers are written first": "Lower numbers are written first",
   "Why this exists": "Why this exists",
-  "I read the review findings for this item.": "I read the review findings for this item."
+  "I read the review findings for this item.": "I read the review findings for this item.",
+  "Loading content…": "Loading content…",
+  "Loading files…": "Loading files…",
+  "Loading file…": "Loading file…",
+  "result": "result",
+  "results": "results"
 }

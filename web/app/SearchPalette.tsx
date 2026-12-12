@@ -4,6 +4,7 @@ import { type ReactNode, useDeferredValue, useState } from 'react';
 import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetSummary } from '../../src/services/asset-model';
 import { Modal, SearchBox } from '../components';
+import { countText } from '../format';
 import { getLocale, t } from '../i18n';
 import type { Page } from '../main';
 import { ProjectStamp } from '../ProjectIdentity';
@@ -125,6 +126,11 @@ export function SearchPalette({
             </span>
           </button>
         ))}
+        {searching && !empty && (
+          <p className="sr-only" role="status">
+            {countText(found.length + matchingProjects.length + pages.length, 'result')}
+          </p>
+        )}
         {empty && (
           <p className="command-empty" role="status">
             {t('Nothing found for “{{query}}”.', { query: term })}

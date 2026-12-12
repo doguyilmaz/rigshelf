@@ -180,6 +180,9 @@ export function SearchBox({
       <Search size={17} />
       <input
         data-autofocus={autoFocus || undefined}
+        type="search"
+        autoComplete="off"
+        spellCheck={false}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
@@ -275,7 +278,7 @@ export function Notice({
 }
 export function Spinner({ text = t('Working…') }: { text?: string }): ReactNode {
   return (
-    <span className="loading-inline">
+    <span className="loading-inline" role="status">
       <Loader2 size={16} className="spin" />
       {text}
     </span>

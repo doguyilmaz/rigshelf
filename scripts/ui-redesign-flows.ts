@@ -283,7 +283,7 @@ try {
           await agents.click();
           await page.locator('.rs-search-trigger').click();
           const palette = page.getByRole('dialog', { name: 'Search', exact: true });
-          await palette.getByRole('textbox').fill(agentName);
+          await palette.getByRole('searchbox').fill(agentName);
           await palette.getByRole('button').filter({ hasText: agentName }).first().click();
           const dialog = page.getByRole('dialog', { name: agentName, exact: true });
           await expect(dialog).toBeVisible();
