@@ -2989,3 +2989,11 @@ body {
     flex: none;
   }
 }
+.rs-shell .inline-button {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+.rs-shell .inline-button:hover {
+  text-decoration-color: currentColor;
+}
