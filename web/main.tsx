@@ -336,7 +336,7 @@ function App(): ReactNode {
     setPage(next);
     setPalette(false);
   };
-  const navigate = (next: Page, path?: string) => {
+  const navigate = (next: Page, path?: string, onProceed?: () => void) => {
     if (hasBlockingDialog()) {
       notify(t('Please wait for the current operation to finish.'));
       return;
@@ -346,6 +346,7 @@ function App(): ReactNode {
       return;
     }
     requestDiscard(() => {
+      onProceed?.();
       if (next === 'setup' && path !== undefined) {
         setProjectPath(path);
         setProjectRequest((value) => value + 1);
@@ -492,13 +493,15 @@ function App(): ReactNode {
             onPage={navigate}
             onProject={(path) => navigate('setup', path)}
             onLibrary={(query, asset) => {
-              setLibrarySearch((value) => ({
-                query: asset ? undefined : query,
-                asset,
-                request: (value?.request ?? 0) + 1,
-              }));
-              if (page === 'library') setPalette(false);
-              else navigate('library');
+              const search = () =>
+                setLibrarySearch((value) => ({
+                  query: asset ? undefined : query,
+                  asset,
+                  request: (value?.request ?? 0) + 1,
+                }));
+              if (page !== 'library') return navigate('library', undefined, search);
+              search();
+              setPalette(false);
             }}
             onClose={() => setPalette(false)}
           />
