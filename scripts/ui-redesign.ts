@@ -116,9 +116,12 @@ try {
   const categories = page.getByRole('navigation', { name: 'Categories', exact: true });
   await expect(categories.getByRole('button', { name: 'Everything' })).toBeVisible();
   await expect(categories.getByRole('button', { name: /^Web\b/ })).toBeVisible();
-  const types = page.getByRole('tablist', { name: 'Type', exact: true });
-  await expect(types.getByRole('tab', { name: /^All\b/ })).toHaveAttribute('aria-selected', 'true');
-  const skills = types.getByRole('tab', { name: /^Skills\b/ });
+  const types = page.getByRole('group', { name: 'Type', exact: true });
+  await expect(types.getByRole('button', { name: /^All\b/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const skills = types.getByRole('button', { name: /^Skills\b/ });
   expect(catalogRequests).toBe(0);
   await search.fill(sharedName);
   const familyRow = page.locator('.rs-library-main .rs-asset');

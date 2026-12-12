@@ -290,6 +290,10 @@ body {
   }
 }
 .rs-kinds {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -310,13 +314,13 @@ body {
   color: var(--ink);
   background: var(--surface-hover);
 }
-.rs-kinds button[aria-selected="true"] {
+.rs-kinds button[aria-pressed="true"] {
   border-color: var(--line-strong);
   background: var(--surface);
   color: var(--ink);
   font-weight: 600;
 }
-:root[data-accent] .rs-kinds button[aria-selected="true"],
+:root[data-accent] .rs-kinds button[aria-pressed="true"],
 :root[data-accent] .project-platforms button[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent-soft);

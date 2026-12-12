@@ -362,11 +362,10 @@ export function AssetLibrary(
               )}
             </div>
           </div>
-          <div className="rs-kinds" role="tablist" aria-label={t('Type')}>
+          <fieldset className="rs-kinds" aria-label={t('Type')}>
             <button
               type="button"
-              role="tab"
-              aria-selected={filters.kind === 'all'}
+              aria-pressed={filters.kind === 'all'}
               onClick={() => update({ kind: 'all' })}
             >
               {t('All')} <small>{allCount}</small>
@@ -376,15 +375,14 @@ export function AssetLibrary(
               .map((kind) => (
                 <button
                   type="button"
-                  role="tab"
                   key={kind}
-                  aria-selected={filters.kind === kind}
+                  aria-pressed={filters.kind === kind}
                   onClick={() => update({ kind })}
                 >
                   {t(kindLabels[kind])} <small>{first?.counts.kinds[kind] ?? 0}</small>
                 </button>
               ))}
-          </div>
+          </fieldset>
           {filters.project && (
             <UpdatesPanel
               projects={state.projects}

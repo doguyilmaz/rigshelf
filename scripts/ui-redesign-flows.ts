@@ -279,7 +279,7 @@ try {
 
         await run('search', async (page) => {
           await open(page, 'Library');
-          const agents = page.locator('.rs-kinds').getByRole('tab', { name: /^Agents/ });
+          const agents = page.locator('.rs-kinds').getByRole('button', { name: /^Agents/ });
           await agents.click();
           await page.locator('.rs-search-trigger').click();
           const palette = page.getByRole('dialog', { name: 'Search', exact: true });
@@ -288,11 +288,11 @@ try {
           const dialog = page.getByRole('dialog', { name: agentName, exact: true });
           await expect(dialog).toBeVisible();
           await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
-          await expect(agents).toHaveAttribute('aria-selected', 'true');
+          await expect(agents).toHaveAttribute('aria-pressed', 'true');
           await open(page, 'Inbox');
           await open(page, 'Library');
           await expect(page.getByRole('dialog')).toHaveCount(0);
-          await expect(agents).toHaveAttribute('aria-selected', 'true');
+          await expect(agents).toHaveAttribute('aria-pressed', 'true');
         });
 
         await run('assistant', async (page) => {
