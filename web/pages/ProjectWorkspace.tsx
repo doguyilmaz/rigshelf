@@ -44,7 +44,7 @@ function WorkspaceBrief({
   folded,
 }: Pick<WorkspaceProps, 'setup' | 'state' | 'active'> & { folded: boolean }) {
   const [open, setOpen] = useState(!folded);
-  if (!open)
+  if (!open && !setup.needsInspection)
     return (
       <section className="workspace-brief workspace-brief-folded">
         <button type="button" className="inline-button" onClick={() => setOpen(true)}>
@@ -503,6 +503,7 @@ export function ProjectWorkspace({
             </>
           )}
           <WorkspaceBrief
+            key={setup.path}
             {...{ setup, state, active: active && current }}
             folded={
               !setup.requirements.trim() &&
