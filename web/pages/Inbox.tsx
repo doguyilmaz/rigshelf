@@ -9,6 +9,7 @@ import { CurrentProjectBanner } from '../CurrentProjectBanner';
 import { Button, Modal, Spinner } from '../components';
 import { getLocale, t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
+import { AssetActionDialogs, useAssetActions } from './AssetActionDialogs';
 import { AssetCopies } from './AssetCopies';
 import { AssetRow, kindLabels, kindNames } from './AssetRow';
 import { HealthPanel } from './HealthPanel';
@@ -156,6 +157,7 @@ export function Inbox(props: ShellProps): ReactNode {
   const { state, notify, navigate, refresh } = props;
   const [family, setFamily] = useState<AssetSummary>();
   const DetailPresence = family ? Fragment : ModalPresence;
+  const actions = useAssetActions();
   const [open, setOpen] = useState<AssetSummary>();
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(false);
@@ -338,7 +340,7 @@ export function Inbox(props: ShellProps): ReactNode {
         </>
       )}
       <HealthPanel projects={state.projects} />
-      {family && !open && (
+      {family && !open && !actions.installing && !actions.kitting && (
         <AssetCopies
           family={family}
           criteria={{ bundled: 'true', archived: 'true' }}
@@ -361,7 +363,19 @@ export function Inbox(props: ShellProps): ReactNode {
           <Suspense fallback={null}>
             <CatalogPage shell={props}>
               {(full) => (
-                <EntryDetail {...full} id={open.entryId!} onClose={() => setOpen(undefined)} />
+                <EntryDetail
+                  {...full}
+                  id={open.entryId!}
+                  onClose={() => setOpen(undefined)}
+                  onInstall={(entryId) => {
+                    actions.install({ ...open, entryId });
+                    setOpen(undefined);
+                  }}
+                  onAddToKit={(entryId) => {
+                    actions.addToKit({ ...open, entryId });
+                    setOpen(undefined);
+                  }}
+                />
               )}
             </CatalogPage>
           </Suspense>
@@ -374,6 +388,13 @@ export function Inbox(props: ShellProps): ReactNode {
           </Suspense>
         )}
       </DetailPresence>
+      <AssetActionDialogs
+        actions={actions}
+        projects={state.projects}
+        defaultProviders={state.settings.defaultProviders}
+        notify={notify}
+        Presence={DetailPresence}
+      />
       <ModalPresence>
         {linking && (
           <Suspense fallback={null}>

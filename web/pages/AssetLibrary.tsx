@@ -13,10 +13,9 @@ import { countText } from '../format';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import { Select } from '../Select';
-import { AddToKitDialog } from './AddToKitDialog';
+import { AssetActionDialogs, useAssetActions } from './AssetActionDialogs';
 import { AssetCopies } from './AssetCopies';
 import { AssetRow, kindLabels, kitTarget } from './AssetRow';
-import { CopyToProjectDialog, InstallDialog } from './InstallDialog';
 import { UpdatesPanel } from './UpdatesPanel';
 
 const EntryDetail = lazy(() =>
@@ -118,8 +117,8 @@ export function AssetLibrary(
   const [open, setOpen] = useState(props.initialAsset?.familyId ? undefined : props.initialAsset);
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(false);
-  const [installing, setInstalling] = useState<AssetSummary>();
-  const [kitting, setKitting] = useState<AssetSummary>();
+  const actions = useAssetActions();
+  const { installing, kitting } = actions;
   const ask = (asset: AssetSummary) => {
     attachForAssistant(asset.id);
     props.navigate('assistant');
@@ -426,9 +425,9 @@ export function AssetLibrary(
                     showKind={filters.kind === 'all'}
                     projects={state.projects}
                     onOpen={() => (asset.familyId ? setFamily(asset) : setOpen(asset))}
-                    onInstall={asset.familyId ? undefined : () => setInstalling(asset)}
+                    onInstall={asset.familyId ? undefined : () => actions.install(asset)}
                     onAsk={asset.familyId ? undefined : () => ask(asset)}
-                    onAddToKit={() => setKitting(asset)}
+                    onAddToKit={() => actions.addToKit(asset)}
                     project={kitTarget(asset, currentProject, addToKit)}
                   />
                 ))}
@@ -454,8 +453,8 @@ export function AssetLibrary(
           projects={state.projects}
           onClose={() => setFamily(undefined)}
           onOpen={setOpen}
-          onInstall={setInstalling}
-          onAddToKit={setKitting}
+          onInstall={actions.install}
+          onAddToKit={actions.addToKit}
           onAsk={ask}
           projectFor={(asset) => kitTarget(asset, currentProject, addToKit)}
         />
@@ -470,11 +469,11 @@ export function AssetLibrary(
                   id={open.entryId!}
                   onClose={() => setOpen(undefined)}
                   onInstall={(entryId) => {
-                    setInstalling({ ...open, entryId });
+                    actions.install({ ...open, entryId });
                     setOpen(undefined);
                   }}
                   onAddToKit={(entryId) => {
-                    setKitting({ ...open, entryId });
+                    actions.addToKit({ ...open, entryId });
                     setOpen(undefined);
                   }}
                 />
@@ -508,30 +507,13 @@ export function AssetLibrary(
             ) : null;
           })()}
       </DetailPresence>
-      <DetailPresence>
-        {kitting && (
-          <AddToKitDialog asset={kitting} notify={notify} onClose={() => setKitting(undefined)} />
-        )}
-      </DetailPresence>
-      <DetailPresence>
-        {installing?.documentId && (
-          <CopyToProjectDialog
-            asset={installing}
-            projects={state.projects}
-            notify={notify}
-            onClose={() => setInstalling(undefined)}
-          />
-        )}
-        {installing?.entryId && (
-          <InstallDialog
-            asset={installing}
-            projects={state.projects}
-            defaultProviders={state.settings.defaultProviders}
-            notify={notify}
-            onClose={() => setInstalling(undefined)}
-          />
-        )}
-      </DetailPresence>
+      <AssetActionDialogs
+        actions={actions}
+        projects={state.projects}
+        defaultProviders={state.settings.defaultProviders}
+        notify={notify}
+        Presence={DetailPresence}
+      />
       <ModalPresence>
         {linking && (
           <Suspense fallback={null}>

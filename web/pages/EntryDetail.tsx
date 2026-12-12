@@ -432,6 +432,7 @@ function EntryInspector({
           {entry.description && entry.description !== entry.name && (
             <p className="entry-summary">{entry.description}</p>
           )}
+          {actions}
           {reviewable.length > 0 && (
             <div className="entry-flags">
               <Notice tone="warning">
@@ -474,7 +475,6 @@ function EntryInspector({
               </p>
             )}
           </section>
-          {actions}
         </div>
       )}
       {tab === 'details' && (
