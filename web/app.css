@@ -2869,6 +2869,16 @@ body {
   box-shadow: none;
 }
 
+@media (min-width: 700px) and (max-width: 960px) {
+  .rs-nav:not(.rs-nav-secondary) .rs-nav-link {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .rs-nav:not(.rs-nav-secondary) .rs-nav-link span:not(.rs-nav-count) {
+    display: inline;
+  }
+}
+
 /* Phones: the five main pages move to a labelled tab bar at the bottom. */
 @media (max-width: 600px) {
   .rs-sidebar {
