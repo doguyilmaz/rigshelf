@@ -282,9 +282,11 @@ export function Assistant(props: ShellProps): ReactNode {
     if (id === active) reset();
     await queryClient.invalidateQueries({ queryKey: ['conversations'] });
   };
+  const chosenProvider = providers.data?.providers.find((item) => item.id === choice?.provider);
+  const chosenUnavailable = !!chosenProvider && !chosenProvider.available;
   const send = async (text = draft, directiveId?: string) => {
     const message = text.trim();
-    if (!message || streaming) return;
+    if (!message || streaming || chosenUnavailable) return;
     abort.current?.abort();
     if (!directiveId) setDraft('');
     setError('');
@@ -340,8 +342,6 @@ export function Assistant(props: ShellProps): ReactNode {
 
   const noProvider =
     providers.data && !providers.data.providers.some((provider) => provider.available);
-  const chosenProvider = providers.data?.providers.find((item) => item.id === choice?.provider);
-  const chosenUnavailable = !!chosenProvider && !chosenProvider.available;
   return (
     <div className="rs-page rs-assistant">
       {review && (
@@ -373,7 +373,13 @@ export function Assistant(props: ShellProps): ReactNode {
               {t('Cancel')}
             </Button>
             <Button
-              disabled={!review.feedback.trim() || !review.ruleId || streaming || !choice?.provider}
+              disabled={
+                !review.feedback.trim() ||
+                !review.ruleId ||
+                streaming ||
+                !choice?.provider ||
+                chosenUnavailable
+              }
               onClick={() => {
                 const message = [
                   t('Propose a text edit to the attached Directive based on my feedback.'),
@@ -449,7 +455,12 @@ export function Assistant(props: ShellProps): ReactNode {
               )}
               <div className="rs-starters">
                 {starters.map((starter) => (
-                  <button key={starter} type="button" onClick={() => void send(t(starter))}>
+                  <button
+                    key={starter}
+                    type="button"
+                    disabled={chosenUnavailable}
+                    onClick={() => void send(t(starter))}
+                  >
                     {t(starter)}
                   </button>
                 ))}
@@ -480,7 +491,7 @@ export function Assistant(props: ShellProps): ReactNode {
                       {!streaming && state.rules.length > 0 && (
                         <Button
                           variant="ghost"
-                          disabled={!choice?.provider}
+                          disabled={!choice?.provider || chosenUnavailable}
                           onClick={() =>
                             setReview({ reply: message.content, ruleId: '', feedback: '' })
                           }

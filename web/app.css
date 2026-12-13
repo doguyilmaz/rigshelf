@@ -1519,9 +1519,13 @@ body {
     border-color 120ms ease,
     background-color 120ms ease;
 }
-.rs-starters button:hover {
+.rs-starters button:hover:not(:disabled) {
   border-color: var(--line-strong);
   background: var(--surface-hover);
+}
+.rs-starters button:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
 }
 .rs-message {
   max-width: 760px;

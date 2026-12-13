@@ -341,6 +341,19 @@ try {
           );
           await expect(notReady).toBeVisible();
           await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+          await expect(page.locator('.rs-starters button').first()).toBeDisabled();
+          await page.setViewportSize({ width: 390, height: 844 });
+          await expect(notReady).toBeVisible();
+          await page.evaluate(() => window.scrollTo(0, 0));
+          const heldSend = await page
+            .getByRole('button', { name: 'Send', exact: true })
+            .boundingBox();
+          const phoneTabs = await page.locator('.rs-nav:not(.rs-nav-secondary)').boundingBox();
+          expect(heldSend && phoneTabs && heldSend.y + heldSend.height <= phoneTabs.y).toBe(true);
+          await page
+            .locator('.rs-chat')
+            .screenshot({ path: join(directory, 'provider-not-set-up-390.png') });
+          await page.setViewportSize({ width: 1440, height: 960 });
           await choose(page, 'Provider', 'Ollama');
           await expect(notReady).toHaveCount(0);
           await choose(page, 'Model', model);
