@@ -2483,6 +2483,19 @@ body {
   margin: 10px 0 0;
   font-size: 12.5px;
 }
+.rs-check-failed {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+.rs-check-failed ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.rs-check-failed span {
+  overflow-wrap: anywhere;
+}
 .rs-kit-undo {
   margin: 10px 0 0;
   padding: 10px 14px;

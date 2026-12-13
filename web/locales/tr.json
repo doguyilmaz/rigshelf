@@ -1860,5 +1860,7 @@
   "This kit suggests these, but setup skips them until they are in your Library.": "Bu kit bunları önerir, ama kütüphanene eklenene kadar kurulum bunları atlar.",
   "{{provider}} needs an API key. Add one in Settings or choose another Provider.": "{{provider}} için API anahtarı gerekiyor. Ayarlar'dan ekle veya başka bir Provider seç.",
   "{{provider}} did not respond. Start it or choose another Provider.": "{{provider}} yanıt vermedi. Başlat veya başka bir Provider seç.",
-  "Check again": "Tekrar kontrol et"
+  "Check again": "Tekrar kontrol et",
+  "1 source could not be checked": "1 kaynak kontrol edilemedi",
+  "{{count}} sources could not be checked": "{{count}} kaynak kontrol edilemedi"
 }

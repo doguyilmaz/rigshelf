@@ -72,6 +72,18 @@ async function prepare() {
   }
   await scan(data.store, { roots: [], globals: true, home: data.home, environment: {} });
   expect(data.store.installations()).toHaveLength(11);
+  data.store.put('update-check', {
+    id: 'last',
+    at: '2026-03-01T10:00:00.000Z',
+    sources: 2,
+    imported: 0,
+    unchanged: 1,
+    applied: 0,
+    failed: [
+      { source: 'example/offline', error: 'Source could not be reached.' },
+      { source: 'example/offline', error: 'Source could not be reached.' },
+    ],
+  });
 }
 
 try {
@@ -93,6 +105,10 @@ try {
       const updates = page.locator('.rs-updates');
       const card = updates.locator('.rs-update');
       await expect(card).toHaveCount(1);
+      const failures = updates.locator('.rs-check-failed');
+      await failures.getByText('1 source could not be checked', { exact: true }).click();
+      await expect(failures.getByText('example/offline', { exact: true })).toBeVisible();
+      await expect(failures.getByText('Source could not be reached.')).toBeVisible();
       const header = card.getByRole('button', { name: /agents-sdk/ });
       await expect(header).toContainText('New version from example/guides');
       await expect(header).toContainText('v1.0.0');

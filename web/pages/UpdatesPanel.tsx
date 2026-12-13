@@ -258,6 +258,9 @@ export function UpdatesPanel({
         }
       />
     );
+  const failedSources = [
+    ...new Map((data?.lastCheck?.failed ?? []).map((item) => [item.source, item])).values(),
+  ];
   if (hideWhenCurrent && list.isSuccess && !newer.length && !differing.length && !receipt)
     return null;
   return (
@@ -280,6 +283,22 @@ export function UpdatesPanel({
           </Button>
         )}
       </div>
+      {!!failedSources.length && (
+        <details className="rs-check-failed">
+          <summary>
+            {failedSources.length === 1
+              ? t('1 source could not be checked')
+              : t('{{count}} sources could not be checked', { count: failedSources.length })}
+          </summary>
+          <ul>
+            {failedSources.map(({ source, error }) => (
+              <li key={source}>
+                <strong>{source}</strong> <span className="rs-muted">{error}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {receipt && (
         <div className="rs-receipt" role="status">
           <span>

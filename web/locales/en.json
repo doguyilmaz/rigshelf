@@ -1860,5 +1860,7 @@
   "This kit suggests these, but setup skips them until they are in your Library.": "This kit suggests these, but setup skips them until they are in your Library.",
   "{{provider}} needs an API key. Add one in Settings or choose another Provider.": "{{provider}} needs an API key. Add one in Settings or choose another Provider.",
   "{{provider}} did not respond. Start it or choose another Provider.": "{{provider}} did not respond. Start it or choose another Provider.",
-  "Check again": "Check again"
+  "Check again": "Check again",
+  "1 source could not be checked": "1 source could not be checked",
+  "{{count}} sources could not be checked": "{{count}} sources could not be checked"
 }
