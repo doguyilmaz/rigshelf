@@ -21,7 +21,10 @@ One local library for everything your coding agents use: Skills, MCP servers, Pl
 
 ```sh
 brew install doguyilmaz/tap/rigshelf
+rigshelf init
 ```
+
+`rigshelf init` connects Claude Code, Codex and your other agents; `rigshelf update` keeps Rigshelf and those connections current, and `rigshelf doctor` says what to fix.
 
 Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executables for macOS, Linux and Windows are on the [releases page](https://github.com/doguyilmaz/rigshelf/releases).
 
@@ -59,11 +62,10 @@ Everything stays on your machine. There is no account, no server and no database
 
 ## Use it from your agent
 
-The plugin lets Claude Code or Codex search your Library and prepare kits from a session. Its hook reports every Skill, MCP, rule or memory file an agent writes, so the change shows up in your Inbox:
+`rigshelf init` lets your agents search your Library and prepare kits from a session. Claude Code gets the plugin, whose hook reports every Skill, MCP, rule or memory file an agent writes, so the change shows up in your Inbox. Codex, Kiro and Grok CLI get the MCP server. The Claude Code plugin by hand:
 
 ```sh
 claude plugin marketplace add doguyilmaz/rigshelf && claude plugin install rigshelf@rigshelf
-codex plugin marketplace add doguyilmaz/rigshelf && codex plugin add rigshelf@rigshelf
 ```
 
 ## CLI

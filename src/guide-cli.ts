@@ -1,0 +1,246 @@
+import { access, constants } from 'node:fs/promises';
+import {
+  connectIntegration,
+  integrationState,
+  integrations,
+  manualAgents,
+  type Run,
+  recordedIntegrations,
+  refreshIntegration,
+  runCommand,
+} from './core/integrations';
+import { installChannel, replaceBinary, updateCommand } from './core/self-update';
+import type { Store } from './core/store';
+import { checkVersion, newer, updateReminder } from './core/version-check';
+import { VERSION } from './version';
+
+type Status = 'ok' | 'warn' | 'fail' | 'info';
+type Check = { status: Status; title: string; advice?: string };
+
+const color = Boolean(process.stderr.isTTY) && !process.env.NO_COLOR;
+const tint = (code: number, text: string) => (color ? `\x1b[${code}m${text}\x1b[0m` : text);
+const marks: Record<Status, string> = {
+  ok: tint(32, '✔'),
+  warn: tint(33, '⚠'),
+  fail: tint(31, '✖'),
+  info: tint(2, '–'),
+};
+
+function say(line = ''): void {
+  process.stderr.write(`${line}\n`);
+}
+
+function ask(question: string, yes: boolean | undefined): boolean {
+  if (yes) return true;
+  if (!process.stdin.isTTY) return false;
+  return confirm(question);
+}
+
+function printChecks(checks: Check[]): void {
+  for (const check of checks) {
+    say(`${marks[check.status]} ${check.title}`);
+    if (check.advice) say(`  ${tint(2, check.advice)}`);
+  }
+}
+
+export async function doctorChecks(store: Store, run: Run = runCommand): Promise<Check[]> {
+  const checks: Check[] = [];
+  const latest = await checkVersion(store.directory, { force: true });
+  const channel = await installChannel();
+  checks.push(
+    latest && newer(latest)
+      ? {
+          status: 'warn',
+          title: `Rigshelf ${VERSION}; ${latest} is available`,
+          advice: `Run: ${updateCommand(channel)}`,
+        }
+      : {
+          status: latest ? 'ok' : 'info',
+          title: `Rigshelf ${VERSION}${latest ? ' is the latest release' : ' (could not reach GitHub)'}`,
+        },
+  );
+  const writable = await access(store.directory, constants.W_OK).then(
+    () => true,
+    () => false,
+  );
+  checks.push(
+    writable
+      ? { status: 'ok', title: `Library at ${store.directory}` }
+      : {
+          status: 'fail',
+          title: `Library at ${store.directory} is not writable`,
+          advice: 'Fix the folder permissions or set RIGSHELF_DATA_DIR.',
+        },
+  );
+  const items = store.entries().length;
+  const projects = store.projects().length;
+  checks.push(
+    items
+      ? { status: 'ok', title: `${items} items across ${projects} projects` }
+      : {
+          status: 'warn',
+          title: 'The library is empty',
+          advice: 'Run: rigshelf scan',
+        },
+  );
+  if (!Bun.which('rigshelf'))
+    checks.push({
+      status: 'warn',
+      title: '`rigshelf` is not on PATH',
+      advice: 'Agents start `rigshelf mcp`. Install with: brew install doguyilmaz/tap/rigshelf',
+    });
+  for (const integration of integrations) {
+    const state = await integrationState(integration, run);
+    if (state === 'no-cli')
+      checks.push({ status: 'info', title: `${integration.label}: not installed` });
+    else if (state === 'connected')
+      checks.push({
+        status: 'ok',
+        title: `${integration.label}: ${integration.provides} connected`,
+      });
+    else
+      checks.push({
+        status: 'warn',
+        title: `${integration.label}: not connected`,
+        advice: `Run: rigshelf init --agents ${integration.agent}`,
+      });
+  }
+  for (const agent of manualAgents)
+    if (Bun.which(agent.command))
+      checks.push({
+        status: 'info',
+        title: `${agent.label}: add the MCP server by hand`,
+        advice: `Run: rigshelf connection --agents ${agent.agent}`,
+      });
+  return checks;
+}
+
+export async function runDoctor(store: Store, json: boolean): Promise<unknown> {
+  const checks = await doctorChecks(store);
+  const summary = {
+    version: VERSION,
+    dataDirectory: store.directory,
+    runtime: Bun.version,
+    entries: store.entries().length,
+    projects: store.projects().length,
+    roots: store.settings().roots,
+    persistence: 'plain files / format 1',
+    privacy: 'Local only; no sessions or token stores collected',
+    writeMode: 'Project plans with backups and conflict checks',
+    checks,
+  };
+  if (json) return summary;
+  printChecks(checks);
+  if (checks.some((check) => check.status === 'fail')) process.exitCode = 1;
+  return undefined;
+}
+
+export async function runInit(
+  store: Store,
+  options: { agents?: string; yes?: boolean },
+  run: Run = runCommand,
+): Promise<void> {
+  const wanted = options.agents?.split(',').map((agent) => agent.trim());
+  const known = [...integrations, ...manualAgents].map((item) => item.agent);
+  const unknown = wanted?.filter((agent) => !known.includes(agent));
+  if (unknown?.length)
+    throw new Error(`Unknown agent: ${unknown.join(', ')}. Choose from ${known.join(', ')}.`);
+  const chosen = integrations.filter(
+    (integration) => !wanted || wanted.includes(integration.agent),
+  );
+  if (!Bun.which('rigshelf'))
+    say(
+      `${marks.warn} \`rigshelf\` is not on PATH, so agents cannot start it. Install it first: brew install doguyilmaz/tap/rigshelf`,
+    );
+  let changed = 0;
+  for (const integration of chosen) {
+    const state = await integrationState(integration, run);
+    if (state === 'no-cli') {
+      if (wanted)
+        say(`${marks.info} ${integration.label}: \`${integration.command}\` is not installed`);
+      continue;
+    }
+    if (state === 'connected') {
+      store.put('integration', { id: integration.agent, registeredAt: new Date().toISOString() });
+      say(`${marks.ok} ${integration.label}: already connected`);
+      continue;
+    }
+    if (!ask(`Connect ${integration.label} (${integration.provides})?`, options.yes)) {
+      say(
+        `${marks.info} ${integration.label}: skipped${process.stdin.isTTY ? '' : ' (add --yes)'}`,
+      );
+      continue;
+    }
+    try {
+      await connectIntegration(store, integration, run);
+      changed++;
+      say(`${marks.ok} ${integration.label}: ${integration.provides} connected`);
+    } catch (error) {
+      say(`${marks.fail} ${error instanceof Error ? error.message : 'Connection failed'}`);
+      process.exitCode = 1;
+    }
+  }
+  for (const agent of manualAgents)
+    if (Bun.which(agent.command) && (!wanted || wanted.includes(agent.agent)))
+      say(`${marks.info} ${agent.label}: rigshelf connection --agents ${agent.agent}`);
+  say();
+  if (!store.entries().length) say('Next: rigshelf scan, then rigshelf ui');
+  else say(`Next: rigshelf ui${changed ? ' (restart connected agents to load Rigshelf)' : ''}`);
+}
+
+export async function runUpdate(
+  store: Store,
+  options: { yes?: boolean },
+  run: Run = runCommand,
+): Promise<void> {
+  const latest = await checkVersion(store.directory, { force: true });
+  const channel = await installChannel();
+  if (!latest) say(`${marks.warn} Could not reach GitHub to check for a new release`);
+  else if (!newer(latest)) say(`${marks.ok} Rigshelf ${VERSION} is the latest release`);
+  else if (channel !== 'binary')
+    say(`${marks.warn} Rigshelf ${latest} is available. Run: ${updateCommand(channel)}`);
+  else if (ask(`Update Rigshelf ${VERSION} to ${latest}?`, options.yes)) {
+    const path = await replaceBinary(latest);
+    say(`${marks.ok} Updated ${path} to ${latest} (checksum verified)`);
+  } else say(`${marks.info} Rigshelf ${latest} is available; run rigshelf update --yes`);
+
+  const recorded = new Set(recordedIntegrations(store).map((record) => record.id));
+  if (!recorded.size) {
+    say(`${marks.info} No agents connected by Rigshelf yet. Run: rigshelf init`);
+    return;
+  }
+  for (const integration of integrations.filter((item) => recorded.has(item.agent))) {
+    const state = await integrationState(integration, run);
+    try {
+      if (state === 'no-cli') say(`${marks.info} ${integration.label}: CLI no longer installed`);
+      else if (state === 'missing') {
+        await connectIntegration(store, integration, run);
+        say(`${marks.ok} ${integration.label}: restored the ${integration.provides}`);
+      } else {
+        const refreshed = await refreshIntegration(integration, run);
+        say(`${marks.ok} ${integration.label}: ${refreshed.length ? 'refreshed' : 'connected'}`);
+      }
+    } catch (error) {
+      say(`${marks.fail} ${error instanceof Error ? error.message : 'Repair failed'}`);
+      process.exitCode = 1;
+    }
+  }
+}
+
+/** A short status before the workbench opens in a terminal; stderr only, no network wait. */
+export async function greet(store: Store): Promise<void> {
+  const latest = await updateReminder(store.directory);
+  say(
+    tint(
+      2,
+      `Rigshelf ${VERSION} · ${store.entries().length} items · ${store.projects().length} projects`,
+    ),
+  );
+  if (latest)
+    say(
+      `${marks.warn} Rigshelf ${latest} is available. Run: ${updateCommand(await installChannel())}`,
+    );
+  if (!recordedIntegrations(store).length)
+    say(`${marks.info} Connect your agents to Rigshelf: rigshelf init`);
+  void checkVersion(store.directory);
+}

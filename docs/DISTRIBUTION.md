@@ -13,12 +13,27 @@ Without installing: `bunx @doguyilmaz/rigshelf ui` (requires [Bun](https://bun.s
 
 Prebuilt executables for macOS, Linux and Windows are attached to each [GitHub release](https://github.com/doguyilmaz/rigshelf/releases) with `checksums.txt`. The macOS binaries are signed and notarized.
 
-To use your Library from Claude Code or Codex, add the plugin; it connects the catalog MCP server and adds the integration Skill:
+## Connect your agents
+
+```sh
+rigshelf init
+```
+
+`init` connects each agent it finds through that agent's own CLI and asks before each one (`--yes` skips the questions, `--agents claude,codex` picks agents). Claude Code gets the plugin, which brings the MCP server, the integration Skill and change reports. Codex, Kiro and Grok CLI get the MCP server. For OpenCode and Antigravity, `rigshelf connection --agents opencode` prints the settings to add.
+
+The Claude Code plugin by hand:
 
 ```sh
 claude plugin marketplace add doguyilmaz/rigshelf && claude plugin install rigshelf@rigshelf
-codex plugin marketplace add doguyilmaz/rigshelf && codex plugin add rigshelf@rigshelf
 ```
+
+## Update
+
+`rigshelf update` checks for a new release, then repairs the agent connections `init` made: it restores a removed one and refreshes the Claude Code plugin. A standalone executable replaces itself after checking the download against the release's `checksums.txt` and running it once. Homebrew, package manager and `bunx` installs print the command to run instead.
+
+`rigshelf doctor` lists what works and what to fix: the version, the Library folder and each agent's connection. It prints JSON when its output is not a terminal or with `--json`.
+
+Rigshelf asks GitHub for the latest version number at most once a day and shows a reminder when you start it in a terminal. Nothing else is sent. `RIGSHELF_NO_UPDATE_CHECK=1` turns the check off.
 
 ## Run
 

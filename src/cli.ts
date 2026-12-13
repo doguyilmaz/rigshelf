@@ -33,6 +33,7 @@ import { addSource } from './core/source-library';
 import { Store } from './core/store';
 import { checkSource, discoverSourceSkills, importUpstreamSkill } from './core/upstream';
 import { checkProject, watchProject } from './core/watch';
+import { greet, runDoctor, runInit, runUpdate } from './guide-cli';
 import { machineHelp, openRemoteWorkbench, runMachineCommand } from './machine-cli';
 import { serveMcp } from './mcp';
 import { serveProxy } from './mcp-proxy';
@@ -61,23 +62,44 @@ function runUpdates<A>(
   );
 }
 
-const help = `Rigshelf · Project setup for coding agents
+const help = `Rigshelf · One library for your coding agents
 
+Start
+  rigshelf                                      Show status, then open the workbench
+  rigshelf init [--agents claude,codex] [--yes] Connect your agents to Rigshelf
+  rigshelf update [--yes]                       Update Rigshelf and repair connected agents
+  rigshelf doctor [--json]                      Check the install, library and agents
   rigshelf ui [ssh-alias] [--port 47471] [--reset-access]
                                                 Open the workbench; with an SSH alias, that machine's
                                                 workbench here through an SSH tunnel
+
+Library
   rigshelf scan [--root /path] [--no-global]     Import actual local files; no project edits
-  rigshelf project-scan /project                 Scan a single project folder without global state
-  rigshelf projects [query]                      List inventoried projects
-  rigshelf project-files <project-id>            List inventoried AI files for a project
-  rigshelf project-document <project-id> <path>  Read one inventoried project AI document
+  rigshelf catalog [query]                      Search installed library metadata
+  rigshelf find "public technology terms"      Search skills.sh; suggestions only
+  rigshelf add-source "URL / owner/repo / command" Research and register a source
+  rigshelf sources                             List saved sources and evidence
+  rigshelf check-source <source-id>             Check reachability / upstream commit
+  rigshelf source-skills <source-id>            Discover upstream SKILL.md paths
+  rigshelf import-skill <source-id> <path>      Snapshot one skill without running scripts
+  rigshelf import-local /skill-folder          Snapshot SKILL.md and supporting files
+  rigshelf trust / untrust <entry-id>           Allow or revoke this snapshot in --auto mode
+  rigshelf archive / restore <entry-id>         Manage library visibility
+  rigshelf export <file.json[.gz]>              Portable library, presets and rules
+  rigshelf import <file.json[.gz]> [--apply]    Preview import; --apply writes library only
+
+Skill updates
   rigshelf updates [project-id]                  List installed Skill update status
   rigshelf update-check [source-id]              Check upstream sources for new revisions
   rigshelf update-diff <installed-path>          Compare an installed Skill folder with upstream
   rigshelf update-apply <installed-path> [--force]  Update installed Skill folder(s)
   rigshelf update-undo <receipt-id>              Restore files from an update receipt
-  rigshelf report <path> [--action added]        Tell the workbench an agent changed an AI asset
-  rigshelf catalog [query]                      Search installed library metadata
+
+Projects
+  rigshelf projects [query]                      List inventoried projects
+  rigshelf project-scan /project                 Scan a single project folder without global state
+  rigshelf project-files <project-id>            List inventoried AI files for a project
+  rigshelf project-document <project-id> <path>  Read one inventoried project AI document
   rigshelf detect /project [--requirements text] Suggest a focused kit
   rigshelf setup /project --preset expo [--agents claude,codex] [--apply]
   rigshelf plan /project [--entries id,id] [--agents claude,codex] [--preset expo]
@@ -87,33 +109,56 @@ const help = `Rigshelf · Project setup for coding agents
   rigshelf diff <plan-id> [--file relative/path] Bounded, masked file preview
   rigshelf recover <plan-id>                    Recover a verified interrupted write
   rigshelf rollback <plan-id>                   Restore the pre-setup files
-  rigshelf sources                             List saved sources and evidence
-  rigshelf check-source <source-id>             Check reachability / upstream commit
-  rigshelf source-skills <source-id>            Discover upstream SKILL.md paths
-  rigshelf import-skill <source-id> <path>      Snapshot one skill without running scripts
-  rigshelf import-local /skill-folder          Snapshot SKILL.md and supporting files
-  rigshelf trust <entry-id>                     Allow this exact clean snapshot in --auto mode
-  rigshelf untrust <entry-id>                   Revoke automatic snapshot installation
   rigshelf automation /project on|off          Approve or revoke project automation
   rigshelf check-project /project [--auto]      Dependency-triggered recommendations
   rigshelf watch /project [--auto]              Debounced manifest watcher; Ctrl-C to stop
-  rigshelf find "public technology terms"      Search skills.sh; suggestions only
-  rigshelf add-source "URL / owner/repo / command" Research and register a source
   rigshelf presets / rules                     List editable presets or directives
   rigshelf save-preset / save-rule <file.json>  Save an editable library definition
     --create-only preserves existing IDs; --expect previous.json checks an update before saving.
-  rigshelf archive / restore <entry-id>         Manage library visibility
-  rigshelf export <file.json[.gz]>                   Portable library, presets and rules
-  rigshelf import <file.json[.gz]> [--apply]         Preview import; --apply writes library only
-  rigshelf mcp [--write] [--root /project]      Stdio MCP; read/plan tools by default
-  rigshelf doctor                              Show local paths and provider capabilities
-  rigshelf --version                           Show the installed version
-  rigshelf connection --agents codex [--write --root /project]  Render MCP connection settings
 
-RIGSHELF_DATA_DIR overrides private storage.
+Agents
+  rigshelf mcp [--write] [--root /project]      Stdio MCP; read/plan tools by default
+  rigshelf connection --agents codex [--write --root /project]  Render MCP connection settings
+  rigshelf report <path> [--action added]        Tell the workbench an agent changed an AI asset
+  rigshelf --version                           Show the installed version
+
+RIGSHELF_DATA_DIR overrides private storage. RIGSHELF_NO_UPDATE_CHECK=1 turns off the daily
+release check, which asks GitHub for the latest version number and sends nothing.
 The default port advances when occupied. Explicit --port never moves.
 Access survives restarts. --reset-access invalidates old URLs for the next server start.
 ${machineHelp}${backupHelp}`;
+
+const commands = [
+  ...new Set(
+    [...help.matchAll(/rigshelf ([a-z][a-z-]*)(?: \/ ([a-z][a-z-]*))?/g)].flatMap((match) =>
+      match.slice(1).filter((name): name is string => Boolean(name)),
+    ),
+  ),
+];
+
+function distance(left: string, right: string): number {
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let row = 1; row <= left.length; row++) {
+    const current = [row];
+    for (let column = 1; column <= right.length; column++)
+      current[column] = Math.min(
+        (previous[column] ?? 0) + 1,
+        (current[column - 1] ?? 0) + 1,
+        (previous[column - 1] ?? 0) + (left[row - 1] === right[column - 1] ? 0 : 1),
+      );
+    previous = current;
+  }
+  return previous[right.length] ?? 0;
+}
+
+function suggestion(command: string): string {
+  const [best] = commands
+    .map((name) => ({ name, cost: distance(command, name) }))
+    .sort((left, right) => left.cost - right.cost);
+  return best && best.cost <= Math.max(1, Math.floor(command.length / 3))
+    ? ` Did you mean \`rigshelf ${best.name}\`?`
+    : '';
+}
 
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
@@ -159,6 +204,7 @@ async function main(): Promise<void> {
       kind: { type: 'string' },
       name: { type: 'string' },
       agent: { type: 'string' },
+      yes: { type: 'boolean', short: 'y' },
     },
   });
   if (values.version) {
@@ -240,6 +286,8 @@ async function main(): Promise<void> {
           (!Number.isInteger(publicPort) || publicPort < 1024 || publicPort > 65535)
         )
           throw new Error('Choose a public port between 1024 and 65535.');
+        if (positionals.length === 0 && process.stdin.isTTY && process.stderr.isTTY)
+          await greet(store);
         const { server, moved } = openWorkbenchServer(
           store,
           values.port === undefined ? undefined : port,
@@ -503,19 +551,17 @@ async function main(): Promise<void> {
         persistent = true;
         break;
       case 'doctor':
-        result = {
-          dataDirectory: store.directory,
-          runtime: Bun.version,
-          entries: store.entries().length,
-          projects: store.projects().length,
-          roots: store.settings().roots,
-          persistence: 'plain files / format 1',
-          privacy: 'Local only; no sessions or token stores collected',
-          writeMode: 'Project plans with backups and conflict checks',
-        };
+        result = await runDoctor(store, Boolean(values.json) || !process.stdout.isTTY);
+        break;
+      case 'init':
+        await runInit(store, { agents: values.agents, yes: values.yes });
+        break;
+      case 'update':
+      case 'upgrade':
+        await runUpdate(store, { yes: values.yes });
         break;
       default:
-        throw new Error(`Unknown command: ${command}. Run rigshelf --help.`);
+        throw new Error(`Unknown command: ${command}.${suggestion(command)} Run rigshelf --help.`);
     }
     if (result !== undefined) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } finally {
