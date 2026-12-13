@@ -147,7 +147,7 @@ export function Sidebar({
           <ArrowUpCircle size={15} aria-hidden />
           <span>
             {t('Rigshelf {{version}} is available', { version: release.data.latest })}
-            <code>{release.data.command}</code>
+            <code title={release.data.command}>{release.data.command}</code>
           </span>
         </a>
       )}

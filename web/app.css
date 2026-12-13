@@ -168,6 +168,9 @@ body {
   margin-top: 1px;
   color: var(--accent);
 }
+.rs-release span {
+  min-width: 0;
+}
 .rs-release code {
   display: block;
   overflow: hidden;

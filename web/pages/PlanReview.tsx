@@ -21,12 +21,21 @@ const agentOf = (path: string) => {
   return root.startsWith('.') ? clientLabel(root.slice(1)) : root;
 };
 
+/** Project-root files that only one agent reads; `AGENTS.md` and the kit manifest stay shared. */
+const agentRootFiles: Record<string, string> = {
+  'CLAUDE.md': 'claude',
+  '.mcp.json': 'claude',
+  'GEMINI.md': 'gemini',
+  'opencode.json': 'opencode',
+};
+
 /** File counts per agent folder; files outside agent folders count as shared. */
 function agentTotals(changes: PlanView['changes']) {
   const totals = new Map<string, number>();
   for (const { path } of changes) {
     const root = path.split('/')[0] ?? '';
-    const agent = path.includes('/') ? agentOf(path) : root;
+    const owner = agentRootFiles[path];
+    const agent = owner ? clientLabel(owner) : path.includes('/') ? agentOf(path) : root;
     const label = agent === root || agent === root.slice(1) ? t('Shared files') : agent;
     totals.set(label, (totals.get(label) ?? 0) + 1);
   }
