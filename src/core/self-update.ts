@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { chmod, mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { readBounded } from './bounded-read';
 
 export type Channel = 'brew' | 'system' | 'windows' | 'npm' | 'binary' | 'source';
 
@@ -51,11 +52,10 @@ async function download(fetcher: typeof fetch, url: string): Promise<Uint8Array>
     signal: AbortSignal.timeout(120_000),
   });
   if (!response.ok) throw new Error(`Download failed (${response.status}): ${url}`);
-  const size = Number(response.headers.get('content-length') ?? 0);
-  if (size > MAX_DOWNLOAD_BYTES) throw new Error(`Download is unexpectedly large: ${url}`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length > MAX_DOWNLOAD_BYTES) throw new Error(`Download is unexpectedly large: ${url}`);
-  return bytes;
+  const tooLarge = () => new Error(`Download is unexpectedly large: ${url}`);
+  if (Number(response.headers.get('content-length') ?? 0) > MAX_DOWNLOAD_BYTES) throw tooLarge();
+  if (!response.body) throw new Error(`Download was empty: ${url}`);
+  return new Uint8Array(await readBounded(response.body, MAX_DOWNLOAD_BYTES, tooLarge));
 }
 
 export function expectedChecksum(listing: string, asset: string): string {
