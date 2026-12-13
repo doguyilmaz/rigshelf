@@ -1852,5 +1852,7 @@
   "Leave out of setups": "Leave out of setups",
   "Global, in your agent’s user folder": "Global, in your agent’s user folder",
   "Edited copies, not updated automatically": "Edited copies, not updated automatically",
-  "Conversations": "Conversations"
+  "Conversations": "Conversations",
+  "Installed {{name}} in 1 folder.": "Installed {{name}} in 1 folder.",
+  "A different copy already exists in 1 folder. Replace it?": "A different copy already exists in 1 folder. Replace it?"
 }

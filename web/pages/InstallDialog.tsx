@@ -56,10 +56,12 @@ export function InstallDialog({
       if (!value.conflicts.length) {
         notify(
           value.written.length
-            ? t('Installed {{name}} in {{count}} folders.', {
-                name: asset.name,
-                count: value.written.length,
-              })
+            ? value.written.length === 1
+              ? t('Installed {{name}} in 1 folder.', { name: asset.name })
+              : t('Installed {{name}} in {{count}} folders.', {
+                  name: asset.name,
+                  count: value.written.length,
+                })
             : t('{{name}} is already installed there.', { name: asset.name }),
         );
         onClose();
@@ -135,9 +137,11 @@ export function InstallDialog({
       {result?.conflicts.length ? (
         <div className="rs-attention" role="alert">
           <span>
-            {t('A different copy already exists in {{count}} folders. Replace it?', {
-              count: result.conflicts.length,
-            })}
+            {result.conflicts.length === 1
+              ? t('A different copy already exists in 1 folder. Replace it?')
+              : t('A different copy already exists in {{count}} folders. Replace it?', {
+                  count: result.conflicts.length,
+                })}
           </span>
           <Button
             variant="secondary"
