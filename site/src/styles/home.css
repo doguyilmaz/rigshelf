@@ -17,6 +17,19 @@
   color: var(--muted);
   text-wrap: balance;
 }
+.shelf-echo {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  mask-image: linear-gradient(
+    to right,
+    black max(0%, 50% - 380px),
+    transparent calc(50% - 110px),
+    transparent calc(50% + 110px),
+    black min(100%, 50% + 380px)
+  );
+}
 .shelf {
   position: relative;
   width: 244px;
@@ -54,7 +67,6 @@
     inset 0 0 0 1px #28140015,
     inset 0 2px 1px #fff6,
     0 2px 3px #0002;
-  transition: translate 350ms var(--ease-out);
 }
 .shelf span:nth-child(2) {
   --cover: #cee1fe;
@@ -96,9 +108,17 @@
   height: 19px;
   margin: 11px auto;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .shelf span {
+    transition: translate 250ms var(--ease-out);
+  }
   .shelf span:hover {
-    translate: 0 -5px;
+    translate: 0 -3px;
+  }
+  .task-list a:hover svg,
+  .text-link:hover svg,
+  .button:hover svg {
+    transform: translateX(3px);
   }
 }
 .actions,
@@ -176,9 +196,6 @@
 }
 .screen picture {
   grid-area: 1 / 1;
-  transition:
-    opacity 220ms var(--ease-out),
-    visibility 220ms;
 }
 .screen img {
   display: block;
@@ -186,20 +203,43 @@
   height: auto;
   aspect-ratio: 1280 / 820;
 }
-.workbench:has([value="library"]:checked) .inbox,
-.workbench:has([value="inbox"]:checked) .library {
+.workbench:has([value="library"]:checked) .inbox {
   opacity: 0;
   visibility: hidden;
 }
-@media (prefers-reduced-motion: reduce) {
-  .shelf span:hover {
-    translate: none;
+.workbench:has([value="inbox"]:checked) .library {
+  visibility: hidden;
+}
+@keyframes section-entry {
+  from {
+    opacity: 0.65;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screen picture {
+    transition:
+      opacity 220ms ease,
+      visibility 220ms;
+  }
+  .task-list svg,
+  .text-link svg,
+  .button svg,
+  .faq svg {
+    transition: transform 220ms var(--ease-out);
+  }
+  @supports (animation-timeline: view()) {
+    .feature {
+      animation: section-entry auto ease backwards;
+      animation-timeline: view(block 0 var(--section-padding));
+      animation-range: entry 0% entry 160px;
+    }
   }
 }
 .feature {
+  --section-padding: clamp(56px, 7vw, 92px);
   max-width: 1040px;
   margin: auto;
-  padding: clamp(56px, 7vw, 92px) 0;
+  padding: var(--section-padding) 0;
   display: grid;
   grid-template-columns: 2fr 3fr;
   gap: 10%;
@@ -236,12 +276,6 @@
   justify-content: space-between;
   gap: 14px;
 }
-.task-list svg {
-  transition: transform 220ms var(--ease-out);
-}
-.task-list a:hover svg {
-  transform: translateX(4px);
-}
 .agents {
   list-style: none;
   padding: 0;
@@ -276,9 +310,6 @@
 .faq code {
   font-size: 0.86em;
 }
-.faq svg {
-  transition: transform 220ms var(--ease-out);
-}
 .faq [open] svg {
   transform: rotate(45deg);
 }
@@ -295,7 +326,8 @@
   .hero {
     padding-bottom: 38px;
   }
-  .shelf {
+  .shelf,
+  .shelf-echo {
     zoom: 0.86;
   }
   .hero h1 {

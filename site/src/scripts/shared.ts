@@ -22,7 +22,11 @@ function applyTheme(theme: string) {
 applyTheme(document.documentElement.dataset.theme ?? 'system');
 for (const input of themes) {
   input.addEventListener('change', () => {
-    applyTheme(input.value);
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.startViewTransition(() => applyTheme(input.value));
+    } else {
+      applyTheme(input.value);
+    }
     try {
       localStorage.setItem(themeKey, input.value);
     } catch {

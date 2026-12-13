@@ -49,15 +49,24 @@ fieldset {
   font: inherit;
   min-width: 0;
 }
-button,
-a,
-summary,
-label {
-  transition:
-    color 160ms var(--ease-out),
-    background-color 160ms var(--ease-out),
-    border-color 160ms var(--ease-out),
-    box-shadow 160ms var(--ease-out);
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  a,
+  summary,
+  label,
+  .search-field {
+    outline-color: transparent;
+    transition-property:
+      color, background-color, border-color, box-shadow, outline-color, text-decoration-color, scale;
+    transition-duration: 160ms;
+    transition-timing-function: var(--ease-out);
+  }
+  :is(button, .button, .theme-switch label, .workbench label, .nav-disclosure summary):active {
+    scale: 0.98;
+  }
+  :root:active-view-transition body * {
+    transition-duration: 0s;
+  }
 }
 code,
 pre,
@@ -180,14 +189,20 @@ button[hidden] {
   line-height: 44px;
   gap: 3px;
 }
+.desktop-nav a,
+.site-footer nav a,
+.nav-disclosure a,
+.text-link {
+  text-decoration: underline transparent;
+  text-underline-offset: 4px;
+}
 .desktop-nav a:hover,
 .desktop-nav [aria-current],
-.site-footer a:hover,
+.site-footer nav a:hover,
 .nav-disclosure a:hover,
 .text-link:hover {
   color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  text-decoration-color: currentColor;
 }
 .desktop-nav svg {
   width: 14px;
@@ -389,11 +404,6 @@ summary::-webkit-details-marker {
   .search-trigger,
   .theme-switch {
     display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  :root body * {
-    transition-duration: 0s;
   }
 }
 .search-dialog {
