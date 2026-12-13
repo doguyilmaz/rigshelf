@@ -142,9 +142,10 @@ export async function restoreRemovedDirectories(plan: Plan): Promise<string[]> {
       throw new Error(`Cannot restore ${folder.path}: its parent folder is missing or linked.`);
     await mkdir(target, { mode: folder.mode });
     created.push(folder.path);
+    if (process.platform === 'win32') continue;
     const handle = await open(
       target,
-      constants.O_RDONLY | (constants.O_DIRECTORY ?? 0) | (constants.O_NOFOLLOW ?? 0),
+      constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
     );
     try {
       await handle.chmod(folder.mode);
