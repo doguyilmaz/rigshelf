@@ -219,13 +219,20 @@ export async function runUpdate(
     }
   } else say(`${marks.info} Rigshelf ${latest} is available; run rigshelf update --yes`);
 
-  const recorded = new Map(recordedIntegrations(store).map((record) => [record.id, record]));
-  if (!recorded.size) {
+  const records = recordedIntegrations(store).filter((record) => record.agent);
+  if (!records.length) {
     say(`${marks.info} No agents connected by Rigshelf yet. Run: rigshelf init`);
     return;
   }
-  for (const integration of integrations.filter((item) => recorded.has(item.agent))) {
-    if (recorded.get(integration.agent)?.scope !== integrationScope(integration)) {
+  for (const integration of integrations.filter((item) =>
+    records.some((record) => record.agent === item.agent),
+  )) {
+    if (
+      !records.some(
+        (record) =>
+          record.agent === integration.agent && record.scope === integrationScope(integration),
+      )
+    ) {
       say(
         `${marks.info} ${integration.label}: connected from another account or config folder; run rigshelf init here to manage it`,
       );

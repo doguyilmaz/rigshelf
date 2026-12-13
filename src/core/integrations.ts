@@ -1,12 +1,13 @@
 import { cliLauncher } from '../services/ai/cli';
 import { brand } from './brand';
+import { hash } from './safety';
 import type { Store } from './store';
 
 export type Run = (argv: string[]) => Promise<{ code: number; stdout: string }>;
 /** `unknown`: the agent CLI answered, but not in a way that proves Rigshelf is absent. */
 export type IntegrationState = 'connected' | 'missing' | 'unknown' | 'no-cli';
 /** `scope` names the CLI and config folder the connection was made in. */
-export type IntegrationRecord = { id: string; registeredAt: string; scope: string };
+export type IntegrationRecord = { id: string; agent: string; registeredAt: string; scope: string };
 
 type Integration = {
   agent: string;
@@ -46,11 +47,13 @@ function listsName(
 ): boolean | undefined {
   const list = parsed(output);
   if (!Array.isArray(list)) return undefined;
-  return list.some((item) => {
-    if (!item || typeof item !== 'object') return false;
-    const record = item as Record<string, unknown>;
-    return record[key] === value && record.enabled !== false && extra(record);
-  });
+  const matches = list.filter(
+    (item): item is Record<string, unknown> =>
+      Boolean(item) && typeof item === 'object' && (item as Record<string, unknown>)[key] === value,
+  );
+  // A disabled entry was turned off on purpose; report it as unreadable so nothing rewrites it.
+  if (matches.some((record) => record.enabled === false)) return undefined;
+  return matches.some(extra);
 }
 
 export const integrations: Integration[] = [
@@ -197,10 +200,12 @@ export async function connectIntegration(
     throw new Error(
       `${integration.label}: the CLI finished, but Rigshelf is not listed afterwards.`,
     );
+  const scope = integrationScope(integration);
   store.put<IntegrationRecord>('integration', {
-    id: integration.agent,
+    id: `${integration.agent}-${hash(scope).slice(0, 12)}`,
+    agent: integration.agent,
     registeredAt: new Date().toISOString(),
-    scope: integrationScope(integration),
+    scope,
   });
   return ran;
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { lstat, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { VERSION } from '../version';
@@ -43,12 +44,14 @@ async function cached(directory: string): Promise<VersionCache | undefined> {
 
 /** Replaces the cache file itself, never a file a link points to. */
 async function remember(directory: string, value: VersionCache): Promise<void> {
-  const temporary = join(directory, `${CACHE}.${process.pid}.${Date.now()}.tmp`);
+  const temporary = join(directory, `${CACHE}.${randomUUID()}.tmp`);
+  let created = false;
   try {
     await writeFile(temporary, JSON.stringify(value), { flag: 'wx', mode: 0o600 });
+    created = true;
     await rename(temporary, join(directory, CACHE));
   } catch {
-    await rm(temporary, { force: true });
+    if (created) await rm(temporary, { force: true });
   }
 }
 

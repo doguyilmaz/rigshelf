@@ -243,7 +243,7 @@ test('reads whether an agent already has Rigshelf', async () => {
     code: 0,
     stdout: JSON.stringify([{ name: 'rigshelf', enabled: false }]),
   });
-  expect(await integrationState(codex, disabled, present)).toBe('missing');
+  expect(await integrationState(codex, disabled, present)).toBe('unknown');
 });
 
 test('a failed marketplace step stops unless the Rigshelf marketplace is already there', async () => {
@@ -277,8 +277,8 @@ test('connects through the agent CLI and records only what it connected', async 
     'plugin install rigshelf@rigshelf',
     'plugin list --json',
   ]);
-  expect(recordedIntegrations(data.store).map((record) => record.id)).toEqual(['claude']);
+  expect(recordedIntegrations(data.store).map((record) => record.agent)).toEqual(['claude']);
   const failing = fakeAgent(new Set(), new Set(['mcp add']));
   await expect(connectIntegration(data.store, codex, failing.run)).rejects.toThrow('failed');
-  expect(recordedIntegrations(data.store).map((record) => record.id)).toEqual(['claude']);
+  expect(recordedIntegrations(data.store).map((record) => record.agent)).toEqual(['claude']);
 });

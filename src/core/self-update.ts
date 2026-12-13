@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
 import { chmod, mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 export type Channel = 'brew' | 'system' | 'windows' | 'npm' | 'binary' | 'source';
 
 const RELEASES = 'https://github.com/doguyilmaz/rigshelf/releases';
 const DOWNLOADS = `${RELEASES}/download`;
 const PROBE_TIMEOUT_MS = 15_000;
+const MAX_DOWNLOAD_BYTES = 256 * 1024 * 1024;
+const MAX_BINARY_BYTES = 512 * 1024 * 1024;
 
 export async function installChannel(
   main = Bun.main,
@@ -48,7 +51,11 @@ async function download(fetcher: typeof fetch, url: string): Promise<Uint8Array>
     signal: AbortSignal.timeout(120_000),
   });
   if (!response.ok) throw new Error(`Download failed (${response.status}): ${url}`);
-  return new Uint8Array(await response.arrayBuffer());
+  const size = Number(response.headers.get('content-length') ?? 0);
+  if (size > MAX_DOWNLOAD_BYTES) throw new Error(`Download is unexpectedly large: ${url}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length > MAX_DOWNLOAD_BYTES) throw new Error(`Download is unexpectedly large: ${url}`);
+  return bytes;
 }
 
 export function expectedChecksum(listing: string, asset: string): string {
@@ -70,7 +77,7 @@ function field(header: Uint8Array, start: number, length: number): string {
  * file; links, folders and anything else are refused rather than unpacked.
  */
 export function binaryFromArchive(archive: Uint8Array): Uint8Array {
-  const tar = Bun.gunzipSync(new Uint8Array(archive));
+  const tar = gunzipSync(archive, { maxOutputLength: MAX_BINARY_BYTES });
   let found: Uint8Array | undefined;
   let offset = 0;
   while (offset + 512 <= tar.length) {
@@ -98,19 +105,23 @@ async function reportedVersion(candidate: string): Promise<string> {
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'ignore',
-    timeout: PROBE_TIMEOUT_MS,
   });
-  const reader = probe.stdout.getReader();
-  let output = '';
-  while (output.length < 200) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    output += new TextDecoder().decode(value);
+  const deadline = setTimeout(() => probe.kill('SIGKILL'), PROBE_TIMEOUT_MS);
+  try {
+    const reader = probe.stdout.getReader();
+    let output = '';
+    while (output.length < 200) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      output += new TextDecoder().decode(value);
+    }
+    if (output.length >= 200) probe.kill('SIGKILL');
+    reader.releaseLock();
+    const code = await probe.exited;
+    return code === 0 && output.length < 200 ? output.trim() : `exit ${code}`;
+  } finally {
+    clearTimeout(deadline);
   }
-  reader.releaseLock();
-  probe.kill();
-  const code = await probe.exited;
-  return code === 0 ? output.trim().slice(0, 200) : `exit ${code}`;
 }
 
 /**
