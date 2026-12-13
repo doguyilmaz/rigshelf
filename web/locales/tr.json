@@ -1857,5 +1857,6 @@
   "A different copy already exists in 1 folder. Replace it?": "1 klasörde farklı bir kopya var. Değiştirilsin mi?",
   "Review update": "Güncellemeyi incele",
   "{{provider}} is not set up. Choose another Provider or set it up in Settings.": "{{provider}} kurulu değil. Başka bir Provider seç veya Ayarlar'dan kur.",
-  "In a project, setup also suggests items for its detected dependencies.": "Bir projede kurulum, algılanan bağımlılıklar için ek öğeler de önerir."
+  "Not in your Library yet ({{count}})": "Henüz kütüphanende değil ({{count}})",
+  "This kit suggests these, but setup skips them until they are in your Library.": "Bu kit bunları önerir, ama kütüphanene eklenene kadar kurulum bunları atlar."
 }

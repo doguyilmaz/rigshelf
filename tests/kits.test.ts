@@ -90,3 +90,21 @@ test('initializing built-in kits preserves authored presets and later removals',
   seed(store);
   expect(store.get('preset', 'expo')).toBeUndefined();
 });
+
+test('lists kit rules that match nothing in the Library', async () => {
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  sampleSkill(data.store, 'expo-animations');
+  const runtime = ManagedRuntime.make(Kits.layer.pipe(Layer.provide(Catalog.layer(data.store))));
+  cleanups.push(() => runtime.dispose());
+  const kit = await runtime.runPromise(
+    Kits.use((kits) =>
+      kits.create({ name: 'Motion', description: '', parentId: null, stacks: ['expo'] }),
+    ),
+  );
+  const preset = data.store.get<Preset>('preset', kit.id)!;
+  data.store.put('preset', { ...preset, selectors: ['expo-animations', 'reanimated-gestures'] });
+  expect(await runtime.runPromise(Kits.use((kits) => kits.unmatched(kit.id)))).toEqual([
+    'reanimated-gestures',
+  ]);
+});

@@ -233,6 +233,7 @@ const KitsHandlers = HttpApiBuilder.group(
     return handlers.handleAll({
       list: () => kits.list(),
       items: ({ query }) => kits.items(query.id).pipe(asBadRequest),
+      unmatched: ({ query }) => kits.unmatched(query.id).pipe(asBadRequest),
       pin: ({ payload }) =>
         kits
           .pin(

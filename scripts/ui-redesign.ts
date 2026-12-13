@@ -244,8 +244,11 @@ try {
   await expect(undoRemoval).toBeFocused();
   await undoRemoval.click();
   await expect(removeSkill).toBeVisible();
+  const unmatched = page.locator('.rs-kit-note summary');
+  await expect(unmatched).toContainText(/^Not in your Library yet \(\d+\)$/);
+  await unmatched.click();
   await expect(
-    page.getByText('In a project, setup also suggests items for its detected dependencies.'),
+    page.getByText('This kit suggests these, but setup skips them until they are in your Library.'),
   ).toBeVisible();
   expect(expoPins()).toContain(skill.id);
   await page.getByRole('button', { name: 'Use for a project' }).click();

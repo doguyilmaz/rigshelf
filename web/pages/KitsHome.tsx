@@ -268,6 +268,10 @@ function KitDetail({ kit, onUse }: { kit: KitSummary; onUse: () => void }): Reac
     queryKey: ['kit-items', kit.id],
     queryFn: () => call('GET /api/v2/kit/items', { id: kit.id }),
   });
+  const unmatched = useQuery({
+    queryKey: ['kit-unmatched', kit.id],
+    queryFn: () => call('GET /api/v2/kit/unmatched', { id: kit.id }),
+  });
   const [removed, setRemoved] = useState<KitItem>();
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['kit-items', kit.id] });
@@ -344,9 +348,17 @@ function KitDetail({ kit, onUse }: { kit: KitSummary; onUse: () => void }): Reac
           ))}
         </ul>
       )}
-      <p className="rs-muted rs-kit-note">
-        {t('In a project, setup also suggests items for its detected dependencies.')}
-      </p>
+      {!!unmatched.data?.length && (
+        <details className="rs-kit-note">
+          <summary>
+            {t('Not in your Library yet ({{count}})', { count: unmatched.data.length })}
+          </summary>
+          <p className="rs-muted">
+            {t('This kit suggests these, but setup skips them until they are in your Library.')}
+          </p>
+          <p>{unmatched.data.join(', ')}</p>
+        </details>
+      )}
       {removed && (
         <p className="rs-kit-undo" role="status">
           {t('Removed {{name}} from this kit.', { name: removed.name })}{' '}

@@ -219,6 +219,11 @@ export class KitsGroup extends HttpApiGroup.make('kits').add(
     success: Schema.Array(KitItem),
     error: BadRequest,
   }),
+  HttpApiEndpoint.get('unmatched', '/kit/unmatched', {
+    query: { id: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)) },
+    success: Schema.Array(Schema.String),
+    error: BadRequest,
+  }),
   HttpApiEndpoint.post('pin', '/kit/pin', {
     payload: KitPin,
     success: KitSummary,

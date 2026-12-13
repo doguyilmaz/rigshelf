@@ -3,7 +3,7 @@ export type { KitItem, KitSummary } from '../api/schemas';
 import { Context, Effect, Layer, Schema } from 'effect';
 import type { KitItem, KitSummary } from '../api/schemas';
 import { savePreset } from '../core/definitions';
-import type { Preset, Project } from '../core/model';
+import type { Preset } from '../core/model';
 import { presetChain, recommend } from '../core/recommend';
 import { slug } from '../core/safety';
 import { classifyEntry } from '../core/taxonomy';
@@ -28,6 +28,7 @@ export class Kits extends Context.Service<
   {
     readonly list: () => Effect.Effect<KitSummary[]>;
     readonly items: (id: string) => Effect.Effect<KitItem[], KitError>;
+    readonly unmatched: (id: string) => Effect.Effect<string[], KitError>;
     readonly pin: (
       id: string,
       add: string[],
@@ -65,6 +66,26 @@ export class Kits extends Context.Service<
         const preset = store.get<Preset>('preset', id);
         return preset ? Effect.succeed(preset) : Effect.fail(fail('That kit no longer exists.'));
       };
+      const preview = (preset: Preset, chain: Preset[]) =>
+        Effect.try({
+          try: () =>
+            recommend(
+              store,
+              {
+                id: `kit-preview-${preset.id}`,
+                name: preset.name,
+                path: '/',
+                stacks: [...new Set(chain.flatMap((item) => item.stacks))],
+                dependencies: [],
+                providers: [],
+                documents: [],
+                detectedAt: '',
+                requirements: '',
+              },
+              preset.id,
+            ),
+          catch: () => fail('Could not work out this kit’s contents.'),
+        });
       return Kits.of({
         list: () =>
           Effect.sync(() =>
@@ -78,21 +99,7 @@ export class Kits extends Context.Service<
           const chain = presetChain(store, preset.id);
           const own = new Set(preset.entryIds);
           const inherited = new Set(chain.slice(0, -1).flatMap((item) => item.entryIds));
-          const project: Project = {
-            id: `kit-preview-${preset.id}`,
-            name: preset.name,
-            path: '/',
-            stacks: [...new Set(chain.flatMap((item) => item.stacks))],
-            dependencies: [],
-            providers: [],
-            documents: [],
-            detectedAt: '',
-            requirements: '',
-          };
-          const result = yield* Effect.try({
-            try: () => recommend(store, project, preset.id),
-            catch: () => fail('Could not work out this kit’s contents.'),
-          });
+          const result = yield* preview(preset, chain);
           return result.recommendations
             .filter(
               (item) => item.selected || own.has(item.entry.id) || inherited.has(item.entry.id),
@@ -106,6 +113,11 @@ export class Kits extends Context.Service<
               inherited: inherited.has(item.entry.id) && !own.has(item.entry.id),
               reasons: item.reasons,
             }));
+        }),
+        unmatched: Effect.fn('Kits.unmatched')(function* (id: string) {
+          const preset = yield* load(id);
+          const result = yield* preview(preset, presetChain(store, preset.id));
+          return result.missing;
         }),
         pin: Effect.fn('Kits.pin')(function* (
           id: string,
