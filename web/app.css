@@ -2614,6 +2614,14 @@ body {
     align-items: center;
     justify-content: center;
   }
+  .rs-shell .inline-button {
+    position: relative;
+  }
+  .rs-shell .inline-button::after {
+    content: "";
+    position: absolute;
+    inset: -8px -4px;
+  }
 }
 
 /* Interface-design and better-ui pass. */
