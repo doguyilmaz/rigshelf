@@ -1856,7 +1856,9 @@
   "Installed {{name}} in 1 folder.": "{{name}} için 1 klasöre kurulum yapıldı.",
   "A different copy already exists in 1 folder. Replace it?": "1 klasörde farklı bir kopya var. Değiştirilsin mi?",
   "Review update": "Güncellemeyi incele",
-  "{{provider}} is not set up. Choose another Provider or set it up in Settings.": "{{provider}} kurulu değil. Başka bir Provider seç veya Ayarlar'dan kur.",
   "Not in your Library yet ({{count}})": "Henüz kütüphanende değil ({{count}})",
-  "This kit suggests these, but setup skips them until they are in your Library.": "Bu kit bunları önerir, ama kütüphanene eklenene kadar kurulum bunları atlar."
+  "This kit suggests these, but setup skips them until they are in your Library.": "Bu kit bunları önerir, ama kütüphanene eklenene kadar kurulum bunları atlar.",
+  "{{provider}} needs an API key. Add one in Settings or choose another Provider.": "{{provider}} için API anahtarı gerekiyor. Ayarlar'dan ekle veya başka bir Provider seç.",
+  "{{provider}} did not respond. Start it or choose another Provider.": "{{provider}} yanıt vermedi. Başlat veya başka bir Provider seç.",
+  "Check again": "Tekrar kontrol et"
 }

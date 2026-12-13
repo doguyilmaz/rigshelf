@@ -327,6 +327,13 @@ try {
                     available: false,
                     suggested: [],
                   },
+                  {
+                    id: 'local',
+                    label: 'Local server',
+                    kind: 'api',
+                    available: false,
+                    suggested: [],
+                  },
                 ],
                 preferences: { id: 'main', tasks: {} },
                 keys: {},
@@ -337,11 +344,14 @@ try {
           await page.getByRole('textbox', { name: 'Message', exact: true }).fill(prompt);
           await choose(page, 'Provider', 'Claude Code (not set up)');
           const notReady = page.getByText(
-            'Claude Code is not set up. Choose another Provider or set it up in Settings.',
+            'The selected AI CLI is not installed. Choose another Provider.',
           );
           await expect(notReady).toBeVisible();
           await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
           await expect(page.locator('.rs-starters button').first()).toBeDisabled();
+          await expect(
+            page.getByRole('button', { name: 'Check again', exact: true }),
+          ).toBeEnabled();
           await page.setViewportSize({ width: 390, height: 844 });
           await expect(notReady).toBeVisible();
           await page.evaluate(() => window.scrollTo(0, 0));
@@ -354,6 +364,11 @@ try {
             .locator('.rs-chat')
             .screenshot({ path: join(directory, 'provider-not-set-up-390.png') });
           await page.setViewportSize({ width: 1440, height: 960 });
+          await choose(page, 'Provider', 'Local server (not set up)');
+          await expect(
+            page.getByText('Local server did not respond. Start it or choose another Provider.'),
+          ).toBeVisible();
+          await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
           await choose(page, 'Provider', 'Ollama');
           await expect(notReady).toHaveCount(0);
           await choose(page, 'Model', model);

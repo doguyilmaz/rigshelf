@@ -283,7 +283,9 @@ export function Assistant(props: ShellProps): ReactNode {
     await queryClient.invalidateQueries({ queryKey: ['conversations'] });
   };
   const chosenProvider = providers.data?.providers.find((item) => item.id === choice?.provider);
-  const chosenUnavailable = !!chosenProvider && !chosenProvider.available;
+  const chosenMissing = chosenProvider && !chosenProvider.available ? chosenProvider : undefined;
+  const chosenUnavailable =
+    !!chosenMissing && (chosenMissing.kind === 'cli' || !!chosenMissing.secret);
   const send = async (text = draft, directiveId?: string) => {
     const message = text.trim();
     if (!message || streaming || chosenUnavailable) return;
@@ -523,11 +525,30 @@ export function Assistant(props: ShellProps): ReactNode {
             void send();
           }}
         >
-          {chosenUnavailable && (
+          {chosenMissing && (
             <p className="rs-attention" role="status">
-              {t('{{provider}} is not set up. Choose another Provider or set it up in Settings.', {
-                provider: chosenProvider.label,
-              })}
+              <span>
+                {chosenMissing.kind === 'cli'
+                  ? t('The selected AI CLI is not installed. Choose another Provider.')
+                  : chosenMissing.secret
+                    ? t(
+                        '{{provider}} needs an API key. Add one in Settings or choose another Provider.',
+                        {
+                          provider: chosenMissing.label,
+                        },
+                      )
+                    : t('{{provider}} did not respond. Start it or choose another Provider.', {
+                        provider: chosenMissing.label,
+                      })}
+              </span>
+              <button
+                type="button"
+                className="inline-button"
+                disabled={providers.isFetching}
+                onClick={() => void providers.refetch()}
+              >
+                {t('Check again')}
+              </button>
             </p>
           )}
           {attached.length > 0 && (
