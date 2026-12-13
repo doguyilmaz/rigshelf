@@ -146,6 +146,7 @@ export async function runInit(
   store: Store,
   options: { agents?: string; yes?: boolean },
   run: Run = runCommand,
+  which: (command: string) => string | null = Bun.which,
 ): Promise<void> {
   const wanted = options.agents?.split(',').map((agent) => agent.trim());
   const known = [...integrations, ...manualAgents].map((item) => item.agent);
@@ -161,7 +162,7 @@ export async function runInit(
     );
   let changed = 0;
   for (const integration of chosen) {
-    const state = await integrationState(integration, run);
+    const state = await integrationState(integration, run, which);
     if (state === 'no-cli') {
       if (wanted)
         say(`${marks.info} ${integration.label}: \`${integration.command}\` is not installed`);
@@ -202,6 +203,7 @@ export async function runUpdate(
   store: Store,
   options: { yes?: boolean },
   run: Run = runCommand,
+  which: (command: string) => string | null = Bun.which,
 ): Promise<void> {
   const latest = await checkVersion(store.directory, { force: true });
   const channel = await installChannel();
@@ -238,7 +240,7 @@ export async function runUpdate(
       );
       continue;
     }
-    const state = await integrationState(integration, run);
+    const state = await integrationState(integration, run, which);
     try {
       if (state === 'no-cli') say(`${marks.info} ${integration.label}: CLI no longer installed`);
       else if (state === 'unknown')

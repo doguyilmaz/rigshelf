@@ -20,6 +20,7 @@ import {
   replaceBinary,
 } from '../src/core/self-update';
 import { checkVersion, newer, updateReminder } from '../src/core/version-check';
+import { runInit, runUpdate } from '../src/guide-cli';
 import { fixture } from './helpers';
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -281,4 +282,48 @@ test('connects through the agent CLI and records only what it connected', async 
   const failing = fakeAgent(new Set(), new Set(['mcp add']));
   await expect(connectIntegration(data.store, codex, failing.run)).rejects.toThrow('failed');
   expect(recordedIntegrations(data.store).map((record) => record.agent)).toEqual(['claude']);
+});
+
+test('init and update write only with consent, and update restores only what init connected', async () => {
+  const data = await fixture();
+  cleanup.push(data.cleanup);
+  const saved = process.env.RIGSHELF_NO_UPDATE_CHECK;
+  process.env.RIGSHELF_NO_UPDATE_CHECK = '1';
+  const present = () => '/bin/agent';
+  const adds = (calls: string[][]) => calls.filter((argv) => argv.includes('add')).length;
+  try {
+    const connected = new Set<string>();
+    const agent = fakeAgent(connected);
+    await runInit(data.store, { agents: 'codex' }, agent.run, present);
+    expect(adds(agent.calls)).toBe(0);
+    expect(recordedIntegrations(data.store)).toEqual([]);
+    await runUpdate(data.store, {}, agent.run, present);
+    expect(adds(agent.calls)).toBe(0);
+
+    await runInit(data.store, { agents: 'codex', yes: true }, agent.run, present);
+    expect(connected.has('codex')).toBe(true);
+    expect(recordedIntegrations(data.store).map((record) => record.agent)).toEqual(['codex']);
+
+    connected.delete('codex');
+    const unreadable = fakeAgent(connected, new Set(['mcp list']));
+    await runUpdate(data.store, {}, unreadable.run, present);
+    expect(adds(unreadable.calls)).toBe(0);
+
+    const restore = fakeAgent(connected);
+    await runUpdate(data.store, {}, restore.run, present);
+    expect(adds(restore.calls)).toBe(1);
+    expect(connected.has('codex')).toBe(true);
+
+    const [record] = recordedIntegrations(data.store);
+    if (!record) throw new Error('record missing');
+    data.store.put('integration', { ...record, scope: 'another-account|' });
+    connected.delete('codex');
+    const elsewhere = fakeAgent(connected);
+    await runUpdate(data.store, {}, elsewhere.run, present);
+    expect(adds(elsewhere.calls)).toBe(0);
+  } finally {
+    if (saved === undefined) delete process.env.RIGSHELF_NO_UPDATE_CHECK;
+    else process.env.RIGSHELF_NO_UPDATE_CHECK = saved;
+    process.exitCode = 0;
+  }
 });
