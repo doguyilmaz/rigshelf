@@ -129,10 +129,9 @@ function ProjectDetail({
     name: project.name,
     stacks: project.stacks.join(', '),
   });
-  useDraftGuard(
-    name !== savedClassification.name || stacks !== savedClassification.stacks,
-    t('Project details'),
-  );
+  const classificationChanged =
+    name !== savedClassification.name || stacks !== savedClassification.stacks;
+  useDraftGuard(classificationChanged, t('Project details'));
   const approved = state.approvals?.find((value) => value.id === project.id)?.enabled || false;
   const scanProject = useMutation({
     mutationFn: () => call('POST /api/v2/project-scan', { projectPath: project.path }),
@@ -149,26 +148,26 @@ function ProjectDetail({
     onError: (error) => notify(error.message, true),
   });
   const scanningProject = scanProject.isPending || state.scan.state === 'running';
-  async function save(): Promise<void> {
-    try {
-      await call(
+  const saveClassification = useMutation({
+    mutationFn: (value: { name: string; stacks: string }) =>
+      call(
         'PATCH /api/v2/projects/:id',
         {
-          name,
-          stacks: stacks
+          name: value.name,
+          stacks: value.stacks
             .split(',')
-            .map((value) => value.trim())
+            .map((tag) => tag.trim())
             .filter(Boolean),
         },
         { params: { id: project.id } },
-      );
+      ),
+    onSuccess: async (_, value) => {
       await refresh();
-      setSavedClassification({ name, stacks });
+      setSavedClassification(value);
       notify(t('Project classification saved'));
-    } catch (error) {
-      notify((error as Error).message, true);
-    }
-  }
+    },
+    onError: (error) => notify(error.message, true),
+  });
   return (
     <>
       <div className="project-inspector-nav">
@@ -220,19 +219,40 @@ function ProjectDetail({
               )}
             </Notice>
           )}
-          <div className="editor-form">
+          <form
+            className="editor-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveClassification.mutate({ name, stacks });
+            }}
+          >
             <label>
               {t('Display name')}
-              <input value={name} onChange={(event) => setName(event.target.value)} />
+              <input
+                name="name"
+                autoComplete="off"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
             </label>
             <label>
               {t('Stack tags')}
-              <input value={stacks} onChange={(event) => setStacks(event.target.value)} />
+              <input
+                name="stacks"
+                autoComplete="off"
+                spellCheck={false}
+                value={stacks}
+                onChange={(event) => setStacks(event.target.value)}
+              />
             </label>
-            <Button variant="secondary" onClick={() => void save()}>
-              {t('Save classification')}
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={!classificationChanged || saveClassification.isPending}
+            >
+              {t(saveClassification.isPending ? 'Saving…' : 'Save classification')}
             </Button>
-          </div>
+          </form>
           {!!project.workspaces?.length && (
             <div className="workspace-list">
               <p className="eyebrow">{t('WORKSPACES')}</p>
