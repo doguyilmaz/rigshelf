@@ -168,12 +168,7 @@ function EveryProjectAction({
           </small>
         )}
       </div>
-      <Button
-        variant="secondary"
-        disabled={busy}
-        aria-pressed={pinned}
-        onClick={() => void toggle()}
-      >
+      <Button variant="secondary" disabled={busy} onClick={() => void toggle()}>
         {t(pinned ? 'Remove from every project' : 'Add to every project')}
       </Button>
     </div>

@@ -48,6 +48,7 @@ function KitVersions({
               {member.entryId && (
                 <Button
                   variant="secondary"
+                  aria-description={member.name}
                   disabled={busy || pinned.includes(member.entryId)}
                   onClick={() => onPin(member.entryId!)}
                 >
@@ -138,15 +139,20 @@ function AddItems({
               <li key={item.id}>
                 <span>
                   <strong>{item.name}</strong>
-                  <small>{item.description}</small>
+                  <small title={item.description}>{item.description}</small>
                 </span>
                 {item.familyId ? (
-                  <Button variant="secondary" onClick={() => setFamily(item)}>
+                  <Button
+                    variant="secondary"
+                    aria-description={item.name}
+                    onClick={() => setFamily(item)}
+                  >
                     {t('Choose a Snapshot')}
                   </Button>
                 ) : (
                   <Button
                     variant="secondary"
+                    aria-description={item.name}
                     disabled={pin.isPending || pinned.includes(item.entryId ?? '')}
                     onClick={() => item.entryId && pin.mutate(item.entryId)}
                   >

@@ -24,6 +24,7 @@ export function Button({
   title,
   className = '',
   'aria-label': ariaLabel,
+  'aria-description': ariaDescription,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -33,6 +34,7 @@ export function Button({
   title?: string;
   className?: string;
   'aria-label'?: string;
+  'aria-description'?: string;
 }): ReactNode {
   return (
     <button
@@ -41,6 +43,7 @@ export function Button({
       disabled={disabled}
       title={title}
       aria-label={ariaLabel}
+      aria-description={ariaDescription}
       className={`button ${variant} ${className}`}
     >
       {children}
