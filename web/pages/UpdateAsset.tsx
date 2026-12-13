@@ -295,6 +295,8 @@ export function UpdateAsset({
   const sourceCount = new Set(asset.sources.flatMap(({ group }) => group.source?.id ?? [])).size;
   const locations = asset.sources.flatMap(({ group }) => group.installs);
   const Icon = asset.kind === 'skill' ? BookOpenText : Plug;
+  const previewFirst =
+    !open && oneSource && asset.kind === 'skill' && !!asset.sources[0]?.group.latestId;
   const updateButton = (sources: SourceVersions[]) => {
     const ready = eligibleFolders(sources, projectId);
     return (
@@ -303,9 +305,13 @@ export function UpdateAsset({
           variant="secondary"
           disabled={busy}
           aria-description={asset.name}
-          onClick={() => onApply(ready.paths)}
+          onClick={() => (previewFirst ? setOpen(true) : onApply(ready.paths))}
         >
-          {ready.count === 1 ? t('Update') : t('Update {{count}} copies', { count: ready.count })}
+          {previewFirst
+            ? t('Review update')
+            : ready.count === 1
+              ? t('Update')
+              : t('Update {{count}} copies', { count: ready.count })}
         </Button>
       )
     );

@@ -1854,5 +1854,6 @@
   "Edited copies, not updated automatically": "Düzenlenmiş kopyalar, otomatik güncellenmez",
   "Conversations": "Konuşmalar",
   "Installed {{name}} in 1 folder.": "{{name}} için 1 klasöre kurulum yapıldı.",
-  "A different copy already exists in 1 folder. Replace it?": "1 klasörde farklı bir kopya var. Değiştirilsin mi?"
+  "A different copy already exists in 1 folder. Replace it?": "1 klasörde farklı bir kopya var. Değiştirilsin mi?",
+  "Review update": "Güncellemeyi incele"
 }
