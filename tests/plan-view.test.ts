@@ -54,3 +54,21 @@ test('credential masking preserves environment references and handles escaped st
   expect(result.token).toBe('${RIGSHELF_SECRET}');
   expect(redact('https://example.com?token=dummy-only&scope=read')).not.toContain('dummy-only');
 });
+test('instructions files say whether setup creates them or updates an existing file', async () => {
+  const data = await fixture();
+  cleanup.push(data.cleanup);
+  const request: Parameters<typeof createPlan>[1] = {
+    projectPath: data.project,
+    providers: ['codex'],
+    entryIds: [],
+    requirements: '',
+    includeRules: true,
+    allowReviewed: false,
+  };
+  const reasonFor = async () =>
+    (await createPlan(data.store, request)).changes.find((change) => change.path === 'AGENTS.md')
+      ?.reason;
+  expect(await reasonFor()).toBe('Create with the Rigshelf directive block');
+  await Bun.write(join(data.project, 'AGENTS.md'), '# Team rules\n');
+  expect(await reasonFor()).toBe('Update Rigshelf directive block; preserve authored text');
+});
