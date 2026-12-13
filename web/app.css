@@ -1392,7 +1392,8 @@ body {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.rs-shell .path-input input:focus-visible {
+.rs-shell .path-input input:focus-visible,
+.rs-shell .search-box input:focus-visible {
   box-shadow: none;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2867,6 +2868,13 @@ body {
 .search-box input:focus-visible {
   outline: none;
   box-shadow: none;
+}
+.search-box input {
+  appearance: none;
+}
+.search-box input::-webkit-search-cancel-button,
+.search-box input::-webkit-search-decoration {
+  appearance: none;
 }
 
 @media (min-width: 700px) and (max-width: 960px) {
