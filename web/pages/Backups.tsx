@@ -206,10 +206,12 @@ export function Backups({
       )}
       <div className="backup-section-head">
         <h2>{t('Your destinations')}</h2>
-        <Button disabled={busy} onClick={() => setEditor('new')}>
-          <Plus size={14} />
-          {t('Add destination')}
-        </Button>
+        {!loading && !!destinations.length && (
+          <Button disabled={busy} onClick={() => setEditor('new')}>
+            <Plus size={14} />
+            {t('Add destination')}
+          </Button>
+        )}
       </div>
       {loading ? (
         <Spinner />

@@ -67,7 +67,8 @@ try {
   await expect(page.getByRole('heading', { name: 'Backups', exact: true })).toBeVisible();
   expect(remoteS3.requests).toEqual([]);
   expect(remoteGithub.requests).toEqual([]);
-  await page.getByRole('button', { name: 'Add destination', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Add destination', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Connect a destination', exact: true }).click();
   let editor = page.getByRole('dialog', { name: 'Add backup destination', exact: true });
   await editor.getByLabel('Connection name', { exact: true }).fill('My R2 backup');
   await editor.getByLabel('Backup destination', { exact: true }).click();
