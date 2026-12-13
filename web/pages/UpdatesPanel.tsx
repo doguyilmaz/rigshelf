@@ -163,7 +163,12 @@ export function UpdatesPanel({
           });
       notify(
         summary.failed.length
-          ? `${checked} ${t('Some items could not be checked ({{count}})', { count: summary.failed.length })}`
+          ? `${checked} ${t(
+              projectId
+                ? 'Some items could not be checked ({{count}}); Inbox lists them.'
+                : 'Some items could not be checked ({{count}})',
+              { count: summary.failed.length },
+            )}`
           : checked,
         Boolean(summary.failed.length),
       );

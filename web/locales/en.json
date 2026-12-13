@@ -1863,5 +1863,6 @@
   "Check again": "Check again",
   "Some items could not be checked ({{count}})": "Some items could not be checked ({{count}})",
   "Automatic · {{provider}}": "Automatic · {{provider}}",
-  "Add its key under API keys below.": "Add its key under API keys below."
+  "Add its key under API keys below.": "Add its key under API keys below.",
+  "Some items could not be checked ({{count}}); Inbox lists them.": "Some items could not be checked ({{count}}); Inbox lists them."
 }

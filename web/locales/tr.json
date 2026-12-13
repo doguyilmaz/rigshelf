@@ -1863,5 +1863,6 @@
   "Check again": "Tekrar kontrol et",
   "Some items could not be checked ({{count}})": "Bazı öğeler kontrol edilemedi ({{count}})",
   "Automatic · {{provider}}": "Otomatik · {{provider}}",
-  "Add its key under API keys below.": "Anahtarını aşağıdaki API anahtarları bölümüne ekleyin."
+  "Add its key under API keys below.": "Anahtarını aşağıdaki API anahtarları bölümüne ekleyin.",
+  "Some items could not be checked ({{count}}); Inbox lists them.": "Bazı öğeler kontrol edilemedi ({{count}}); Inbox bunları listeliyor."
 }

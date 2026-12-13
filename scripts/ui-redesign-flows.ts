@@ -89,6 +89,15 @@ function startFakeOllama(proposalReady: Promise<void>) {
 
 async function prepare(data: Awaited<ReturnType<typeof fixture>>) {
   sampleRule(data.store, 'review-criteria');
+  data.store.put('update-check', {
+    id: 'last',
+    at: '2026-03-01T10:00:00.000Z',
+    sources: 1,
+    imported: 0,
+    unchanged: 1,
+    applied: 0,
+    failed: [{ source: 'example/offline', error: 'Source could not be reached.' }],
+  });
   data.store.put('settings', {
     ...data.store.settings(),
     id: 'main',
@@ -264,6 +273,17 @@ try {
           await receipt.getByRole('button', { name: 'Undo', exact: true }).click();
           await expect(receipt).toHaveCount(0);
           await assertBytes(updatePath, older.body);
+          await expect(updates.locator('.rs-check-failed')).toContainText(
+            'Some items could not be checked (1)',
+          );
+          await open(page, 'Library');
+          await choose(page, 'Project', project.name);
+          const projectUpdates = page.locator('.rs-updates');
+          await expect(
+            projectUpdates.getByRole('heading', { name: 'Updates in this project' }),
+          ).toBeVisible();
+          await expect(projectUpdates.locator('.rs-check-failed')).toHaveCount(0);
+          await choose(page, 'Project', 'All projects');
         });
 
         await run('file-editor', async (page) => {
