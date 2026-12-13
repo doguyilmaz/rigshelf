@@ -139,7 +139,10 @@ export async function restoreRemovedDirectories(
   for (const folder of [...(plan.removedDirectories || [])].reverse()) {
     if (typeof folder !== 'object') continue;
     const target = join(plan.projectPath, safeRelative(folder.path));
-    if (await lstat(target).catch(() => null)) continue;
+    const existing = await lstat(target).catch(() => null);
+    if (existing && !(await ownDirectory(plan.projectPath, folder.path)))
+      throw new Error(`Cannot restore ${folder.path}: a file or link is in its place.`);
+    if (existing) continue;
     const parent = dirname(folder.path);
     if (parent !== '.' && !(await ownDirectory(plan.projectPath, parent)))
       throw new Error(`Cannot restore ${folder.path}: its parent folder is missing or linked.`);

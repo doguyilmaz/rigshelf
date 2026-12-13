@@ -143,10 +143,21 @@ test('a rollback that cannot restore every folder removes the ones it created', 
   await executePlan(store, prepared.id, 'apply');
   await mkdir(local);
   await Bun.write(join(local, 'nested'), 'a file where a folder was');
-  await expect(executePlan(store, prepared.id, 'rollback')).rejects.toThrow('parent folder');
+  await expect(executePlan(store, prepared.id, 'rollback')).rejects.toThrow('in its place');
   expect(await stat(join(local, 'aa')).catch(() => null)).toBeNull();
   expect(await Bun.file(join(local, 'nested')).text()).toBe('a file where a folder was');
   expect(await stat(join(project, '.claude', 'skills', 'demo')).catch(() => null)).not.toBeNull();
+});
+
+test('rollback refuses when a file took the place of an empty folder', async () => {
+  const { store, local, plan } = await setup();
+  await mkdir(join(local, 'empty'));
+  const prepared = await plan([local]);
+  await executePlan(store, prepared.id, 'apply');
+  await mkdir(local);
+  await Bun.write(join(local, 'empty'), 'not a folder');
+  await expect(executePlan(store, prepared.id, 'rollback')).rejects.toThrow('in its place');
+  expect(store.get<{ status: string }>('plan', prepared.id)?.status).toBe('applied');
 });
 
 test('a global copy that is a link back to the project copy does not count', async () => {
