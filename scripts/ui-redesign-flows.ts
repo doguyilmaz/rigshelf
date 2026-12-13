@@ -252,6 +252,7 @@ try {
           await dialog.getByRole('button', { name: 'Update this copy', exact: true }).click();
           const receipt = updates.getByRole('status').filter({ hasText: 'Updated 1 copy.' });
           await expect(receipt).toBeVisible();
+          await expect(updates.getByText('Not checked yet', { exact: true })).toHaveCount(0);
           await assertBytes(updatePath, newer.body);
           await receipt.getByRole('button', { name: 'Undo', exact: true }).click();
           await expect(receipt).toHaveCount(0);
@@ -363,7 +364,21 @@ try {
           await expect(
             conversations.getByRole('button', { name: 'New conversation', exact: true }),
           ).toBeVisible();
-          await expect(conversations.locator('li[aria-current="true"]')).toBeVisible();
+          const current = conversations.locator('li[aria-current="true"]');
+          await expect(current).toBeVisible();
+          const currentTitle = (await current.locator('span').first().textContent()) ?? '';
+          await conversations
+            .getByRole('button', { name: 'New conversation', exact: true })
+            .click();
+          await expect(
+            conversations.getByRole('button', { name: 'New conversation', exact: true }),
+          ).toBeDisabled();
+          await page.evaluate(() => window.scrollTo(0, 0));
+          const send = await page.getByRole('button', { name: 'Send', exact: true }).boundingBox();
+          const tabs = await page.locator('.rs-nav:not(.rs-nav-secondary)').boundingBox();
+          expect(send && tabs && send.y + send.height <= tabs.y).toBe(true);
+          await conversations.getByRole('button', { name: currentTitle }).first().click();
+          await expect(current).toBeVisible();
           await page.setViewportSize({ width: 1440, height: 960 });
           await page.getByRole('button', { name: 'Revise a review directive' }).click();
           const feedback = page.getByRole('dialog', { name: 'Revise a review directive' });
