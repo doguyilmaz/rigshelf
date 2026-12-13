@@ -1851,5 +1851,6 @@
   "Include in every setup": "Include in every setup",
   "Leave out of setups": "Leave out of setups",
   "Global, in your agent’s user folder": "Global, in your agent’s user folder",
-  "Edited copies, not updated automatically": "Edited copies, not updated automatically"
+  "Edited copies, not updated automatically": "Edited copies, not updated automatically",
+  "Conversations": "Conversations"
 }

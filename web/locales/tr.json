@@ -1851,5 +1851,6 @@
   "Include in every setup": "Her kurulumda kullan",
   "Leave out of setups": "Kurulumlarda kullanma",
   "Global, in your agent’s user folder": "Global, agent’ın kullanıcı klasöründe",
-  "Edited copies, not updated automatically": "Düzenlenmiş kopyalar, otomatik güncellenmez"
+  "Edited copies, not updated automatically": "Düzenlenmiş kopyalar, otomatik güncellenmez",
+  "Conversations": "Konuşmalar"
 }

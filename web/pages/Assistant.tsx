@@ -387,7 +387,7 @@ export function Assistant(props: ShellProps): ReactNode {
           </div>
         </Modal>
       )}
-      <aside className="rs-conversations">
+      <aside className="rs-conversations" aria-label={t('Conversations')}>
         <Button variant="secondary" onClick={reset}>
           <Plus size={15} /> {t('New conversation')}
         </Button>
