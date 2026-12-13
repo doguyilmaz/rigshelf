@@ -2432,6 +2432,14 @@ body {
   flex: 1;
   min-width: 0;
 }
+.rs-kit-undo {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  font-size: 13px;
+}
 .rs-kit-items small,
 .rs-pick-list small {
   overflow: hidden;
