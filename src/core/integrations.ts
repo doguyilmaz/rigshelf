@@ -3,7 +3,7 @@ import { brand } from './brand';
 import { hash } from './safety';
 import type { Store } from './store';
 
-export type Run = (argv: string[]) => Promise<{ code: number; stdout: string }>;
+export type Run = (argv: string[]) => Promise<{ code: number; stdout: string; stderr?: string }>;
 /** `unknown`: the agent CLI answered, but not in a way that proves Rigshelf is absent. */
 export type IntegrationState = 'connected' | 'missing' | 'unknown' | 'no-cli';
 /** `scope` names the CLI and config folder the connection was made in. */
@@ -18,8 +18,9 @@ type Integration = {
   /** Environment variable that selects the agent's config folder, part of the record's scope. */
   configVariable?: string;
   check: string[];
-  /** Undefined when the output cannot be read. */
-  connected: (output: string) => boolean | undefined;
+  /** Reads the check's answer; undefined when it cannot be read. Only exit 0 is read unless `anyExit`. */
+  connected: (output: string, code: number, errors: string) => boolean | undefined;
+  anyExit?: boolean;
   install: string[][];
   /** When the first install step fails, this must show it is already in place before going on. */
   prepared?: { check: string[]; ready: (output: string) => boolean | undefined };
@@ -93,8 +94,11 @@ export const integrations: Integration[] = [
     label: 'Kiro',
     command: 'kiro-cli',
     provides: 'MCP server',
-    check: ['mcp', 'list', 'global'],
-    connected: (output) => new RegExp(`•\\s+${brand.slug}\\s`).test(output),
+    // `mcp list` shows agent configs only; `mcp status` finds a server in the global settings too.
+    check: ['mcp', 'status', '--name', brand.slug],
+    anyExit: true,
+    connected: (_output, code, errors) =>
+      code === 0 ? true : /No MCP server named/.test(errors) ? false : undefined,
     install: [
       [
         'mcp',
@@ -136,8 +140,12 @@ export const runCommand: Run = async (argv) => {
   });
   const timer = setTimeout(() => child.kill(), 60_000);
   try {
-    const [stdout, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-    return { code, stdout };
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    return { code, stdout, stderr };
   } finally {
     clearTimeout(timer);
   }
@@ -157,8 +165,8 @@ export async function integrationState(
 
 async function readState(integration: Integration, run: Run): Promise<IntegrationState> {
   const result = await run(launch(integration, integration.check)).catch(() => undefined);
-  if (result?.code !== 0) return 'unknown';
-  const connected = integration.connected(result.stdout);
+  if (!result || (result.code !== 0 && !integration.anyExit)) return 'unknown';
+  const connected = integration.connected(result.stdout, result.code, result.stderr ?? '');
   return connected === undefined ? 'unknown' : connected ? 'connected' : 'missing';
 }
 
