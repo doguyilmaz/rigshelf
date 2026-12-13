@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chmod, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
@@ -25,6 +25,14 @@ import { runInit, runUpdate } from '../src/guide-cli';
 import { fixture } from './helpers';
 
 const cleanup: (() => Promise<void>)[] = [];
+const terminal = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');
+beforeAll(() => {
+  Object.defineProperty(process.stdin, 'isTTY', { value: false, configurable: true });
+});
+afterAll(() => {
+  if (terminal) Object.defineProperty(process.stdin, 'isTTY', terminal);
+  else delete (process.stdin as { isTTY?: boolean }).isTTY;
+});
 afterEach(async () => {
   for (const close of cleanup.splice(0)) await close();
 });
@@ -321,7 +329,7 @@ test('init and update write only with consent, and update restores only what ini
     expect(adds(agent.calls)).toBe(0);
     expect(recordedIntegrations(data.store)).toEqual([]);
     let skillChecks = 0;
-    const skills = async () => {
+    const skills = async (): Promise<never> => {
       skillChecks++;
       throw new Error('offline');
     };
@@ -362,22 +370,24 @@ test('init and update write only with consent, and update restores only what ini
   }
 });
 
-test('update applies waiting Skill updates only with consent', async () => {
+test('update applies waiting Skill updates only with consent, and reports what failed', async () => {
   const data = await fixture();
   cleanup.push(data.cleanup);
   const saved = process.env.RIGSHELF_NO_UPDATE_CHECK;
   process.env.RIGSHELF_NO_UPDATE_CHECK = '1';
   try {
     let applied = 0;
+    let failures: { path: string; error: string }[] = [];
     const skills = async () => ({
-      sources: 2,
+      sources: 0,
       failed: 0,
+      skillFailures: 0,
       applied: 0,
       updates: 2,
       edited: 0,
       apply: async () => {
         applied++;
-        return { receipt: 'receipt-1', updated: 2 };
+        return { receipt: failures.length ? undefined : 'receipt-1', updated: 2, failed: failures };
       },
     });
     const idle = fakeAgent(new Set());
@@ -385,8 +395,13 @@ test('update applies waiting Skill updates only with consent', async () => {
     expect(applied).toBe(0);
     await runUpdate(data.store, { skills, yes: true }, idle.run, () => null);
     expect(applied).toBe(1);
+    expect(process.exitCode).toBeFalsy();
+    failures = [{ path: '/project/.claude/skills/demo', error: 'changed on disk' }];
+    await runUpdate(data.store, { skills, yes: true }, idle.run, () => null);
+    expect(process.exitCode).toBe(1);
   } finally {
     if (saved === undefined) delete process.env.RIGSHELF_NO_UPDATE_CHECK;
     else process.env.RIGSHELF_NO_UPDATE_CHECK = saved;
+    process.exitCode = 0;
   }
 });

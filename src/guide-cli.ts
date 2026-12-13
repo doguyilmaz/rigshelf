@@ -19,13 +19,20 @@ import { VERSION } from './version';
 type Status = 'ok' | 'warn' | 'fail' | 'info';
 export type SkillCheck = {
   sources: number;
+  /** Sources that could not be reached at all. */
   failed: number;
+  /** Single Skills a reachable source could not refresh. */
+  skillFailures: number;
   /** Updates the check applied by itself under the `auto` update policy. */
   applied: number;
   /** Installed Skill folders with an unedited update waiting. */
   updates: number;
   edited: number;
-  apply: () => Promise<{ receipt: string; updated: number }>;
+  apply: () => Promise<{
+    receipt?: string;
+    updated: number;
+    failed: readonly { path: string; error: string }[];
+  }>;
 };
 type Check = { status: Status; title: string; advice?: string };
 
@@ -297,12 +304,12 @@ export async function runUpdate(
 
 async function reportSkills(check: () => Promise<SkillCheck>, yes?: boolean): Promise<void> {
   const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  let applying = false;
   try {
     const result = await check();
-    if (!result.sources) return;
-    if (result.failed >= result.sources)
-      say(`${marks.warn} Could not check any library source. Run: rigshelf update-check`);
-    else {
+    if (result.sources && result.failed >= result.sources)
+      say(`${marks.warn} Could not reach any library source. Run: rigshelf update-check`);
+    else if (result.sources) {
       say(
         `${marks.ok} Checked ${plural(result.sources - result.failed, 'library source')}${
           result.applied
@@ -312,9 +319,13 @@ async function reportSkills(check: () => Promise<SkillCheck>, yes?: boolean): Pr
       );
       if (result.failed)
         say(
-          `${marks.warn} ${plural(result.failed, 'source')} could not be checked. Run: rigshelf update-check`,
+          `${marks.warn} ${plural(result.failed, 'source')} could not be reached. Run: rigshelf update-check`,
         );
     }
+    if (result.skillFailures)
+      say(
+        `${marks.warn} ${plural(result.skillFailures, 'Skill')} could not be refreshed. Run: rigshelf update-check`,
+      );
     if (result.edited)
       say(
         `${marks.info} ${plural(result.edited, 'installed Skill')} edited by hand will not be overwritten`,
@@ -328,14 +339,21 @@ async function reportSkills(check: () => Promise<SkillCheck>, yes?: boolean): Pr
       );
       return;
     }
+    applying = true;
     const applied = await result.apply();
-    say(
-      `${marks.ok} Updated ${plural(applied.updated, 'Skill folder')}. Undo: rigshelf update-undo ${applied.receipt}`,
-    );
+    if (applied.receipt)
+      say(
+        `${marks.ok} Updated ${plural(applied.updated, 'Skill folder')}. Undo: rigshelf update-undo ${applied.receipt}`,
+      );
+    for (const failure of applied.failed) {
+      say(`${marks.fail} ${failure.path}: ${failure.error}`);
+      process.exitCode = 1;
+    }
   } catch (error) {
     say(
-      `${marks.warn} Skill update failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+      `${applying ? marks.fail : marks.warn} Skill ${applying ? 'update' : 'check'} failed: ${error instanceof Error ? error.message : 'unknown error'}`,
     );
+    if (applying) process.exitCode = 1;
   }
 }
 

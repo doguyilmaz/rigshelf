@@ -574,13 +574,20 @@ async function main(): Promise<void> {
               .map((install) => install.path);
             return {
               sources: checked.sources,
-              failed: new Set(checked.failed.map((failure) => failure.source)).size,
+              failed: new Set(
+                checked.failed.filter((failure) => !failure.item).map((failure) => failure.source),
+              ).size,
+              skillFailures: checked.failed.filter((failure) => failure.item).length,
               applied: checked.applied,
               updates: paths.length,
               edited: installs.filter((install) => install.state === 'edited').length,
               apply: async () => {
                 const receipt = await runUpdates(store, (updates) => updates.apply(paths));
-                return { receipt: receipt.id, updated: updatedFolderCount(receipt) };
+                return {
+                  receipt: receipt.items.length ? receipt.id : undefined,
+                  updated: updatedFolderCount(receipt),
+                  failed: receipt.failed ?? [],
+                };
               },
             };
           },
