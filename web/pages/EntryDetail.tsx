@@ -10,7 +10,7 @@ import {
   Shapes,
   Trash2,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Entry } from '../../src/core/model';
 import type { NpmReference } from '../../src/core/npm-release';
 import { pluginEvidenceLabels } from '../../src/core/plugin-evidence';
@@ -27,6 +27,7 @@ import {
   CopyButton,
   Empty,
   ExternalLink,
+  focusOnMount,
   Modal,
   Notice,
   SearchBox,
@@ -320,6 +321,16 @@ function EntryInspector({
   const [source, setSource] = useState(entry.sourceId);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const returnFocus = useRef(false);
+  const focusAfterCancel = (node: HTMLButtonElement | null) => {
+    if (!node || !returnFocus.current) return;
+    returnFocus.current = false;
+    node.focus();
+  };
+  const cancelConfirm = () => {
+    returnFocus.current = true;
+    setConfirm(false);
+  };
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [name, setName] = useState(entry.custom ? entry.name : `${entry.name.slice(0, 56)}-custom`);
@@ -876,9 +887,13 @@ function EntryInspector({
                   >
                     {t('Delete permanently')}
                   </Button>
+                  <Button ref={focusOnMount} variant="ghost" onClick={cancelConfirm}>
+                    {t('Cancel')}
+                  </Button>
                 </>
               ) : (
                 <button
+                  ref={focusAfterCancel}
                   type="button"
                   className="inline-button muted"
                   onClick={() => setConfirm(true)}
@@ -903,12 +918,17 @@ function EntryInspector({
               >
                 {t('Archive snapshot')}
               </Button>
-              <Button variant="ghost" onClick={() => setConfirm(false)}>
+              <Button ref={focusOnMount} variant="ghost" onClick={cancelConfirm}>
                 {t('Cancel')}
               </Button>
             </>
           ) : (
-            <button type="button" className="inline-button muted" onClick={() => setConfirm(true)}>
+            <button
+              ref={focusAfterCancel}
+              type="button"
+              className="inline-button muted"
+              onClick={() => setConfirm(true)}
+            >
               <Trash2 size={13} />
               {t('Archive snapshot')}
             </button>
@@ -942,6 +962,12 @@ function SnapshotFiles({
   const [newText, setNewText] = useState('');
   const [executable, setExecutable] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const keepFocus = useRef(false);
+  const focusAfterKeep = (node: HTMLButtonElement | null) => {
+    if (!node || !keepFocus.current) return;
+    keepFocus.current = false;
+    node.focus();
+  };
   const [query, setQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [pane, setPane] = useState<FilePane>('files');
@@ -1184,12 +1210,19 @@ function SnapshotFiles({
                     <Button variant="danger" disabled={busy} onClick={() => void save(true)}>
                       {t('Remove file')}
                     </Button>
-                    <Button variant="ghost" onClick={() => setRemoving(false)}>
+                    <Button
+                      ref={focusOnMount}
+                      variant="ghost"
+                      onClick={() => {
+                        keepFocus.current = true;
+                        setRemoving(false);
+                      }}
+                    >
                       {t('Keep file')}
                     </Button>
                   </>
                 ) : (
-                  <Button variant="ghost" onClick={() => setRemoving(true)}>
+                  <Button ref={focusAfterKeep} variant="ghost" onClick={() => setRemoving(true)}>
                     {t('Remove supporting file…')}
                   </Button>
                 ))}

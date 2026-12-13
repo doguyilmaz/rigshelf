@@ -160,8 +160,14 @@ try {
   await page.locator('.entry-list-row').first().click();
   detail = page.getByRole('dialog').first();
   await detail.getByRole('button', { name: 'Details', exact: true }).click();
-  await detail.getByRole('button', { name: 'Archive snapshot', exact: true }).click();
-  await detail.getByRole('button', { name: 'Archive snapshot', exact: true }).click();
+  const archive = detail.getByRole('button', { name: 'Archive snapshot', exact: true });
+  await archive.click();
+  const keep = detail.getByRole('button', { name: 'Cancel', exact: true });
+  await expect(keep).toBeFocused();
+  await keep.click();
+  await expect(archive).toBeFocused();
+  await archive.click();
+  await archive.click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByLabel('Status', { exact: true }).click();
   await page.getByRole('option', { name: 'Archived only', exact: true }).click();

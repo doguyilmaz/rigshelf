@@ -8,7 +8,7 @@ import { CatalogPage, type ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { handOffKit } from '../app/kit-handoff';
 import { Segmented } from '../app/Segmented';
-import { Button, Modal, SearchBox, Spinner } from '../components';
+import { Button, focusOnMount, Modal, SearchBox, Spinner } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import { Select } from '../Select';
@@ -345,7 +345,7 @@ function KitDetail({ kit, onUse }: { kit: KitSummary; onUse: () => void }): Reac
           <button
             type="button"
             className="inline-button"
-            ref={(node) => node?.focus()}
+            ref={focusOnMount}
             disabled={undo.isPending}
             onClick={() => undo.mutate(removed)}
           >

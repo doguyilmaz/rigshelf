@@ -8,14 +8,17 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import { t } from './i18n';
 import { ModalPresence, useModalPresence } from './ModalPresence';
 
 const MODAL_EXIT_MS = 160;
 const COPY_FEEDBACK_MS = 1500;
 
+export const focusOnMount = (node: HTMLElement | null): void => node?.focus();
+
 export function Button({
+  ref,
   children,
   onClick,
   type = 'button',
@@ -26,6 +29,7 @@ export function Button({
   'aria-label': ariaLabel,
   'aria-description': ariaDescription,
 }: {
+  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
   onClick?: () => void;
   type?: 'button' | 'submit';
@@ -38,6 +42,7 @@ export function Button({
 }): ReactNode {
   return (
     <button
+      ref={ref}
       type={type}
       onClick={onClick}
       disabled={disabled}
