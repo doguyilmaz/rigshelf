@@ -30,6 +30,7 @@ export function matchingPreset(project: Project): string {
   return choices.find(([stack]) => project.stacks.includes(stack))?.[1] || 'base';
 }
 export const PRESERVED_REASON = 'Preserved from this project’s existing kit';
+export const MISSING_PIN_PREFIX = 'Missing pinned capability: ';
 
 export interface Recommendation {
   entry: Omit<Entry, 'body'>;
@@ -298,7 +299,7 @@ export function recommend(
     ),
     ...[...explicit.keys()]
       .filter((id) => !store.entry(id))
-      .map((id) => `Missing pinned capability: ${id}`),
+      .map((id) => `${MISSING_PIN_PREFIX}${id}`),
   ];
   return { presetId, recommendations, missing, warnings };
 }

@@ -103,7 +103,11 @@ test('lists kit rules that match nothing in the Library', async () => {
     ),
   );
   const preset = data.store.get<Preset>('preset', kit.id)!;
-  data.store.put('preset', { ...preset, selectors: ['expo-animations', 'reanimated-gestures'] });
+  data.store.put('preset', {
+    ...preset,
+    selectors: ['expo-animations', 'reanimated-gestures'],
+    entryIds: ['deleted-entry'],
+  });
   expect(await runtime.runPromise(Kits.use((kits) => kits.unmatched(kit.id)))).toEqual([
     'reanimated-gestures',
   ]);

@@ -4,7 +4,7 @@ import { Context, Effect, Layer, Schema } from 'effect';
 import type { KitItem, KitSummary } from '../api/schemas';
 import { savePreset } from '../core/definitions';
 import type { Preset } from '../core/model';
-import { presetChain, recommend } from '../core/recommend';
+import { MISSING_PIN_PREFIX, presetChain, recommend } from '../core/recommend';
 import { slug } from '../core/safety';
 import { classifyEntry } from '../core/taxonomy';
 import { Catalog } from './Catalog';
@@ -117,7 +117,7 @@ export class Kits extends Context.Service<
         unmatched: Effect.fn('Kits.unmatched')(function* (id: string) {
           const preset = yield* load(id);
           const result = yield* preview(preset, presetChain(store, preset.id));
-          return result.missing;
+          return result.missing.filter((item) => !item.startsWith(MISSING_PIN_PREFIX));
         }),
         pin: Effect.fn('Kits.pin')(function* (
           id: string,
