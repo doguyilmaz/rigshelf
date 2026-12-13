@@ -1210,9 +1210,6 @@
   "Applying…": "Uygulanıyor…",
   "Apply": "Uygula",
   "local files: {{count}}": "yerel dosyalar: {{count}}",
-  "Use in every project": "Her projede kullan",
-  "Add to every project": "Her projeye ekle",
-  "Remove from every project": "Her projeden kaldır",
   "Removed from every project. Existing projects keep it until their next setup.": "Her projeden kaldırıldı. Mevcut projeler bir sonraki kuruluma kadar onu korur.",
   "Added to every project. New setups and the next setup of each project include it.": "Her projeye eklendi. Yeni kurulumlar ve her projenin bir sonraki kurulumu onu içerir.",
   "Plans that failed on {{alias}}: {{count}}. {{error}}": "{{alias}} üzerinde uygulanamayan planlar: {{count}}. {{error}}",
@@ -1286,7 +1283,6 @@
   "Edited locally": "Yerelde düzenlendi",
   "Every 6 hours": "6 saatte bir",
   "Every installed Skill matches its latest saved revision.": "Kurulu skill’lerin tümü kayıtlı son sürümleriyle aynı.",
-  "Every project (global)": "Tüm projeler (global)",
   "Everything": "Her şey",
   "Everything your agents use, grouped by what it is for.": "Agent’larının kullandığı her şey kullanım amacına göre gruplanır.",
   "Find Skills in my library that overlap or duplicate each other.": "Kütüphanemde aynı veya benzer işi yapan skill’leri bul.",
@@ -1852,5 +1848,8 @@
   "rule": "kural",
   "rules": "kural",
   "pick": "seçim",
-  "picks": "seçim"
+  "picks": "seçim",
+  "Include in every setup": "Her kurulumda kullan",
+  "Leave out of setups": "Kurulumlarda kullanma",
+  "Global, in your agent’s user folder": "Global, agent’ın kullanıcı klasöründe"
 }

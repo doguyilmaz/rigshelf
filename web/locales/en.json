@@ -1210,9 +1210,6 @@
   "Applying…": "Applying…",
   "Apply": "Apply",
   "local files: {{count}}": "local files: {{count}}",
-  "Use in every project": "Use in every project",
-  "Add to every project": "Add to every project",
-  "Remove from every project": "Remove from every project",
   "Removed from every project. Existing projects keep it until their next setup.": "Removed from every project. Existing projects keep it until their next setup.",
   "Added to every project. New setups and the next setup of each project include it.": "Added to every project. New setups and the next setup of each project include it.",
   "Plans that failed on {{alias}}: {{count}}. {{error}}": "Plans that failed on {{alias}}: {{count}}. {{error}}",
@@ -1286,7 +1283,6 @@
   "Edited locally": "Edited locally",
   "Every 6 hours": "Every 6 hours",
   "Every installed Skill matches its latest saved revision.": "Every installed Skill matches its latest saved revision.",
-  "Every project (global)": "Every project (global)",
   "Everything": "Everything",
   "Everything your agents use, grouped by what it is for.": "Everything your agents use, grouped by what it is for.",
   "Find Skills in my library that overlap or duplicate each other.": "Find Skills in my library that overlap or duplicate each other.",
@@ -1852,5 +1848,8 @@
   "rule": "rule",
   "rules": "rules",
   "pick": "pick",
-  "picks": "picks"
+  "picks": "picks",
+  "Include in every setup": "Include in every setup",
+  "Leave out of setups": "Leave out of setups",
+  "Global, in your agent’s user folder": "Global, in your agent’s user folder"
 }

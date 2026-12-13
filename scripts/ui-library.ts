@@ -104,7 +104,7 @@ try {
   data.store.put('preset', { ...child, excludedIds: [...child.excludedIds, expo.id] });
   const pinnedInBase = () =>
     data.store.get<{ entryIds: string[] }>('preset', 'base')?.entryIds.includes(expo.id);
-  await detail.getByRole('button', { name: 'Add to every project', exact: true }).click();
+  await detail.getByRole('button', { name: 'Include in every setup', exact: true }).click();
   const fresh = await expect
     .poll(pinnedInBase, { timeout: 2000 })
     .toBe(true)
@@ -112,7 +112,7 @@ try {
     .catch(() => false);
   if (!fresh) {
     await expect(page.getByText(/This Preset changed or was removed/)).toBeVisible();
-    await detail.getByRole('button', { name: 'Add to every project', exact: true }).click();
+    await detail.getByRole('button', { name: 'Include in every setup', exact: true }).click();
   }
   await expect
     .poll(() =>
@@ -129,7 +129,7 @@ try {
   checks.push(
     'Adding to every project keeps a base Preset change made elsewhere instead of overwriting it.',
   );
-  await detail.getByRole('button', { name: 'Remove from every project', exact: true }).click();
+  await detail.getByRole('button', { name: 'Leave out of setups', exact: true }).click();
   await expect
     .poll(() =>
       data.store.get<{ entryIds: string[] }>('preset', 'base')?.entryIds.includes(expo.id),

@@ -81,7 +81,7 @@ export function InstallDialog({
         </label>
         <label>
           <input type="radio" checked={scope === 'global'} onChange={() => setScope('global')} />
-          {t('Every project (global)')}
+          {t('Global, in your agent’s user folder')}
         </label>
       </fieldset>
       {scope === 'project' && (

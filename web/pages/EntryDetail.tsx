@@ -149,7 +149,7 @@ function EveryProjectAction({
   return (
     <div className="entry-kit-action">
       <div>
-        <strong>{t('Use in every project')}</strong>
+        <strong>{t('Include in every setup')}</strong>
         <small>{t('Every project you set up gets its own copy of this version.')}</small>
         {otherRevision && (
           <small>
@@ -170,7 +170,7 @@ function EveryProjectAction({
         )}
       </div>
       <Button variant="secondary" disabled={busy} onClick={() => void toggle()}>
-        {t(pinned ? 'Remove from every project' : 'Add to every project')}
+        {t(pinned ? 'Leave out of setups' : 'Include in every setup')}
       </Button>
     </div>
   );
