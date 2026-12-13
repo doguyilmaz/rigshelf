@@ -2923,6 +2923,9 @@ body {
   .rs-shell .main-shell main {
     padding-bottom: calc(84px + env(safe-area-inset-bottom));
   }
+  html {
+    scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
   .toast {
     bottom: calc(72px + env(safe-area-inset-bottom));
   }
