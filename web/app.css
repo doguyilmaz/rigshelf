@@ -1773,6 +1773,10 @@ body {
     border: 1px solid var(--line);
     background: var(--surface);
   }
+  .rs-conversations li[aria-current="true"] {
+    border-color: var(--ink);
+    box-shadow: none;
+  }
   .rs-conversations li small {
     display: none;
   }
