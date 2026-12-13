@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { Effect, Layer } from 'effect';
 import { z } from 'zod';
+import skill from '../plugin/skills/rigshelf/SKILL.md' with { type: 'text' };
 import { registerBackupTools } from './backup-mcp';
 import { aiDraft, completeAiDraft, listAiDrafts } from './core/ai-assistance';
 import type { AiFileInventory } from './core/ai-files';
@@ -39,6 +40,7 @@ import { Catalog } from './services/Catalog';
 import { recordReport } from './services/reports';
 import { Secrets } from './services/Secrets';
 import { type UpdateError, type UpdateReceipt, Updates } from './services/Updates';
+import { VERSION } from './version';
 
 function runUpdates<A>(
   store: Store,
@@ -58,6 +60,12 @@ function runUpdates<A>(
   );
 }
 
+/** The bundled Skill's guidance, sent to agents that connect without the Claude plugin's Skill. */
+export function mcpInstructions(environment = process.env): string | undefined {
+  if (environment.RIGSHELF_SKILL_LOADED) return undefined;
+  return skill.replace(/^---\n[\s\S]*?\n---\n+/, '').trim();
+}
+
 export async function serveMcp(
   store: Store,
   writable = false,
@@ -74,7 +82,11 @@ export async function serveMcp(
         'Plan is outside this MCP session’s allowed project roots. Connect from the target project or explicitly configure --root.',
       );
   };
-  const server = new McpServer({ name: brand.slug, version: '0.1.0' });
+  const instructions = mcpInstructions();
+  const server = new McpServer(
+    { name: brand.slug, version: VERSION },
+    instructions ? { instructions } : undefined,
+  );
   registerBackupTools(server, store, writable);
   const output = (result: unknown) => ({
     content: [{ type: 'text' as const, text: JSON.stringify(result) }],

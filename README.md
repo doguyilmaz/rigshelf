@@ -62,7 +62,7 @@ Everything stays on your machine. There is no account, no server and no database
 
 ## Use it from your agent
 
-`rigshelf init` lets your agents search your Library and prepare kits from a session. Claude Code gets the plugin, whose hook reports every Skill, MCP, rule or memory file an agent writes, so the change shows up in your Inbox. Codex, Kiro and Grok CLI get the MCP server. The Claude Code plugin by hand:
+`rigshelf init` lets your agents search your Library and prepare kits from a session. Claude Code gets the plugin, whose hook reports every Skill, MCP, rule or memory file an agent writes, so the change shows up in your Inbox. Codex, Kiro and Grok CLI get the MCP server, which carries the same guidance as the plugin's Skill. `rigshelf update` repairs what `init` connected, and `rigshelf doctor --fix` connects what is missing. The Claude Code plugin by hand:
 
 ```sh
 claude plugin marketplace add doguyilmaz/rigshelf && claude plugin install rigshelf@rigshelf
