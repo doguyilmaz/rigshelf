@@ -320,6 +320,13 @@ try {
               json: {
                 providers: [
                   { id: 'ollama', label: 'Ollama', kind: 'api', available: true, suggested: [] },
+                  {
+                    id: 'claude',
+                    label: 'Claude Code',
+                    kind: 'cli',
+                    available: false,
+                    suggested: [],
+                  },
                 ],
                 preferences: { id: 'main', tasks: {} },
                 keys: {},
@@ -327,7 +334,15 @@ try {
             }),
           );
           await open(page, 'Assistant');
+          await page.getByRole('textbox', { name: 'Message', exact: true }).fill(prompt);
+          await choose(page, 'Provider', 'Claude Code (not set up)');
+          const notReady = page.getByText(
+            'Claude Code is not set up. Choose another Provider or set it up in Settings.',
+          );
+          await expect(notReady).toBeVisible();
+          await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
           await choose(page, 'Provider', 'Ollama');
+          await expect(notReady).toHaveCount(0);
           await choose(page, 'Model', model);
           await page.getByRole('textbox', { name: 'Message', exact: true }).fill(prompt);
           await page.getByRole('button', { name: 'Send', exact: true }).click();

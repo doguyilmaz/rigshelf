@@ -340,6 +340,8 @@ export function Assistant(props: ShellProps): ReactNode {
 
   const noProvider =
     providers.data && !providers.data.providers.some((provider) => provider.available);
+  const chosenProvider = providers.data?.providers.find((item) => item.id === choice?.provider);
+  const chosenUnavailable = !!chosenProvider && !chosenProvider.available;
   return (
     <div className="rs-page rs-assistant">
       {review && (
@@ -510,6 +512,13 @@ export function Assistant(props: ShellProps): ReactNode {
             void send();
           }}
         >
+          {chosenUnavailable && (
+            <p className="rs-attention" role="status">
+              {t('{{provider}} is not set up. Choose another Provider or set it up in Settings.', {
+                provider: chosenProvider.label,
+              })}
+            </p>
+          )}
           {attached.length > 0 && (
             <div className="rs-attached">
               {attached.map((asset) => (
@@ -599,7 +608,10 @@ export function Assistant(props: ShellProps): ReactNode {
                 <Square size={13} /> {t('Stop')}
               </Button>
             ) : (
-              <Button type="submit" disabled={!draft.trim() || !choice?.provider}>
+              <Button
+                type="submit"
+                disabled={!draft.trim() || !choice?.provider || chosenUnavailable}
+              >
                 <ArrowUp size={15} /> {t('Send')}
               </Button>
             )}

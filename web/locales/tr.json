@@ -1855,5 +1855,6 @@
   "Conversations": "Konuşmalar",
   "Installed {{name}} in 1 folder.": "{{name}} için 1 klasöre kurulum yapıldı.",
   "A different copy already exists in 1 folder. Replace it?": "1 klasörde farklı bir kopya var. Değiştirilsin mi?",
-  "Review update": "Güncellemeyi incele"
+  "Review update": "Güncellemeyi incele",
+  "{{provider}} is not set up. Choose another Provider or set it up in Settings.": "{{provider}} kurulu değil. Başka bir Provider seç veya Ayarlar'dan kur."
 }
