@@ -7,7 +7,7 @@
 <p align="center">
   Your library of agent Skills, MCP servers, rules and memories, kept current and set up per project.<br>
   <a href="https://rigshelf.doguyilmaz.com">Website</a> ·
-  <a href="https://rigshelf.doguyilmaz.com/docs/">Docs</a> ·
+  <a href="https://rigshelf.doguyilmaz.com/docs">Docs</a> ·
   <a href="#install">Install</a>
 </p>
 
@@ -31,7 +31,7 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 - **Library.** Browse by category or source, then filter by type, project or agent. Skills, MCP servers and Plugins come first. An item installed across several projects appears once. Open its row to see which copies share the same content and select the copy to edit. Skills also keep their saved Snapshots and installation locations.
 - **Add from a link.** Paste GitHub or skills.sh links, an X post, an awesome list, `bunx skills add …`, or just a name like `figma mcp`. Rigshelf finds the repositories, Skills and MCP servers behind them and imports what you pick.
 - **Kits.** Save the Skills and MCP servers you use together. If a Skill has several revisions or comes from multiple sources, select the exact Snapshot to pin to the kit.
-- **Assistant.** Chat with Claude Code, Codex, OpenCode, Antigravity, Grok, Kiro or Gemini through their CLIs (your existing logins), or with Anthropic, OpenAI, Gemini, OpenRouter or Ollama through an API key kept in the system keychain. It knows your library, proposes edits and new Skills or MCP servers, and applies them only when you confirm. **Improve with AI** rewrites any file you are editing.
+- **Assistant.** Chat with Claude Code, Codex, OpenCode, Antigravity, Grok, Kiro or Gemini through their CLIs (your existing logins), or with Anthropic, OpenAI, Gemini, OpenRouter or Ollama through their APIs. It knows your library, proposes edits and new Skills, MCP servers or Plugins, and applies them only when you confirm. **Improve with AI** rewrites any file you are editing.
 - **Set up a project.** Pick a folder and a kit, choose the agents you use, review the exact file changes, apply, and roll back if needed.
 
 ## Quick start
@@ -45,7 +45,7 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 
 ## Where your data lives
 
-Everything stays on your machine. There is no account, no server and no database: the Library is a folder of plain JSON and Markdown files in your data folder, plus your own project files. API keys go to the system keychain.
+Rigshelf runs locally without an account or database. The workbench uses a local server. Your Library lives in plain JSON and Markdown files, separate from your projects. API keys can use the system keychain or environment variables. Source lookups, remote AI providers, backups and SSH sync contact the services you choose.
 
 ## What it manages
 

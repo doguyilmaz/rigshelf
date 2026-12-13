@@ -1,6 +1,6 @@
 # Installation
 
-Rigshelf is a local application: one engine provides the browser workbench, the CLI and a stdio MCP server. There is no hosted account or required cloud service.
+One install gives you the local workbench, [command line](CLI.md) and [MCP server](MCP.md).
 
 ## Install
 
@@ -9,9 +9,17 @@ brew install doguyilmaz/tap/rigshelf
 rigshelf ui
 ```
 
-Without installing: `bunx @doguyilmaz/rigshelf ui` (requires [Bun](https://bun.sh) 1.4.4 or newer).
+To try it without installing, run `bunx @doguyilmaz/rigshelf ui` with [Bun](https://bun.sh) 1.4.4 or newer.
 
 Prebuilt executables for macOS, Linux and Windows are attached to each [GitHub release](https://github.com/doguyilmaz/rigshelf/releases) with `checksums.txt`. The macOS binaries are signed and notarized.
+
+## Open the workbench
+
+Open the private link printed by `rigshelf ui`. Rigshelf uses port 47471 or the next free port. Use `--port` to choose one. Follow [Get started](QUICKSTART.md) to scan your folders and set up a project.
+
+Press Ctrl-C to stop the workbench. To rotate the access key, stop all running instances and run `rigshelf ui --reset-access`.
+
+Data goes to `~/.local/share/rigshelf`; `RIGSHELF_DATA_DIR` selects another folder. Replacing the application does not move your data. Before changing machines, keep a [Library backup](BACKUP-SYNC.md) or use [machine sync](REMOTE.md).
 
 ## Connect your agent
 
@@ -24,12 +32,6 @@ claude plugin marketplace add doguyilmaz/rigshelf && claude plugin install rigsh
 ```sh
 codex plugin marketplace add doguyilmaz/rigshelf && codex plugin add rigshelf@rigshelf
 ```
-
-## Open the workbench
-
-`rigshelf ui` opens the workbench on loopback at port 47471, or the next free port; `--port` fixes it. Ctrl-C stops the server after finishing running operations. There is no option to listen beyond loopback. Keep the printed link private. If you need a new access key, stop the workbench and run `rigshelf ui --reset-access`. Follow [Get started](QUICKSTART.md) to scan your folders and set up a project. Use the same executable with `mcp` for an agent connection ([MCP](MCP.md)).
-
-Data goes to `~/.local/share/rigshelf`; `RIGSHELF_DATA_DIR` selects another folder. Replacing the application does not move your data. Before changing machines, keep a [Library backup](BACKUP-SYNC.md) or use [machine sync](REMOTE.md).
 
 ## Build your own archive
 
