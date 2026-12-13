@@ -330,7 +330,9 @@ export function UpdateAsset({
           type="button"
           className="rs-update-toggle"
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={(event) => {
+            if (event.detail < 2) setOpen(!open);
+          }}
         >
           <span className="rs-update-icon">
             <Icon size={19} aria-hidden />

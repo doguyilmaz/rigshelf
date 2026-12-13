@@ -237,7 +237,6 @@ try {
           await expect(group).toHaveAttribute('aria-expanded', 'false');
           await updates.getByRole('button', { name: 'Review update', exact: true }).dblclick();
           await assertBytes(updatePath, older.body);
-          if ((await group.getAttribute('aria-expanded')) !== 'true') await group.click();
           await expect(group).toHaveAttribute('aria-expanded', 'true');
           await expect(
             updates
