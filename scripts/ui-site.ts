@@ -66,6 +66,22 @@ function captureErrors(target: Page): void {
     if (message.type() === 'error' && !message.text().includes('404')) errors.push(message.text());
   });
 }
+/** The rig's frame count once frames requested before it paused have run. */
+async function settledFrames(target: Page): Promise<number> {
+  const read = () =>
+    target.evaluate(
+      () => (globalThis as typeof globalThis & { rigFrameCount: number }).rigFrameCount,
+    );
+  let previous = await read();
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await target.waitForTimeout(100);
+    const current = await read();
+    if (current === previous) return current;
+    previous = current;
+  }
+  return previous;
+}
+
 async function localRequests(target: BrowserContext): Promise<void> {
   await target.route('**/*', (route) => {
     const url = new URL(route.request().url());
@@ -317,9 +333,7 @@ try {
     timeout: 10000,
   });
   await graphicsPage.waitForTimeout(150);
-  const idleFrames = await graphicsPage.evaluate(
-    () => (globalThis as typeof globalThis & { rigFrameCount: number }).rigFrameCount,
-  );
+  const idleFrames = await settledFrames(graphicsPage);
   await graphicsPage.waitForTimeout(250);
   expect(
     await graphicsPage.evaluate(
@@ -347,9 +361,7 @@ try {
   await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-moving', 'true');
   await graphicsPage.getByRole('button', { name: 'Search documentation', exact: true }).click();
   await expect(graphicsPage.getByRole('dialog')).toHaveAttribute('data-state', 'open');
-  const coveredFrames = await graphicsPage.evaluate(
-    () => (globalThis as typeof globalThis & { rigFrameCount: number }).rigFrameCount,
-  );
+  const coveredFrames = await settledFrames(graphicsPage);
   await graphicsPage.waitForTimeout(250);
   expect(
     await graphicsPage.evaluate(
@@ -364,9 +376,7 @@ try {
   await graphicsPage.getByRole('button', { name: 'Explode rig' }).click();
   await graphicsPage.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await graphicsPage.waitForTimeout(200);
-  const pausedFrames = await graphicsPage.evaluate(
-    () => (globalThis as typeof globalThis & { rigFrameCount: number }).rigFrameCount,
-  );
+  const pausedFrames = await settledFrames(graphicsPage);
   await graphicsPage.waitForTimeout(250);
   expect(
     await graphicsPage.evaluate(
