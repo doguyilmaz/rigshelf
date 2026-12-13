@@ -5,7 +5,7 @@ import type { BackupDestination } from '../../src/core/backup-destinations';
 import type { listBackupDestinations } from '../../src/core/backup-manager';
 import type { backupHistory, prepareBackupRestore } from '../../src/core/backup-restore';
 import type { SavedBackupReview } from '../../src/core/backup-state';
-import { formatDate } from '../api';
+import { formatBytes, formatDate } from '../api';
 import type { ShellProps } from '../app/CatalogPage';
 import { call } from '../app/client';
 import { BackupChangeReview } from '../BackupChangeReview';
@@ -380,7 +380,7 @@ export function Backups({
                         <strong>{formatDate(snapshot.createdAt)}</strong>
                         <small>
                           {t('{{count}} records', { count: snapshot.records })} ·{' '}
-                          {(snapshot.archiveBytes / 1024).toFixed(1)} KiB
+                          {formatBytes(snapshot.archiveBytes)}
                         </small>
                       </span>
                       <Badge>{snapshot.digest.slice(0, 10)}</Badge>

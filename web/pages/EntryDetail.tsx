@@ -16,7 +16,7 @@ import type { NpmReference } from '../../src/core/npm-release';
 import { pluginEvidenceLabels } from '../../src/core/plugin-evidence';
 import { isClassificationTag } from '../../src/core/taxonomy';
 import { AiAssist } from '../AiAssist';
-import { formatDate, shortPath } from '../api';
+import { formatBytes, formatDate, shortPath } from '../api';
 import { call } from '../app/client';
 import { ClassificationEditor } from '../ClassificationEditor';
 import { ClientMark } from '../ClientMark';
@@ -1087,8 +1087,7 @@ function SnapshotFiles({
                 <span className="snapshot-file-name">
                   <code>{value.path}</code>
                   <small>
-                    {(value.bytes / 1024).toFixed(1)}
-                    {t(' KB')}
+                    {formatBytes(value.bytes)}
                     {value.executable ? ` · ${t('Executable')}` : ''}
                   </small>
                 </span>
@@ -1116,12 +1115,7 @@ function SnapshotFiles({
               <h3 className="file-reader-heading" tabIndex={-1}>
                 {adding ? t('New supporting file') : detail.files[selected!]?.path}
               </h3>
-              {file && !adding && (
-                <small>
-                  {file.bytes.toLocaleString()}
-                  {t(' bytes')}
-                </small>
-              )}
+              {file && !adding && <small>{formatBytes(file.bytes)}</small>}
             </div>
             {file && !adding && !file.binary && <CopyButton text={file.text} />}
           </div>

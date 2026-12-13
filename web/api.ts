@@ -106,6 +106,21 @@ export const formatDate = (date: string | undefined): string =>
         minute: '2-digit',
       })
     : t('Not checked');
+const BYTE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
+export function formatBytes(bytes: number): string {
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return new Intl.NumberFormat(getLocale(), {
+    style: 'unit',
+    unit: BYTE_UNITS[unit],
+    unitDisplay: unit ? 'short' : 'long',
+    maximumFractionDigits: unit ? 1 : 0,
+  }).format(value);
+}
 export const formatDay = (date: string): string =>
   new Date(date).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' });
 export const shortPath = (path: string): string =>
