@@ -3010,6 +3010,9 @@ body {
     flex: 1 1 100%;
     flex-wrap: nowrap;
   }
+  .rs-composer-bar .rs-model-picker.compact .select-control {
+    min-width: 0;
+  }
 }
 @media (max-width: 719px) and (prefers-reduced-transparency: reduce) {
   .rs-nav:not(.rs-nav-secondary) {
