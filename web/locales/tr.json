@@ -1552,7 +1552,7 @@
   "Keep Library current": "Kütüphaneyi güncel tut",
   "Last scan {{date}}. Scan again after adding projects or agent tools.": "Son tarama {{date}}. Proje veya Agent aracı ekledikten sonra yeniden tara.",
   "Scan again": "Yeniden tara",
-  "Already here": "Zaten burada",
+  "Already in this project": "Bu projede zaten var",
   "Setup health": "Kurulum sağlığı",
   "Broken links": "Kırık bağlantılar",
   "Copies that drifted apart": "Birbirinden ayrışmış kopyalar",

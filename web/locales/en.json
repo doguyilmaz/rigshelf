@@ -1552,7 +1552,7 @@
   "Keep Library current": "Keep Library current",
   "Last scan {{date}}. Scan again after adding projects or agent tools.": "Last scan {{date}}. Scan again after adding projects or agent tools.",
   "Scan again": "Scan again",
-  "Already here": "Already here",
+  "Already in this project": "Already in this project",
   "Setup health": "Setup health",
   "Broken links": "Broken links",
   "Copies that drifted apart": "Copies that drifted apart",

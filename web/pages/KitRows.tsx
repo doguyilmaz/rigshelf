@@ -51,7 +51,7 @@ export function KitRow({
             {t('Needs review')}
           </Badge>
         )}
-        {inProject && <Badge tone="green">{t('Already here')}</Badge>}
+        {inProject && <Badge tone="green">{t('Already in this project')}</Badge>}
         {selected && !inProject && <Badge>{t('Will be added')}</Badge>}
         <Badge>{entry.kind === 'skill' ? 'Skill' : 'MCP'}</Badge>
       </button>
