@@ -61,6 +61,7 @@ import {
   untrustEntry,
   writeEntryFile,
 } from '../core/entries';
+import { connectAgent, integrationStatuses } from '../core/integrations';
 import { inventoryHistory, readInventoryBaseline } from '../core/inventory-baselines';
 import { applyOnMachine, compareMachine, machineHosts, syncMachine } from '../core/machine-routes';
 import { type DocumentLocation, SettingsSchema } from '../core/model';
@@ -136,6 +137,8 @@ const SystemHandlers = HttpApiBuilder.group(
             ? { version: VERSION, latest, command: updateCommand(await installChannel()) }
             : { version: VERSION };
         }),
+      integrations: () => Effect.promise(() => integrationStatuses(store)),
+      connectAgent: ({ payload }) => attempt(() => connectAgent(store, payload.agent)),
     });
   }),
 );

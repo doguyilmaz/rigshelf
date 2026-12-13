@@ -6,6 +6,7 @@ import {
   integrationState,
   integrations,
   manualAgents,
+  onPath,
   type Run,
   recordedIntegrations,
   refreshIntegration,
@@ -171,7 +172,7 @@ export async function runInit(
   store: Store,
   options: { agents?: string; yes?: boolean },
   run: Run = runCommand,
-  which: (command: string) => string | null = Bun.which,
+  which: (command: string) => string | null = onPath,
 ): Promise<void> {
   const wanted = options.agents?.split(',').map((agent) => agent.trim());
   const known = [...integrations, ...manualAgents].map((item) => item.agent);
@@ -228,7 +229,7 @@ export async function runUpdate(
   store: Store,
   options: { yes?: boolean; skills?: () => Promise<SkillCheck> },
   run: Run = runCommand,
-  which: (command: string) => string | null = Bun.which,
+  which: (command: string) => string | null = onPath,
 ): Promise<void> {
   const latest = await checkVersion(store.directory, { force: true });
   const channel = await installChannel();

@@ -955,3 +955,28 @@ test('the release route reports a newer release from the daily check', async () 
     else delete process.env.RIGSHELF_NO_UPDATE_CHECK;
   }
 });
+
+test('the integrations routes list agents and refuse one Rigshelf cannot connect', async () => {
+  const data = await serverFixture();
+  const headers = { 'x-rigshelf-token': data.token, 'content-type': 'application/json' };
+  const path = process.env.PATH;
+  process.env.PATH = '';
+  try {
+    const listed = await (await fetch(`${data.base}/api/v2/integrations`, { headers })).json();
+    expect(listed.map((item: { state: string }) => item.state)).toEqual([
+      'no-cli',
+      'no-cli',
+      'no-cli',
+      'no-cli',
+    ]);
+    const refused = await fetch(`${data.base}/api/v2/integrations`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ agent: 'codex' }),
+    });
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toContain('not installed');
+  } finally {
+    process.env.PATH = path;
+  }
+});

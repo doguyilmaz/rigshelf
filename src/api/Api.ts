@@ -70,6 +70,7 @@ import type { OllamaModel } from '../platform/ollama-models';
 import {
   AddLinks,
   AddResult,
+  AgentIntegration,
   AiPreferences,
   ApplyEdit,
   ApplyUpdates,
@@ -171,6 +172,12 @@ export class SystemGroup extends HttpApiGroup.make('system').add(
   HttpApiEndpoint.get('health', '/health', { success: Schema.Array(HealthIssue) }),
   HttpApiEndpoint.get('shelves', '/shelves', { success: Schema.Array(Shelf) }),
   HttpApiEndpoint.get('release', '/release', { success: Release }),
+  HttpApiEndpoint.get('integrations', '/integrations', { success: Schema.Array(AgentIntegration) }),
+  HttpApiEndpoint.post('connectAgent', '/integrations', {
+    payload: Schema.Struct({ agent: Schema.String.check(Schema.isMaxLength(40)) }),
+    success: AgentIntegration,
+    error: BadRequest,
+  }),
 ) {}
 
 export class ReportsGroup extends HttpApiGroup.make('reports').add(

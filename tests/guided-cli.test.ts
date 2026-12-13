@@ -5,9 +5,11 @@ import { chmod, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  connectAgent,
   connectIntegration,
   integrationScope,
   integrationState,
+  integrationStatuses,
   integrations,
   type Run,
   recordedIntegrations,
@@ -405,4 +407,27 @@ test('update applies waiting Skill updates only with consent, and reports what f
     else process.env.RIGSHELF_NO_UPDATE_CHECK = saved;
     process.exitCode = 0;
   }
+});
+
+test('the workbench lists agents and connects one only when asked', async () => {
+  const data = await fixture();
+  cleanup.push(data.cleanup);
+  const connected = new Set<string>();
+  const agent = fakeAgent(connected);
+  const onlyCodex = (command: string) => (command === 'codex' ? '/bin/codex' : null);
+  const before = await integrationStatuses(data.store, agent.run, onlyCodex);
+  expect(before.find((item) => item.agent === 'codex')).toMatchObject({
+    state: 'missing',
+    managed: false,
+  });
+  expect(before.find((item) => item.agent === 'claude')?.state).toBe('no-cli');
+  expect(agent.calls.some((argv) => argv.includes('add'))).toBe(false);
+  const after = await connectAgent(data.store, 'codex', agent.run, onlyCodex);
+  expect(after).toMatchObject({ state: 'connected', managed: true });
+  await expect(connectAgent(data.store, 'claude', agent.run, onlyCodex)).rejects.toThrow(
+    'not installed',
+  );
+  await expect(connectAgent(data.store, 'opencode', agent.run, onlyCodex)).rejects.toThrow(
+    'cannot connect',
+  );
 });

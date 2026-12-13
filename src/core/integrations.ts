@@ -165,7 +165,7 @@ function launch(integration: Integration, args: string[]): string[] {
 export async function integrationState(
   integration: Integration,
   run: Run = runCommand,
-  which: (command: string) => string | null = Bun.which,
+  which: (command: string) => string | null = onPath,
 ): Promise<IntegrationState> {
   return which(integration.command) ? readState(integration, run) : 'no-cli';
 }
@@ -175,6 +175,11 @@ async function readState(integration: Integration, run: Run): Promise<Integratio
   if (!result || (result.code !== 0 && !integration.anyExit)) return 'unknown';
   const connected = integration.connected(result.stdout, result.code, result.stderr ?? '');
   return connected === undefined ? 'unknown' : connected ? 'connected' : 'missing';
+}
+
+/** Finds a command on the current PATH, read at call time. */
+export function onPath(command: string): string | null {
+  return Bun.which(command, { PATH: process.env.PATH ?? '' });
 }
 
 export function integrationScope(
@@ -240,4 +245,69 @@ export async function refreshIntegration(
     ran.push(argv.join(' '));
   }
   return ran;
+}
+
+export type IntegrationStatus = {
+  agent: string;
+  label: string;
+  provides: string;
+  state: IntegrationState | 'manual';
+  /** Connected by Rigshelf from this account and config folder, so `update` repairs it. */
+  managed: boolean;
+  command: string;
+};
+
+export async function integrationStatuses(
+  store: Store,
+  run: Run = runCommand,
+  which: (command: string) => string | null = onPath,
+): Promise<IntegrationStatus[]> {
+  const records = recordedIntegrations(store);
+  const automatic = await Promise.all(
+    integrations.map(async (integration) => ({
+      agent: integration.agent,
+      label: integration.label,
+      provides: integration.provides,
+      state: await integrationState(integration, run, which),
+      managed: records.some(
+        (record) =>
+          record.agent === integration.agent && record.scope === integrationScope(integration),
+      ),
+      command: `rigshelf init --agents ${integration.agent}`,
+    })),
+  );
+  const manual = manualAgents
+    .filter((agent) => which(agent.command))
+    .map((agent) => ({
+      agent: agent.agent,
+      label: agent.label,
+      provides: 'the MCP server',
+      state: 'manual' as const,
+      managed: false,
+      command: `rigshelf connection --agents ${agent.agent}`,
+    }));
+  return [...automatic, ...manual];
+}
+
+/** Connects one agent on an explicit request; an agent that is already connected is left as it is. */
+export async function connectAgent(
+  store: Store,
+  agent: string,
+  run: Run = runCommand,
+  which: (command: string) => string | null = onPath,
+): Promise<IntegrationStatus> {
+  const integration = integrations.find((item) => item.agent === agent);
+  if (!integration) throw new Error(`Rigshelf cannot connect ${agent} by itself.`);
+  const state = await integrationState(integration, run, which);
+  if (state === 'no-cli') throw new Error(`\`${integration.command}\` is not installed.`);
+  if (state === 'unknown')
+    throw new Error(
+      `Could not read ${integration.label} settings. Check that \`${integration.command}\` runs and is signed in.`,
+    );
+  if (state === 'missing') await connectIntegration(store, integration, run);
+  const status = (await integrationStatuses(store, run, which)).find(
+    (item) => item.agent === agent,
+  );
+  if (!status) throw new Error(`${integration.label} is not available.`);
+  return status;
 }

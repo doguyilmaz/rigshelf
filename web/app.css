@@ -1898,6 +1898,25 @@ body {
   font-size: 12px;
   font-weight: 400;
 }
+.rs-agent-intro {
+  margin-bottom: 8px;
+}
+.rs-agent-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.rs-agent-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.rs-agent-action code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .rs-field .select-control {
   max-width: 280px;
 }

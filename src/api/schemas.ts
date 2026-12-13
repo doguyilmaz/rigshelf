@@ -108,6 +108,17 @@ export const Release = Schema.Struct({
   command: Schema.optional(Schema.String),
 });
 
+/** An agent CLI and whether it has Rigshelf; `manual` agents are connected by hand. */
+export const AgentIntegration = Schema.Struct({
+  agent: Schema.String,
+  label: Schema.String,
+  provides: Schema.String,
+  state: Schema.Literals(['connected', 'missing', 'unknown', 'no-cli', 'manual']),
+  managed: Schema.Boolean,
+  command: Schema.String,
+});
+export type AgentIntegration = typeof AgentIntegration.Type;
+
 export const assetKinds = [
   'skill',
   'mcp',

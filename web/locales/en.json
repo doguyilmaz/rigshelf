@@ -1874,5 +1874,15 @@
   "Remove the project copy in this plan": "Remove the project copy in this plan",
   "Rigshelf {{version}} is available": "Rigshelf {{version}} is available",
   "Shared files": "Shared files",
-  "Files per agent": "Files per agent"
+  "Files per agent": "Files per agent",
+  "Not connected": "Not connected",
+  "Could not read its settings": "Could not read its settings",
+  "Add the MCP server by hand": "Add the MCP server by hand",
+  "added outside Rigshelf": "added outside Rigshelf",
+  "Adds {{what}} through the agent’s CLI": "Adds {{what}} through the agent’s CLI",
+  "Connecting…": "Connecting…",
+  "Restart the agent to load Rigshelf.": "Restart the agent to load Rigshelf.",
+  "No supported agent CLI was found.": "No supported agent CLI was found.",
+  "Connected agents can search your Library and prepare kits from a session. Rigshelf adds itself through each agent’s own CLI, and rigshelf update repairs what it added here.": "Connected agents can search your Library and prepare kits from a session. Rigshelf adds itself through each agent’s own CLI, and rigshelf update repairs what it added here.",
+  "Connected": "Connected"
 }
