@@ -56,6 +56,7 @@ export function OllamaModelPicker({
     <div className="ollama-model-picker">
       {manual ? (
         <input
+          autoComplete="off"
           id={id}
           aria-label={label}
           value={value}

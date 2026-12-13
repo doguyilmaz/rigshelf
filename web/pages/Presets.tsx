@@ -320,6 +320,7 @@ function PresetEditor({
             <label>
               {t('Name')}
               <input
+                autoComplete="off"
                 value={value.name}
                 onChange={(event) => change('name', event.target.value)}
                 required
@@ -328,6 +329,7 @@ function PresetEditor({
             <label>
               {t('Preset ID')}
               <input
+                autoComplete="off"
                 value={value.id}
                 onChange={(event) => change('id', event.target.value)}
                 disabled={!isNew}
@@ -363,6 +365,7 @@ function PresetEditor({
             <label>
               {t('Stack tags')}
               <input
+                autoComplete="off"
                 value={stacks}
                 onChange={(event) => setStacks(event.target.value)}
                 placeholder={t('mobile, expo')}

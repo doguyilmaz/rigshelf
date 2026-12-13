@@ -30,6 +30,7 @@ export function AiModelPicker({
     <div className="ai-model-picker">
       {manual ? (
         <input
+          autoComplete="off"
           id={id}
           aria-label={label}
           value={value}

@@ -224,6 +224,7 @@ function SemanticSearch(): ReactNode {
             ]}
           />
           <input
+            autoComplete="off"
             className="rs-inline-input"
             value={currentModel}
             aria-label={t('Embedding model')}

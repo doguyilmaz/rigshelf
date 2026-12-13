@@ -224,6 +224,7 @@ function NewKit({
         <label>
           {t('Name')}
           <input
+            autoComplete="off"
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="Expo + Supabase"
@@ -231,7 +232,11 @@ function NewKit({
         </label>
         <label>
           {t('What is it for?')}
-          <input value={description} onChange={(event) => setDescription(event.target.value)} />
+          <input
+            autoComplete="off"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+          />
         </label>
         <Select
           label={t('Builds on')}

@@ -151,6 +151,7 @@ export function ProjectLaunchpad({
             <label className="launchpad-project-search">
               <span className="sr-only">{t('Search recent projects')}</span>
               <input
+                autoComplete="off"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t('Find by name, folder or stack…')}

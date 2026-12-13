@@ -247,6 +247,7 @@ export function RuleEditor({
         <label>
           {t('Title')}
           <input
+            autoComplete="off"
             className="title-input"
             value={value.name}
             onChange={(event) => update('name', event.target.value)}
@@ -281,6 +282,7 @@ export function RuleEditor({
             {t('Priority ')}
             <span>{t('Lower numbers are written first')}</span>
             <input
+              autoComplete="off"
               type="number"
               min={0}
               max={1000}
@@ -364,6 +366,7 @@ export function RuleEditor({
         <label>
           {t('Why this exists')}
           <input
+            autoComplete="off"
             value={value.provenance}
             onChange={(event) => update('provenance', event.target.value)}
             placeholder={t('A user preference, a lesson, or an upstream source')}

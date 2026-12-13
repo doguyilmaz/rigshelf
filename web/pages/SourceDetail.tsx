@@ -175,6 +175,7 @@ export function SourceDetail({
           <label>
             {t('Display name')}
             <input
+              autoComplete="off"
               value={draft.name}
               onChange={(event) => setDraft({ ...draft, name: event.target.value })}
             />
@@ -182,6 +183,7 @@ export function SourceDetail({
           <label>
             {t('Source URL')}
             <input
+              autoComplete="off"
               type="url"
               value={draft.url}
               onChange={(event) => setDraft({ ...draft, url: event.target.value })}
@@ -190,6 +192,7 @@ export function SourceDetail({
           <label>
             {t('Installation recipe')}
             <input
+              autoComplete="off"
               value={draft.recipe}
               onChange={(event) => setDraft({ ...draft, recipe: event.target.value })}
             />

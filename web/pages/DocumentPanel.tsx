@@ -151,6 +151,7 @@ export function DocumentPanel({
               }}
             >
               <input
+                autoComplete="off"
                 value={instruction}
                 placeholder={t('What should change? Leave empty for a general cleanup…')}
                 aria-label={t('Instruction for the rewrite')}

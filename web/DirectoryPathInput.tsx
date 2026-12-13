@@ -111,6 +111,7 @@ export function DirectoryPathInput({
   return (
     <div className="directory-field">
       <input
+        autoComplete="off"
         id={id}
         aria-label={label}
         value={value}

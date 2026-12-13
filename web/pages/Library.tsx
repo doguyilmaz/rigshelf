@@ -733,6 +733,7 @@ export function AddToLibrary({
               <label>
                 {t('URL, repository, or installation command')}
                 <input
+                  autoComplete="off"
                   value={url}
                   onChange={(event) => setUrl(event.target.value)}
                   placeholder="https://github.com/expo/skills"
@@ -742,12 +743,17 @@ export function AddToLibrary({
               <label>
                 {t('Display name ')}
                 <span>{t('Optional')}</span>
-                <input value={name} onChange={(event) => setName(event.target.value)} />
+                <input
+                  autoComplete="off"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
               </label>
               <label>
                 {t('Installation recipe ')}
                 <span>{t('Stored, never executed on import')}</span>
                 <input
+                  autoComplete="off"
                   value={recipe}
                   onChange={(event) => setRecipe(event.target.value)}
                   placeholder={t('bunx skills add owner/repo')}
@@ -813,6 +819,7 @@ export function AddToLibrary({
               <label>
                 {t('Name')}
                 <input
+                  autoComplete="off"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   placeholder={t('my-project-workflow')}
@@ -823,6 +830,7 @@ export function AddToLibrary({
                 <label>
                   {t('When should an agent use it?')}
                   <input
+                    autoComplete="off"
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                     required
@@ -849,6 +857,7 @@ export function AddToLibrary({
                 {t('Tags ')}
                 <span>{t('Comma separated')}</span>
                 <input
+                  autoComplete="off"
                   value={tags}
                   onChange={(event) => setTags(event.target.value)}
                   placeholder={t('backend, typescript')}

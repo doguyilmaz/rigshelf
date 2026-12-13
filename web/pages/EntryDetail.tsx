@@ -511,6 +511,7 @@ function EntryInspector({
             <label>
               {t('Tags')}
               <input
+                autoComplete="off"
                 value={tags
                   .split(',')
                   .map((value) => value.trim())
@@ -710,6 +711,7 @@ function EntryInspector({
                 <label>
                   {entry.kind === 'skill' ? t('Skill name') : t('Name')}
                   <input
+                    autoComplete="off"
                     value={name}
                     maxLength={64}
                     onChange={(event) => setName(event.target.value)}
@@ -1124,7 +1126,11 @@ function SnapshotFiles({
               <div className="editor-form">
                 <label>
                   {t('Relative file path')}
-                  <input value={newPath} onChange={(event) => setNewPath(event.target.value)} />
+                  <input
+                    autoComplete="off"
+                    value={newPath}
+                    onChange={(event) => setNewPath(event.target.value)}
+                  />
                 </label>
                 <label>
                   {t('New file content')}

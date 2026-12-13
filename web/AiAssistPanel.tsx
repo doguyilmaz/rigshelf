@@ -404,6 +404,7 @@ export function AiAssistPanel({
                   />
                 ) : (
                   <input
+                    autoComplete="off"
                     id={`${fieldId}-model`}
                     value={model}
                     onChange={(event) => setModel(event.target.value)}
