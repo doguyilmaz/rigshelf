@@ -62,7 +62,6 @@
   "Check known sources every": "Bilinen kaynakları kontrol etme sıklığı",
   "Check source": "Kaynağı kontrol et",
   "Choose an option": "Bir seçenek seçin",
-  "Choose your agents": "Agent seçin",
   "Clear search": "Aramayı temizle",
   "Close dialog": "Pencereyi kapat",
   "Collect it once. Use it in the projects that need it.": "Bir kez kaydedin. Gereken projelerde kullanın.",
@@ -1864,5 +1863,11 @@
   "Some items could not be checked ({{count}})": "Bazı öğeler kontrol edilemedi ({{count}})",
   "Automatic · {{provider}}": "Otomatik · {{provider}}",
   "Add its key under API keys below.": "Anahtarını aşağıdaki API anahtarları bölümüne ekleyin.",
-  "Some items could not be checked ({{count}}); Inbox lists them.": "Bazı öğeler kontrol edilemedi ({{count}}); Gelen kutusu bunları listeliyor."
+  "Some items could not be checked ({{count}}); Inbox lists them.": "Bazı öğeler kontrol edilemedi ({{count}}); Gelen kutusu bunları listeliyor.",
+  "Step 1": "Adım 1",
+  "Step 2": "Adım 2",
+  "Which agents?": "Hangi Agent'lar?",
+  "What should change?": "Ne değişsin?",
+  "Start from a kit, then add or leave out single items.": "Bir kit ile başla, sonra tek tek öğe ekle ya da çıkar.",
+  "Directives written to this project ({{count}})": "Bu projeye yazılacak direktifler ({{count}})"
 }

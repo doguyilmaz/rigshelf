@@ -117,7 +117,8 @@ function WorkspaceAgents({ setup, state }: Pick<WorkspaceProps, 'setup' | 'state
     <section className="workspace-agents" aria-labelledby="workspace-agents-heading">
       <div className="workspace-section-title">
         <div>
-          <h2 id="workspace-agents-heading">{t('Choose your agents')}</h2>
+          <p className="workspace-step">{t('Step 1')}</p>
+          <h2 id="workspace-agents-heading">{t('Which agents?')}</h2>
           <p>{t('One kit. Written in each agent’s own format.')}</p>
         </div>
       </div>
@@ -491,25 +492,64 @@ export function ProjectWorkspace({
       <WorkspaceAgents {...{ setup, state }} />
       <div className="workspace-columns">
         <div className="workspace-main">
-          {knownProject && (
-            <>
-              <UpdatesPanel
-                projects={state.projects}
-                notify={notify}
-                projectId={knownProject.id}
-                hideWhenCurrent
+          <section className="workspace-changes" aria-labelledby="workspace-changes-heading">
+            <div className="workspace-section-title">
+              <div>
+                <p className="workspace-step">{t('Step 2')}</p>
+                <h2 id="workspace-changes-heading">{t('What should change?')}</h2>
+                <p>{t('Start from a kit, then add or leave out single items.')}</p>
+              </div>
+            </div>
+            <section className="workspace-preset">
+              <div className="workspace-section-title">
+                <div>
+                  <h3>{t('Start from a kit')}</h3>
+                  <p>
+                    {t('A reusable selection for this kind of project. Your own choices stay.')}
+                  </p>
+                </div>
+              </div>
+              <Select
+                id="preset-choice"
+                label={t('Kit')}
+                searchable
+                value={setup.preset}
+                onValueChange={setup.changePreset}
+                options={[
+                  {
+                    value: 'auto',
+                    label: t('Automatic · {{preset}}', {
+                      preset:
+                        state.presets.find((preset) => preset.id === detected.presetId)?.name ||
+                        detected.presetId,
+                    }),
+                  },
+                  ...state.presets.map((preset) => ({ value: preset.id, label: preset.name })),
+                ]}
               />
-              <HealthPanel projects={state.projects} projectId={knownProject.id} />
-            </>
-          )}
-          <WorkspaceBrief
-            key={setup.path}
-            {...{ setup, state, active: active && current }}
-            folded={
-              !setup.requirements.trim() &&
-              detected.recommendations.some((item) => item.reasons[0] === PRESERVED_REASON)
-            }
-          />
+              {differentProviders && (
+                <div className="preset-provider-defaults">
+                  <p>
+                    {t('Preset Agent defaults: {{agents}}', {
+                      agents: presetProviders
+                        .map(
+                          (provider) =>
+                            state.adapters.find((agent) => agent.id === provider)?.name || provider,
+                        )
+                        .join(', '),
+                    })}
+                  </p>
+                  <button
+                    type="button"
+                    className="inline-button"
+                    onClick={() => setup.adoptPresetAgents(presetProviders)}
+                  >
+                    {t('Use Preset Agents')}
+                  </button>
+                </div>
+              )}
+            </section>
+          </section>
           <WorkspaceKit
             entries={selected}
             allEntries={state.entries}
@@ -533,12 +573,36 @@ export function ProjectWorkspace({
               </button>
             </Notice>
           )}
-          <WorkspaceGuidance
-            rules={rules}
-            projects={state.projects}
-            onRead={setReading}
-            onManage={() => navigate('directives')}
+          {knownProject && (
+            <>
+              <UpdatesPanel
+                projects={state.projects}
+                notify={notify}
+                projectId={knownProject.id}
+                hideWhenCurrent
+              />
+              <HealthPanel projects={state.projects} projectId={knownProject.id} />
+            </>
+          )}
+          <WorkspaceBrief
+            key={setup.path}
+            {...{ setup, state, active: active && current }}
+            folded={
+              !setup.requirements.trim() &&
+              detected.recommendations.some((item) => item.reasons[0] === PRESERVED_REASON)
+            }
           />
+          <details className="workspace-guidance-fold">
+            <summary>
+              {t('Directives written to this project ({{count}})', { count: rules.length })}
+            </summary>
+            <WorkspaceGuidance
+              rules={rules}
+              projects={state.projects}
+              onRead={setReading}
+              onManage={() => navigate('directives')}
+            />
+          </details>
           {detected.guidanceIssues?.map((rule) => (
             <details className="guidance-finding" key={rule.id}>
               <summary>
@@ -559,53 +623,6 @@ export function ProjectWorkspace({
           ))}
         </div>
         <aside className="workspace-sidebar">
-          <section className="workspace-preset">
-            <div className="workspace-section-title">
-              <div>
-                <h2>{t('Start from a kit')}</h2>
-                <p>{t('A reusable selection for this kind of project. Your own choices stay.')}</p>
-              </div>
-            </div>
-            <Select
-              id="preset-choice"
-              label={t('Kit')}
-              searchable
-              value={setup.preset}
-              onValueChange={setup.changePreset}
-              options={[
-                {
-                  value: 'auto',
-                  label: t('Automatic · {{preset}}', {
-                    preset:
-                      state.presets.find((preset) => preset.id === detected.presetId)?.name ||
-                      detected.presetId,
-                  }),
-                },
-                ...state.presets.map((preset) => ({ value: preset.id, label: preset.name })),
-              ]}
-            />
-            {differentProviders && (
-              <div className="preset-provider-defaults">
-                <p>
-                  {t('Preset Agent defaults: {{agents}}', {
-                    agents: presetProviders
-                      .map(
-                        (provider) =>
-                          state.adapters.find((agent) => agent.id === provider)?.name || provider,
-                      )
-                      .join(', '),
-                  })}
-                </p>
-                <button
-                  type="button"
-                  className="inline-button"
-                  onClick={() => setup.adoptPresetAgents(presetProviders)}
-                >
-                  {t('Use Preset Agents')}
-                </button>
-              </div>
-            )}
-          </section>
           {detected.missing.length > 0 && (
             <details className="workspace-missing">
               <summary>

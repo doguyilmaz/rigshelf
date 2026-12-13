@@ -64,7 +64,6 @@
   "Check known sources every": "Check known sources every",
   "Check source": "Check source",
   "Choose an option": "Choose an option",
-  "Choose your agents": "Choose your agents",
   "Clear search": "Clear search",
   "Close dialog": "Close dialog",
   "Collect it once. Use it in the projects that need it.": "Collect it once. Use it in the projects that need it.",
@@ -1864,5 +1863,11 @@
   "Some items could not be checked ({{count}})": "Some items could not be checked ({{count}})",
   "Automatic · {{provider}}": "Automatic · {{provider}}",
   "Add its key under API keys below.": "Add its key under API keys below.",
-  "Some items could not be checked ({{count}}); Inbox lists them.": "Some items could not be checked ({{count}}); Inbox lists them."
+  "Some items could not be checked ({{count}}); Inbox lists them.": "Some items could not be checked ({{count}}); Inbox lists them.",
+  "Step 1": "Step 1",
+  "Step 2": "Step 2",
+  "Which agents?": "Which agents?",
+  "What should change?": "What should change?",
+  "Start from a kit, then add or leave out single items.": "Start from a kit, then add or leave out single items.",
+  "Directives written to this project ({{count}})": "Directives written to this project ({{count}})"
 }
