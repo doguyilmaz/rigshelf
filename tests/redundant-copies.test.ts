@@ -79,6 +79,18 @@ test('an identical project copy is removed in the plan and restored with its mod
   expect((await stat(join(local, 'empty'))).mode & 0o777).toBe(0o750);
 });
 
+test('rollback keeps the mode of a folder that came back before it ran', async () => {
+  const { store, local, plan } = await setup();
+  const prepared = await plan([local]);
+  await executePlan(store, prepared.id, 'apply');
+  await mkdir(local, { mode: 0o700 });
+  await chmod(local, 0o700);
+  await executePlan(store, prepared.id, 'rollback');
+  expect((await stat(local)).mode & 0o777).toBe(0o700);
+  expect((await stat(join(local, 'scripts'))).isDirectory()).toBe(true);
+  expect(await Bun.file(join(local, 'SKILL.md')).exists()).toBe(true);
+});
+
 test('a global copy that is a link back to the project copy does not count', async () => {
   const { global, local, plan } = await setup();
   await rm(global, { recursive: true });

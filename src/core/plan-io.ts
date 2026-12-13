@@ -113,7 +113,6 @@ async function removeEmptiedDirectories(plan: Plan): Promise<void> {
   }
 }
 
-/** Recreates the folders of removed copies, parents first, with their recorded modes. */
 /** Recreates missing folders of removed copies, parents first; folders that exist stay as they are. */
 async function restoreRemovedDirectories(plan: Plan): Promise<void> {
   for (const folder of [...(plan.removedDirectories || [])].reverse()) {
