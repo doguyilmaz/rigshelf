@@ -411,7 +411,9 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
       await add(
         instructions,
         Buffer.from(managedBlock(before ?? null, content)).toString('base64'),
-        'Update Rigshelf directive block; preserve authored text',
+        before === undefined
+          ? 'Create with the Rigshelf directive block'
+          : 'Update Rigshelf directive block; preserve authored text',
         true,
       );
     }
