@@ -17,7 +17,16 @@ import { checkVersion, newer, updateReminder, versionChecksDisabled } from './co
 import { VERSION } from './version';
 
 type Status = 'ok' | 'warn' | 'fail' | 'info';
-export type SkillCheck = { sources: number; failed: number; updates: number; edited: number };
+export type SkillCheck = {
+  sources: number;
+  failed: number;
+  /** Updates the check applied by itself under the `auto` update policy. */
+  applied: number;
+  /** Installed Skill folders with an unedited update waiting. */
+  updates: number;
+  edited: number;
+  apply: () => Promise<{ receipt: string; updated: number }>;
+};
 type Check = { status: Status; title: string; advice?: string };
 
 const color = Boolean(process.stderr.isTTY) && !process.env.NO_COLOR;
@@ -233,7 +242,7 @@ export async function runUpdate(
     }
   } else say(`${marks.info} Rigshelf ${latest} is available; run rigshelf update --yes`);
 
-  if (options.skills) await reportSkills(options.skills);
+  if (options.skills) await reportSkills(options.skills, options.yes);
 
   const records = recordedIntegrations(store).filter((record) => record.agent);
   if (!records.length) {
@@ -286,32 +295,46 @@ export async function runUpdate(
     }
 }
 
-async function reportSkills(check: () => Promise<SkillCheck>): Promise<void> {
+async function reportSkills(check: () => Promise<SkillCheck>, yes?: boolean): Promise<void> {
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
   try {
     const result = await check();
     if (!result.sources) return;
-    const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
     if (result.failed >= result.sources)
       say(`${marks.warn} Could not check any library source. Run: rigshelf update-check`);
-    else
+    else {
       say(
-        `${result.updates ? marks.warn : marks.ok} Checked ${plural(result.sources - result.failed, 'library source')}; ${
-          result.updates
-            ? `${plural(result.updates, 'update')} ready. Run: rigshelf updates`
-            : 'installed Skills and MCP servers are current'
+        `${marks.ok} Checked ${plural(result.sources - result.failed, 'library source')}${
+          result.applied
+            ? `; applied ${plural(result.applied, 'Skill update')} by your auto policy`
+            : ''
         }`,
       );
-    if (result.failed && result.failed < result.sources)
-      say(
-        `${marks.warn} ${plural(result.failed, 'source')} could not be checked. Run: rigshelf update-check`,
-      );
+      if (result.failed)
+        say(
+          `${marks.warn} ${plural(result.failed, 'source')} could not be checked. Run: rigshelf update-check`,
+        );
+    }
     if (result.edited)
       say(
-        `${marks.info} ${plural(result.edited, 'installed item')} edited by hand will not be overwritten`,
+        `${marks.info} ${plural(result.edited, 'installed Skill')} edited by hand will not be overwritten`,
       );
+    if (!result.updates) return;
+    if (
+      !(await ask(`Apply ${plural(result.updates, 'Skill update')}? (undo keeps a receipt)`, yes))
+    ) {
+      say(
+        `${marks.info} ${plural(result.updates, 'Skill update')} waiting. Run: rigshelf updates${process.stdin.isTTY ? '' : ', or rigshelf update --yes'}`,
+      );
+      return;
+    }
+    const applied = await result.apply();
+    say(
+      `${marks.ok} Updated ${plural(applied.updated, 'Skill folder')}. Undo: rigshelf update-undo ${applied.receipt}`,
+    );
   } catch (error) {
     say(
-      `${marks.warn} Skill check failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+      `${marks.warn} Skill update failed: ${error instanceof Error ? error.message : 'unknown error'}`,
     );
   }
 }

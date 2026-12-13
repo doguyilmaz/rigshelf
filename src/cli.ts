@@ -31,6 +31,7 @@ import { scan } from './core/scanner';
 import { seed } from './core/seeds';
 import { addSource } from './core/source-library';
 import { Store } from './core/store';
+import { updatedFolderCount } from './core/update-receipt';
 import { checkSource, discoverSourceSkills, importUpstreamSkill } from './core/upstream';
 import { checkProject, watchProject } from './core/watch';
 import { greet, runDoctor, runInit, runUpdate } from './guide-cli';
@@ -67,7 +68,7 @@ const help = `Rigshelf · One library for your coding agents
 Start
   rigshelf                                      Show status, then open the workbench
   rigshelf init [--agents claude,codex] [--yes] Connect your agents to Rigshelf
-  rigshelf update [--yes]                       Update Rigshelf and repair connected agents
+  rigshelf update [--yes]                       Update Rigshelf and Skills, repair connected agents
   rigshelf doctor [--fix] [--json]              Check the install, library and agents; --fix connects missing agents
   rigshelf ui [ssh-alias] [--port 47471] [--reset-access]
                                                 Open the workbench; with an SSH alias, that machine's
@@ -565,11 +566,22 @@ async function main(): Promise<void> {
           skills: async () => {
             const checked = await runUpdates(store, (updates) => updates.check());
             const listed = await runUpdates(store, (updates) => updates.list());
+            const installs = listed.groups
+              .filter((group) => group.kind === 'skill')
+              .flatMap((group) => group.installs);
+            const paths = installs
+              .filter((install) => install.state === 'update')
+              .map((install) => install.path);
             return {
               sources: checked.sources,
               failed: new Set(checked.failed.map((failure) => failure.source)).size,
-              updates: listed.counts.update,
-              edited: listed.counts.edited,
+              applied: checked.applied,
+              updates: paths.length,
+              edited: installs.filter((install) => install.state === 'edited').length,
+              apply: async () => {
+                const receipt = await runUpdates(store, (updates) => updates.apply(paths));
+                return { receipt: receipt.id, updated: updatedFolderCount(receipt) };
+              },
             };
           },
         });

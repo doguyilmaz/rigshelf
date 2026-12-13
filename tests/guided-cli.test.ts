@@ -361,3 +361,32 @@ test('init and update write only with consent, and update restores only what ini
     process.exitCode = 0;
   }
 });
+
+test('update applies waiting Skill updates only with consent', async () => {
+  const data = await fixture();
+  cleanup.push(data.cleanup);
+  const saved = process.env.RIGSHELF_NO_UPDATE_CHECK;
+  process.env.RIGSHELF_NO_UPDATE_CHECK = '1';
+  try {
+    let applied = 0;
+    const skills = async () => ({
+      sources: 2,
+      failed: 0,
+      applied: 0,
+      updates: 2,
+      edited: 0,
+      apply: async () => {
+        applied++;
+        return { receipt: 'receipt-1', updated: 2 };
+      },
+    });
+    const idle = fakeAgent(new Set());
+    await runUpdate(data.store, { skills }, idle.run, () => null);
+    expect(applied).toBe(0);
+    await runUpdate(data.store, { skills, yes: true }, idle.run, () => null);
+    expect(applied).toBe(1);
+  } finally {
+    if (saved === undefined) delete process.env.RIGSHELF_NO_UPDATE_CHECK;
+    else process.env.RIGSHELF_NO_UPDATE_CHECK = saved;
+  }
+});
