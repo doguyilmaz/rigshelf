@@ -345,7 +345,7 @@ export function Assistant(props: ShellProps): ReactNode {
 
   const noProvider =
     providers.data && !providers.data.providers.some((provider) => provider.available);
-  if (conversations.isPending) return null;
+  if (conversations.isPending) return <Spinner text={t('Loading…')} />;
   return (
     <div className="rs-page rs-assistant" data-history={hasHistory}>
       {review && (

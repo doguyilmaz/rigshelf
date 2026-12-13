@@ -379,12 +379,15 @@ try {
           await expect(notReady).toHaveCount(0);
           await choose(page, 'Model', model);
           await page.getByRole('textbox', { name: 'Message', exact: true }).fill(prompt);
+          await page.screenshot({ path: join(directory, 'assistant-before-first-send.png') });
           await page.getByRole('button', { name: 'Send', exact: true }).click();
           try {
             await expect(page.getByText(reply, { exact: true })).toBeVisible();
           } finally {
             proposalReady.resolve();
           }
+          await expect(page.locator('.rs-conversations li[aria-current="true"]')).toHaveCount(1);
+          await page.screenshot({ path: join(directory, 'assistant-after-first-send.png') });
 
           const title = `New Skill: ${proposal.name}`;
           const card = page.locator('.rs-proposal').filter({ hasText: title });
