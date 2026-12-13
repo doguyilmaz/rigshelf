@@ -41,7 +41,7 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 3. **Check for updates** in the Inbox, then **Add from a link** for anything new.
 4. **Set up a project** with a kit, review the plan and apply it. Reopen your agent so it picks up new files.
 
-![Inbox with quick actions and an available Skill update](assets/inbox.png)
+![Inbox with a Skill update opened: what changes, then the copies it replaces](assets/inbox.png)
 
 ## Where your data lives
 
