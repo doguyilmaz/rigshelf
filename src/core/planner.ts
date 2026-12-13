@@ -21,7 +21,7 @@ import { MAX_PLAN_BYTES, MAX_PLAN_CHANGES, planFile } from './plan-limits';
 import { projectMcpFile } from './project-config';
 import { adapter, mergeMcp } from './providers';
 import { effectiveRules, presetChain } from './recommend';
-import { redundantCopy } from './redundant-copies';
+import { COPY_REMOVAL, redundantCopy } from './redundant-copies';
 import { assertWritePath, checkedProject, hash, now, slug } from './safety';
 import { skillOutputPath } from './skill-paths';
 import type { Store } from './store';
@@ -465,7 +465,7 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
         beforeHash: hash(file.bytes),
         before: file.bytes.toString('base64'),
         after: null,
-        reason: 'Remove a project copy identical to the global one',
+        reason: COPY_REMOVAL,
         beforeMode: file.mode,
       });
     }

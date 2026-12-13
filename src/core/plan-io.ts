@@ -12,7 +12,7 @@ import { planFile } from './plan-limits';
 import { projectMcpFile } from './project-config';
 import { preserveProjectInventory } from './project-inventory';
 import { adapter } from './providers';
-import { verifyKeptGlobals } from './redundant-copies';
+import { COPY_REMOVAL, verifyKeptGlobals } from './redundant-copies';
 import { assertWritePath, checkedProject, hash, inside, now, safeRelative, slug } from './safety';
 import type { Store } from './store';
 
@@ -106,23 +106,25 @@ export async function removeCreatedDirectories(plan: Plan): Promise<void> {
 }
 
 async function removeEmptiedDirectories(plan: Plan): Promise<void> {
-  for (const { path } of plan.removedDirectories || []) {
-    const target = await ownDirectory(plan.projectPath, path);
+  for (const folder of plan.removedDirectories || []) {
+    if (typeof folder !== 'object') continue;
+    const target = await ownDirectory(plan.projectPath, folder.path);
     if (target) await rmdir(target).catch(() => undefined);
   }
 }
 
 /** Recreates the folders of removed copies, parents first, with their recorded modes. */
+/** Recreates missing folders of removed copies, parents first; folders that exist stay as they are. */
 async function restoreRemovedDirectories(plan: Plan): Promise<void> {
-  for (const { path, mode } of [...(plan.removedDirectories || [])].reverse()) {
-    const target = join(plan.projectPath, safeRelative(path));
-    if (!(await lstat(target).catch(() => null))) {
-      const parent = dirname(path);
-      if (parent !== '.' && !(await ownDirectory(plan.projectPath, parent)))
-        throw new Error(`Cannot restore ${path}: its parent folder is missing or linked.`);
-      await mkdir(target, { mode });
-    }
-    if (await ownDirectory(plan.projectPath, path)) await chmod(target, mode);
+  for (const folder of [...(plan.removedDirectories || [])].reverse()) {
+    if (typeof folder !== 'object') continue;
+    const target = join(plan.projectPath, safeRelative(folder.path));
+    if (await lstat(target).catch(() => null)) continue;
+    const parent = dirname(folder.path);
+    if (parent !== '.' && !(await ownDirectory(plan.projectPath, parent)))
+      throw new Error(`Cannot restore ${folder.path}: its parent folder is missing or linked.`);
+    await mkdir(target, { mode: folder.mode });
+    await chmod(target, folder.mode);
   }
 }
 
@@ -216,8 +218,11 @@ export async function executePlan(
     await lock.writeFile(JSON.stringify({ pid: process.pid, planId: plan.id, direction }));
     await guard?.();
     await verifyChanges(plan, direction);
-    if (direction === 'apply') await verifyKeptGlobals(plan.keptGlobals ?? [], plan.projectPath);
-    else await restoreRemovedDirectories(plan);
+    if (direction === 'apply') {
+      if (plan.changes.some((change) => change.reason === COPY_REMOVAL) && !plan.keptGlobals)
+        throw new Error('This plan was made by an older Rigshelf. Create a new plan.');
+      await verifyKeptGlobals(plan.keptGlobals ?? [], plan.projectPath);
+    }
     if (direction === 'apply') {
       plan.createdDirectories = await stillMissing(plan);
       const projectId = `project-${hash(plan.projectPath).slice(0, 20)}`;
@@ -234,6 +239,7 @@ export async function executePlan(
       startedAt: now(),
     };
     store.put('journal', journal);
+    if (direction === 'rollback') await restoreRemovedDirectories(plan);
     await applyChanges(store, plan, journal, guard);
     if (direction === 'rollback') await removeCreatedDirectories(plan);
     else await removeEmptiedDirectories(plan);

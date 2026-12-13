@@ -132,3 +132,18 @@ test('a copy another agent folder links to is refused so the link does not break
   });
   await expect(plan([local])).rejects.toThrow('removing the copy would break it');
 });
+
+test('a file named __proto__ is compared like any other file', async () => {
+  const { global, local, plan } = await setup();
+  await Bun.write(join(local, '__proto__'), 'mine\n');
+  await Bun.write(join(global, '__proto__'), 'theirs\n');
+  await expect(plan([local])).rejects.toThrow('no longer matches its global copy');
+});
+
+test('a copy removal planned by an older version is refused at apply', async () => {
+  const { store, local, plan } = await setup();
+  const prepared = await plan([local]);
+  store.put('plan', { ...prepared, keptGlobals: undefined });
+  await expect(executePlan(store, prepared.id, 'apply')).rejects.toThrow('older Rigshelf');
+  expect(await Bun.file(join(local, 'SKILL.md')).exists()).toBe(true);
+});

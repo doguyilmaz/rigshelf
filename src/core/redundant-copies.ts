@@ -6,11 +6,12 @@ import { hash, inside, safeRelative } from './safety';
 import type { Store } from './store';
 
 const MAX_COPY_FILES = 500;
+export const COPY_REMOVAL = 'Remove a project copy identical to the global one';
 
-/** A global folder the plan relies on, with the hash of each file at planning time. */
+/** A global folder the plan relies on, with each file's hash at planning time as name/hash pairs. */
 export interface KeptGlobal {
   path: string;
-  files: Record<string, string>;
+  files: [string, string][];
 }
 
 export interface CopyRemoval {
@@ -49,23 +50,22 @@ async function separateFolder(path: string, other: string): Promise<boolean> {
   return !inside(mine, theirs) && !inside(theirs, mine);
 }
 
-async function hashes(path: string): Promise<Record<string, string> | undefined> {
+async function hashes(path: string): Promise<Map<string, string> | undefined> {
   const { files } = await tree(path).catch(() => ({ files: undefined }));
   if (!files) return undefined;
-  const result: Record<string, string> = {};
+  const result = new Map<string, string>();
   for (const [name, file] of files) {
     const bytes = await planFile(file);
     if (!bytes) return undefined;
-    result[name] = hash(bytes);
+    result.set(name, hash(bytes));
   }
   return result;
 }
 
-function sameHashes(left: Record<string, string>, right: Record<string, string>): boolean {
-  const names = Object.keys(left);
-  return (
-    names.length === Object.keys(right).length && names.every((name) => left[name] === right[name])
-  );
+function sameHashes(left: Map<string, string>, right: Map<string, string>): boolean {
+  if (left.size !== right.size) return false;
+  for (const [name, value] of left) if (right.get(name) !== value) return false;
+  return true;
 }
 
 /** Why a project Skill folder cannot be removed as a plain copy; undefined when it can. */
@@ -148,15 +148,16 @@ export async function redundantCopy(
     if (total > MAX_PLAN_BYTES) throw new Error(`${basename(copyPath)} is too large to compare.`);
     buffers.set(name, bytes);
   }
-  const mine: Record<string, string> = {};
-  for (const [name, bytes] of buffers) mine[name] = hash(bytes);
+  const mine = new Map<string, string>();
+  for (const [name, bytes] of buffers) mine.set(name, hash(bytes));
   for (const global of await globalCandidates(installations, local)) {
+    if (!(await separateFolder(global, projectPath))) continue;
     const theirs = await hashes(global);
     if (!theirs || !sameHashes(mine, theirs)) continue;
     const removal: CopyRemoval = {
       files: [],
       directories: folders,
-      kept: { path: global, files: theirs },
+      kept: { path: global, files: [...theirs] },
     };
     for (const [name, path] of files) {
       const bytes = buffers.get(name);
@@ -177,7 +178,7 @@ export async function verifyKeptGlobals(kept: KeptGlobal[], projectPath: string)
   for (const global of kept) {
     const separate = await separateFolder(global.path, projectPath).catch(() => false);
     const current = separate ? await hashes(global.path) : undefined;
-    if (!current || !sameHashes(current, global.files))
+    if (!current || !sameHashes(current, new Map(global.files)))
       throw new Error(
         `The global copy ${basename(global.path)} changed since planning. Create a new plan.`,
       );
