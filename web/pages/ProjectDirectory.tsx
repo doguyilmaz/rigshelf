@@ -1,5 +1,5 @@
 import { ArrowRight, FolderOpen, Layers3, SearchX, Zap } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import type { ProjectSummary, projectCounts } from '../../src/core/workbench-state';
 import { shortPath } from '../api';
 import { ClientGroup } from '../ClientMark';
@@ -19,6 +19,15 @@ import {
 import { Select } from '../Select';
 
 type Inventory = ReturnType<typeof projectCounts>;
+
+function nameParts(name: string) {
+  let at = 0;
+  return name.split(/(?<=[._-])/).map((part) => {
+    const item = { part, at };
+    at += part.length;
+    return item;
+  });
+}
 
 /** Keep enough of each path to distinguish checkouts with the same last two segments. */
 function folderLabels(projects: ProjectSummary[]) {
@@ -79,7 +88,12 @@ function ProjectRow({
         <ProjectStamp stacks={project.stacks} platform={platform} />
         <span className="project-identity">
           <strong className="project-name" title={project.name}>
-            {project.name}
+            {nameParts(project.name).map(({ part, at }) => (
+              <Fragment key={at}>
+                {at > 0 && <wbr />}
+                {part}
+              </Fragment>
+            ))}
           </strong>
           <span className="project-path" title={project.path}>
             <bdi>{folder}</bdi>
