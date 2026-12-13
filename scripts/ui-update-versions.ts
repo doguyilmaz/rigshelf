@@ -100,6 +100,11 @@ try {
       await expect(header).toContainText('Shared agent folder · Global');
       await expect(header).toContainText('2 other copies kept as is');
       await expect(header).toHaveAttribute('aria-expanded', 'false');
+      await expect(card.getByRole('button', { name: 'Review update', exact: true })).toBeVisible();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await assertSurfaceFits(page, 'Closed update card at 390');
+      await card.screenshot({ path: join(screenshots, 'closed-mobile.png') });
+      await page.setViewportSize({ width: 1280, height: 900 });
       await header.click();
       await expect(card.getByText('1 file is affected')).toBeVisible();
       await expect(card.getByText('− Read the original guide.')).toBeVisible();
@@ -304,7 +309,9 @@ try {
       );
       await page.reload();
       await expect(updates.getByRole('alert')).toContainText('Restart Rigshelf');
-      await expect(updates.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0);
+      await expect(updates.getByRole('button', { name: /^(Update|Review update)$/ })).toHaveCount(
+        0,
+      );
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
