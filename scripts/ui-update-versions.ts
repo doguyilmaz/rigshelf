@@ -80,7 +80,8 @@ async function prepare() {
     unchanged: 1,
     applied: 0,
     failed: [
-      { source: 'example/offline', error: 'Source could not be reached.' },
+      { source: 'example/guides', error: 'No longer present upstream.', item: 'retired-guide' },
+      { source: 'example/guides', error: 'No longer present upstream.', item: 'old-checklist' },
       { source: 'example/offline', error: 'Source could not be reached.' },
     ],
   });
@@ -106,9 +107,14 @@ try {
       const card = updates.locator('.rs-update');
       await expect(card).toHaveCount(1);
       const failures = updates.locator('.rs-check-failed');
-      await failures.getByText('1 source could not be checked', { exact: true }).click();
-      await expect(failures.getByText('example/offline', { exact: true })).toBeVisible();
-      await expect(failures.getByText('Source could not be reached.')).toBeVisible();
+      await failures.getByText('Some items could not be checked (3)', { exact: true }).click();
+      await expect(failures.locator('li')).toHaveCount(2);
+      await expect(failures.locator('li').first()).toContainText(
+        'example/guides retired-guide, old-checklist · No longer present upstream.',
+      );
+      await expect(failures.locator('li').nth(1)).toContainText(
+        'example/offline Source could not be reached.',
+      );
       const header = card.getByRole('button', { name: /agents-sdk/ });
       await expect(header).toContainText('New version from example/guides');
       await expect(header).toContainText('v1.0.0');

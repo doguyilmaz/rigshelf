@@ -23,6 +23,7 @@ import {
   refreshSourceSkills,
   type SkillRefresh,
   setGithubToken,
+  skillFolderName,
 } from '../core/upstream';
 import { Catalog } from './Catalog';
 import { Secrets } from './Secrets';
@@ -412,6 +413,7 @@ export class Updates extends Context.Service<
                       summary.failed.push({
                         source: sources.get(sourceId)?.name ?? sourceId,
                         error: result.error ?? 'Could not refresh this Skill.',
+                        item: skillFolderName(result.path),
                       });
                   }
                 }),

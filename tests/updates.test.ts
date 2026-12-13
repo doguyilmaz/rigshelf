@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { Layer, ManagedRuntime } from 'effect';
 import { importSkillDirectory, saveSkill } from '../src/core/ingest';
 import type { Project, Source } from '../src/core/model';
+import { skillFolderName } from '../src/core/upstream';
 import { Catalog } from '../src/services/Catalog';
 import { Secrets } from '../src/services/Secrets';
 import { skillFolderHash, updatedSkillsLock } from '../src/services/skills-lock';
@@ -362,4 +363,9 @@ test('an update check keeps the keychain GitHub token out of the process environ
   await runtime.runPromise(Updates.use((updates) => updates.check(['no-such-source'])));
   expect(process.env.GITHUB_TOKEN).toBeUndefined();
   if (before !== undefined) process.env.GITHUB_TOKEN = before;
+});
+
+test('a failed Skill is reported by its folder name', () => {
+  expect(skillFolderName('skills/expo-router/SKILL.md')).toBe('expo-router');
+  expect(skillFolderName('SKILL.md')).toBeUndefined();
 });

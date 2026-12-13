@@ -258,9 +258,14 @@ export function UpdatesPanel({
         }
       />
     );
-  const failedSources = [
-    ...new Map((data?.lastCheck?.failed ?? []).map((item) => [item.source, item])).values(),
-  ];
+  const failures = data?.lastCheck?.failed ?? [];
+  const failedGroups = new Map<string, { source: string; error: string; items: string[] }>();
+  for (const { source, error, item } of failures) {
+    const key = `${source}\n${error}`;
+    const group = failedGroups.get(key) ?? { source, error, items: [] };
+    if (item) group.items.push(item);
+    failedGroups.set(key, group);
+  }
   if (hideWhenCurrent && list.isSuccess && !newer.length && !differing.length && !receipt)
     return null;
   return (
@@ -283,17 +288,19 @@ export function UpdatesPanel({
           </Button>
         )}
       </div>
-      {!!failedSources.length && (
+      {!!failures.length && (
         <details className="rs-check-failed">
           <summary>
-            {failedSources.length === 1
-              ? t('1 source could not be checked')
-              : t('{{count}} sources could not be checked', { count: failedSources.length })}
+            {t('Some items could not be checked ({{count}})', { count: failures.length })}
           </summary>
           <ul>
-            {failedSources.map(({ source, error }) => (
-              <li key={source}>
-                <strong>{source}</strong> <span className="rs-muted">{error}</span>
+            {[...failedGroups.values()].map(({ source, error, items }) => (
+              <li key={`${source}\n${error}`}>
+                <strong>{source}</strong>{' '}
+                <span className="rs-muted">
+                  {items.length ? `${items.join(', ')} · ` : ''}
+                  {error}
+                </span>
               </li>
             ))}
           </ul>

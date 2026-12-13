@@ -308,7 +308,14 @@ export const CheckSummary = Schema.Struct({
   sources: Schema.Number,
   imported: Schema.Number,
   unchanged: Schema.Number,
-  failed: Schema.Array(Schema.Struct({ source: Schema.String, error: Schema.String })),
+  failed: Schema.Array(
+    Schema.Struct({
+      source: Schema.String,
+      error: Schema.String,
+      /** Skill folder name when one item failed rather than the whole source. */
+      item: Schema.optional(Schema.String),
+    }),
+  ),
   applied: Schema.Number,
 });
 export type CheckSummary = typeof CheckSummary.Type;

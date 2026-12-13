@@ -370,6 +370,12 @@ function gitBlobSha(data: Uint8Array): string {
   return createHash('sha1').update(`blob ${data.byteLength}\0`).update(data).digest('hex');
 }
 
+/** Folder name of a Skill from its upstream `…/SKILL.md` path; undefined for a root Skill. */
+export function skillFolderName(path: string): string | undefined {
+  const folder = path.split('/').slice(0, -1);
+  return folder.at(-1) || undefined;
+}
+
 export interface SkillRefresh {
   path: string;
   status: 'unchanged' | 'imported' | 'failed';
