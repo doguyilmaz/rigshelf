@@ -105,7 +105,7 @@ export async function removeCreatedDirectories(plan: Plan): Promise<void> {
   }
 }
 
-async function removeEmptiedDirectories(plan: Plan): Promise<void> {
+export async function removeEmptiedDirectories(plan: Plan): Promise<void> {
   for (const folder of plan.removedDirectories || []) {
     if (typeof folder !== 'object') continue;
     const target = await ownDirectory(plan.projectPath, folder.path);
@@ -114,7 +114,7 @@ async function removeEmptiedDirectories(plan: Plan): Promise<void> {
 }
 
 /** Recreates missing folders of removed copies, parents first; folders that exist stay as they are. */
-async function restoreRemovedDirectories(plan: Plan): Promise<void> {
+export async function restoreRemovedDirectories(plan: Plan): Promise<void> {
   for (const folder of [...(plan.removedDirectories || [])].reverse()) {
     if (typeof folder !== 'object') continue;
     const target = join(plan.projectPath, safeRelative(folder.path));

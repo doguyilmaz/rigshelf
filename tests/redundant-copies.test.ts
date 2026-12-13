@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { chmod, mkdir, rm, stat, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createPlan, executePlan } from '../src/core/planner';
+import { recoverPlan } from '../src/core/recovery';
 import { hash } from '../src/core/safety';
 import { fixture, sampleSkill } from './helpers';
 
@@ -89,6 +90,20 @@ test('rollback keeps the mode of a folder that came back before it ran', async (
   expect((await stat(local)).mode & 0o777).toBe(0o700);
   expect((await stat(join(local, 'scripts'))).isDirectory()).toBe(true);
   expect(await Bun.file(join(local, 'SKILL.md')).exists()).toBe(true);
+});
+
+test('recovering an interrupted removal brings the folders back with their modes', async () => {
+  const { store, local, plan } = await setup();
+  await mkdir(join(local, 'empty'), { mode: 0o750 });
+  await chmod(join(local, 'empty'), 0o750);
+  const prepared = await plan([local]);
+  await executePlan(store, prepared.id, 'apply');
+  const journal = store.get<Record<string, unknown>>('journal', prepared.id);
+  store.put('journal', { ...journal, id: prepared.id, state: 'writing', direction: 'apply' });
+  await recoverPlan(store, prepared.id);
+  expect((await stat(join(local, 'empty'))).mode & 0o777).toBe(0o750);
+  expect((await stat(join(local, 'scripts'))).mode & 0o777).toBe(0o755);
+  expect((await stat(join(local, 'scripts', 'run.sh'))).mode & 0o777).toBe(0o755);
 });
 
 test('a global copy that is a link back to the project copy does not count', async () => {
