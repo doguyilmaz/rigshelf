@@ -2659,6 +2659,10 @@ body {
     min-width: 40px;
     min-height: 40px;
   }
+  .rs-update-others > summary,
+  .rs-check-failed > summary {
+    min-height: 44px;
+  }
   .search-box button {
     min-width: 44px;
     min-height: 44px;
