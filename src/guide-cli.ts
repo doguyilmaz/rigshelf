@@ -1,6 +1,7 @@
 import { access, constants } from 'node:fs/promises';
 import {
   connectIntegration,
+  integrationScope,
   integrationState,
   integrations,
   manualAgents,
@@ -98,6 +99,12 @@ export async function doctorChecks(store: Store, run: Run = runCommand): Promise
         status: 'ok',
         title: `${integration.label}: ${integration.provides} connected`,
       });
+    else if (state === 'unknown')
+      checks.push({
+        status: 'warn',
+        title: `${integration.label}: could not read its settings`,
+        advice: `Check that \`${integration.command}\` runs and is signed in.`,
+      });
     else
       checks.push({
         status: 'warn',
@@ -161,8 +168,11 @@ export async function runInit(
       continue;
     }
     if (state === 'connected') {
-      store.put('integration', { id: integration.agent, registeredAt: new Date().toISOString() });
       say(`${marks.ok} ${integration.label}: already connected`);
+      continue;
+    }
+    if (state === 'unknown') {
+      say(`${marks.warn} ${integration.label}: could not read its settings; skipped`);
       continue;
     }
     if (!ask(`Connect ${integration.label} (${integration.provides})?`, options.yes)) {
@@ -200,19 +210,32 @@ export async function runUpdate(
   else if (channel !== 'binary')
     say(`${marks.warn} Rigshelf ${latest} is available. Run: ${updateCommand(channel)}`);
   else if (ask(`Update Rigshelf ${VERSION} to ${latest}?`, options.yes)) {
-    const path = await replaceBinary(latest);
-    say(`${marks.ok} Updated ${path} to ${latest} (checksum verified)`);
+    try {
+      const path = await replaceBinary(latest);
+      say(`${marks.ok} Updated ${path} to ${latest} (checksum verified)`);
+    } catch (error) {
+      say(`${marks.fail} ${error instanceof Error ? error.message : 'Update failed'}`);
+      process.exitCode = 1;
+    }
   } else say(`${marks.info} Rigshelf ${latest} is available; run rigshelf update --yes`);
 
-  const recorded = new Set(recordedIntegrations(store).map((record) => record.id));
+  const recorded = new Map(recordedIntegrations(store).map((record) => [record.id, record]));
   if (!recorded.size) {
     say(`${marks.info} No agents connected by Rigshelf yet. Run: rigshelf init`);
     return;
   }
   for (const integration of integrations.filter((item) => recorded.has(item.agent))) {
+    if (recorded.get(integration.agent)?.scope !== integrationScope(integration)) {
+      say(
+        `${marks.info} ${integration.label}: connected from another account or config folder; run rigshelf init here to manage it`,
+      );
+      continue;
+    }
     const state = await integrationState(integration, run);
     try {
       if (state === 'no-cli') say(`${marks.info} ${integration.label}: CLI no longer installed`);
+      else if (state === 'unknown')
+        say(`${marks.warn} ${integration.label}: could not read its settings; left as it is`);
       else if (state === 'missing') {
         await connectIntegration(store, integration, run);
         say(`${marks.ok} ${integration.label}: restored the ${integration.provides}`);

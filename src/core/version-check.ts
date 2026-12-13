@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { lstat, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { VERSION } from '../version';
 
@@ -6,7 +6,10 @@ const RELEASES = 'https://api.github.com/repos/doguyilmaz/rigshelf/releases/late
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VERSION_PATTERN = /^v?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/;
 
-type VersionCache = { checkedAt: number; latest: string };
+/** `checkedAt` is the last attempt; `latest` the last version GitHub reported, if any. */
+type VersionCache = { checkedAt: number; latest?: string };
+const CACHE = 'version-check.json';
+const pending = new Map<string, Promise<string | undefined>>();
 
 export function newer(candidate: string, current = VERSION): boolean {
   const next = VERSION_PATTERN.exec(candidate);
@@ -24,15 +27,28 @@ export function versionChecksDisabled(environment = process.env): boolean {
 }
 
 async function cached(directory: string): Promise<VersionCache | undefined> {
-  const raw = await readFile(join(directory, 'version-check.json'), 'utf8').catch(() => undefined);
-  if (!raw) return undefined;
+  const path = join(directory, CACHE);
+  const stats = await lstat(path).catch(() => undefined);
+  if (!stats?.isFile() || stats.size > 4096) return undefined;
   try {
-    const value = JSON.parse(raw) as Partial<VersionCache>;
-    return typeof value.checkedAt === 'number' && typeof value.latest === 'string'
+    const value = JSON.parse(await readFile(path, 'utf8')) as Partial<VersionCache>;
+    if (typeof value.checkedAt !== 'number') return undefined;
+    return typeof value.latest === 'string' && VERSION_PATTERN.test(value.latest)
       ? { checkedAt: value.checkedAt, latest: value.latest }
-      : undefined;
+      : { checkedAt: value.checkedAt };
   } catch {
     return undefined;
+  }
+}
+
+/** Replaces the cache file itself, never a file a link points to. */
+async function remember(directory: string, value: VersionCache): Promise<void> {
+  const temporary = join(directory, `${CACHE}.${process.pid}.${Date.now()}.tmp`);
+  try {
+    await writeFile(temporary, JSON.stringify(value), { flag: 'wx', mode: 0o600 });
+    await rename(temporary, join(directory, CACHE));
+  } catch {
+    await rm(temporary, { force: true });
   }
 }
 
@@ -59,25 +75,29 @@ export async function checkVersion(
     environment?: NodeJS.ProcessEnv;
   } = {},
 ): Promise<string | undefined> {
+  if (versionChecksDisabled(options.environment)) return undefined;
   const now = options.now ?? Date.now();
   const previous = await cached(directory);
-  if (
-    versionChecksDisabled(options.environment) ||
-    (!options.force && previous && now - previous.checkedAt < DAY_MS)
-  )
-    return previous?.latest;
-  const latest = await latestVersion(options.fetcher).catch(() => undefined);
-  if (!latest) return previous?.latest;
-  await writeFile(
-    join(directory, 'version-check.json'),
-    JSON.stringify({ checkedAt: now, latest }),
-  ).catch(() => undefined);
-  return latest;
+  if (!options.force && previous && now - previous.checkedAt < DAY_MS) return previous.latest;
+  const running = pending.get(directory);
+  if (running) return running;
+  const check = latestVersion(options.fetcher)
+    .catch(() => undefined)
+    .then(async (latest) => {
+      await remember(directory, { checkedAt: now, latest: latest ?? previous?.latest });
+      return latest ?? previous?.latest;
+    })
+    .finally(() => pending.delete(directory));
+  pending.set(directory, check);
+  return check;
 }
 
 /** The reminder from the last check, without a network request. */
-export async function updateReminder(directory: string): Promise<string | undefined> {
-  if (versionChecksDisabled()) return undefined;
+export async function updateReminder(
+  directory: string,
+  environment: NodeJS.ProcessEnv = process.env,
+): Promise<string | undefined> {
+  if (versionChecksDisabled(environment)) return undefined;
   const latest = (await cached(directory))?.latest;
   return latest && newer(latest) ? latest : undefined;
 }

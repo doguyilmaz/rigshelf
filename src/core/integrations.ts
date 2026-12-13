@@ -3,8 +3,10 @@ import { brand } from './brand';
 import type { Store } from './store';
 
 export type Run = (argv: string[]) => Promise<{ code: number; stdout: string }>;
-export type IntegrationState = 'connected' | 'missing' | 'no-cli' | 'manual';
-export type IntegrationRecord = { id: string; registeredAt: string };
+/** `unknown`: the agent CLI answered, but not in a way that proves Rigshelf is absent. */
+export type IntegrationState = 'connected' | 'missing' | 'unknown' | 'no-cli';
+/** `scope` names the CLI and config folder the connection was made in. */
+export type IntegrationRecord = { id: string; registeredAt: string; scope: string };
 
 type Integration = {
   agent: string;
@@ -12,13 +14,19 @@ type Integration = {
   command: string;
   /** What the agent gets: the plugin brings the MCP server, the Skill and the report hook. */
   provides: string;
+  /** Environment variable that selects the agent's config folder, part of the record's scope. */
+  configVariable?: string;
   check: string[];
-  connected: (output: string) => boolean;
+  /** Undefined when the output cannot be read. */
+  connected: (output: string) => boolean | undefined;
   install: string[][];
+  /** When the first install step fails, this must show it is already in place before going on. */
+  prepared?: { check: string[]; ready: (output: string) => boolean | undefined };
   refresh?: string[][];
 };
 
 const PLUGIN = `${brand.slug}@${brand.slug}`;
+const REPOSITORY = 'doguyilmaz/rigshelf';
 const SERVER = [brand.command, 'mcp'];
 
 function parsed(output: string): unknown {
@@ -29,15 +37,20 @@ function parsed(output: string): unknown {
   }
 }
 
-function listsName(output: string, key: 'id' | 'name', value: string): boolean {
+/** Whether a JSON list has an enabled item whose `key` is `value`; undefined when it is not a list. */
+function listsName(
+  output: string,
+  key: 'id' | 'name',
+  value: string,
+  extra: (item: Record<string, unknown>) => boolean = () => true,
+): boolean | undefined {
   const list = parsed(output);
-  return (
-    Array.isArray(list) &&
-    list.some(
-      (item) =>
-        item && typeof item === 'object' && (item as Record<string, unknown>)[key] === value,
-    )
-  );
+  if (!Array.isArray(list)) return undefined;
+  return list.some((item) => {
+    if (!item || typeof item !== 'object') return false;
+    const record = item as Record<string, unknown>;
+    return record[key] === value && record.enabled !== false && extra(record);
+  });
 }
 
 export const integrations: Integration[] = [
@@ -46,12 +59,17 @@ export const integrations: Integration[] = [
     label: 'Claude Code',
     command: 'claude',
     provides: 'plugin (MCP server, Skill, change reports)',
+    configVariable: 'CLAUDE_CONFIG_DIR',
     check: ['plugin', 'list', '--json'],
     connected: (output) => listsName(output, 'id', PLUGIN),
     install: [
-      ['plugin', 'marketplace', 'add', 'doguyilmaz/rigshelf'],
+      ['plugin', 'marketplace', 'add', REPOSITORY],
       ['plugin', 'install', PLUGIN],
     ],
+    prepared: {
+      check: ['plugin', 'marketplace', 'list', '--json'],
+      ready: (output) => listsName(output, 'name', brand.slug, (item) => item.repo === REPOSITORY),
+    },
     refresh: [
       ['plugin', 'marketplace', 'update', brand.slug],
       ['plugin', 'update', PLUGIN],
@@ -62,6 +80,7 @@ export const integrations: Integration[] = [
     label: 'Codex',
     command: 'codex',
     provides: 'MCP server',
+    configVariable: 'CODEX_HOME',
     check: ['mcp', 'list', '--json'],
     connected: (output) => listsName(output, 'name', brand.slug),
     install: [['mcp', 'add', brand.slug, '--', ...SERVER]],
@@ -130,9 +149,22 @@ export async function integrationState(
   run: Run = runCommand,
   which: (command: string) => string | null = Bun.which,
 ): Promise<IntegrationState> {
-  if (!which(integration.command)) return 'no-cli';
+  return which(integration.command) ? readState(integration, run) : 'no-cli';
+}
+
+async function readState(integration: Integration, run: Run): Promise<IntegrationState> {
   const result = await run(launch(integration, integration.check)).catch(() => undefined);
-  return result?.code === 0 && integration.connected(result.stdout) ? 'connected' : 'missing';
+  if (result?.code !== 0) return 'unknown';
+  const connected = integration.connected(result.stdout);
+  return connected === undefined ? 'unknown' : connected ? 'connected' : 'missing';
+}
+
+export function integrationScope(
+  integration: Integration,
+  environment: NodeJS.ProcessEnv = process.env,
+): string {
+  const folder = integration.configVariable ? (environment[integration.configVariable] ?? '') : '';
+  return `${cliLauncher(integration.command, environment).join(' ')}|${folder}`;
 }
 
 export function recordedIntegrations(store: Store): IntegrationRecord[] {
@@ -149,18 +181,26 @@ export async function connectIntegration(
   run: Run = runCommand,
 ): Promise<string[]> {
   const ran: string[] = [];
+  const failed = (argv: string[], code: number) =>
+    new Error(`${integration.label}: \`${argv.join(' ')}\` failed (exit ${code}).`);
   for (const [index, args] of integration.install.entries()) {
     const argv = launch(integration, args);
     const result = await run(argv);
     ran.push(argv.join(' '));
-    // A marketplace that is already added reports an error; the install that follows decides.
-    const tolerated = index === 0 && integration.install.length > 1;
-    if (result.code !== 0 && !tolerated)
-      throw new Error(`${integration.label}: \`${argv.join(' ')}\` failed (exit ${result.code}).`);
+    if (result.code === 0) continue;
+    if (index !== 0 || !integration.prepared) throw failed(argv, result.code);
+    const check = await run(launch(integration, integration.prepared.check));
+    if (check.code !== 0 || !integration.prepared.ready(check.stdout))
+      throw failed(argv, result.code);
   }
+  if ((await readState(integration, run)) !== 'connected')
+    throw new Error(
+      `${integration.label}: the CLI finished, but Rigshelf is not listed afterwards.`,
+    );
   store.put<IntegrationRecord>('integration', {
     id: integration.agent,
     registeredAt: new Date().toISOString(),
+    scope: integrationScope(integration),
   });
   return ran;
 }
@@ -173,7 +213,9 @@ export async function refreshIntegration(
   const ran: string[] = [];
   for (const args of integration.refresh ?? []) {
     const argv = launch(integration, args);
-    await run(argv);
+    const result = await run(argv);
+    if (result.code !== 0)
+      throw new Error(`${integration.label}: \`${argv.join(' ')}\` failed (exit ${result.code}).`);
     ran.push(argv.join(' '));
   }
   return ran;

@@ -2,15 +2,19 @@ import { createHash } from 'node:crypto';
 import { chmod, mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-export type Channel = 'brew' | 'system' | 'npm' | 'binary' | 'source';
+export type Channel = 'brew' | 'system' | 'windows' | 'npm' | 'binary' | 'source';
 
-const DOWNLOADS = 'https://github.com/doguyilmaz/rigshelf/releases/download';
+const RELEASES = 'https://github.com/doguyilmaz/rigshelf/releases';
+const DOWNLOADS = `${RELEASES}/download`;
+const PROBE_TIMEOUT_MS = 15_000;
 
 export async function installChannel(
   main = Bun.main,
   executable = process.execPath,
+  platform = process.platform,
 ): Promise<Channel> {
-  if (main.includes('$bunfs') || main.includes('~BUN')) {
+  if (main.startsWith('/$bunfs/') || /^[A-Za-z]:[\\/]~BUN[\\/]/.test(main)) {
+    if (platform === 'win32') return 'windows';
     const resolved = await realpath(executable).catch(() => executable);
     if (/[\\/](Caskroom|Cellar)[\\/]/.test(resolved)) return 'brew';
     return /^\/usr\/(bin|lib|share)\//.test(resolved) ? 'system' : 'binary';
@@ -22,6 +26,7 @@ export async function installChannel(
 export function updateCommand(channel: Channel): string {
   if (channel === 'brew') return 'brew upgrade --cask doguyilmaz/tap/rigshelf';
   if (channel === 'system') return 'sudo apt upgrade rigshelf (or dnf upgrade rigshelf)';
+  if (channel === 'windows') return `scoop update rigshelf, or download it from ${RELEASES}`;
   if (channel === 'npm') return 'bunx @doguyilmaz/rigshelf@latest ui';
   if (channel === 'source') return 'git pull && bun install';
   return 'rigshelf update';
@@ -54,6 +59,60 @@ export function expectedChecksum(listing: string, asset: string): string {
   throw new Error(`checksums.txt does not list ${asset}.`);
 }
 
+function field(header: Uint8Array, start: number, length: number): string {
+  const bytes = header.subarray(start, start + length);
+  const end = bytes.indexOf(0);
+  return new TextDecoder().decode(end === -1 ? bytes : bytes.subarray(0, end));
+}
+
+/**
+ * The `rigshelf` executable inside a release archive. The archive must hold exactly that one regular
+ * file; links, folders and anything else are refused rather than unpacked.
+ */
+export function binaryFromArchive(archive: Uint8Array): Uint8Array {
+  const tar = Bun.gunzipSync(new Uint8Array(archive));
+  let found: Uint8Array | undefined;
+  let offset = 0;
+  while (offset + 512 <= tar.length) {
+    const header = tar.subarray(offset, offset + 512);
+    if (header.every((byte) => byte === 0)) break;
+    const size = Number.parseInt(field(header, 124, 12).trim() || '0', 8);
+    if (!Number.isSafeInteger(size) || size < 0) throw new Error('The release archive is damaged.');
+    const type = header[156] === 0 ? '0' : String.fromCharCode(header[156] ?? 0);
+    const prefix = field(header, 345, 155);
+    const name = `${prefix ? `${prefix}/` : ''}${field(header, 0, 100)}`.replace(/^\.\//, '');
+    const body = offset + 512;
+    offset = body + Math.ceil(size / 512) * 512;
+    if (type === 'x' || type === 'g') continue;
+    if (type !== '0' || name !== 'rigshelf' || found)
+      throw new Error(`The release archive holds an unexpected entry: ${name || type}.`);
+    if (body + size > tar.length) throw new Error('The release archive is damaged.');
+    found = tar.subarray(body, body + size);
+  }
+  if (!found) throw new Error('The release archive has no rigshelf executable.');
+  return found;
+}
+
+async function reportedVersion(candidate: string): Promise<string> {
+  const probe = Bun.spawn([candidate, '--version'], {
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'ignore',
+    timeout: PROBE_TIMEOUT_MS,
+  });
+  const reader = probe.stdout.getReader();
+  let output = '';
+  while (output.length < 200) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    output += new TextDecoder().decode(value);
+  }
+  reader.releaseLock();
+  probe.kill();
+  const code = await probe.exited;
+  return code === 0 ? output.trim().slice(0, 200) : `exit ${code}`;
+}
+
 /**
  * Replaces the running executable with the release binary after checking it against the release's
  * checksums.txt and running `--version` on it. The old binary stays until the new one is in place.
@@ -78,18 +137,12 @@ export async function replaceBinary(
     );
   });
   try {
-    await writeFile(join(work, asset), archive);
-    const extract = Bun.spawn(['tar', '-xzf', join(work, asset), '-C', work, 'rigshelf'], {
-      stdout: 'ignore',
-      stderr: 'pipe',
-    });
-    if ((await extract.exited) !== 0) throw new Error(`Could not unpack ${asset}.`);
     const candidate = join(work, 'rigshelf');
-    await chmod(candidate, 0o755);
-    const probe = Bun.spawn([candidate, '--version'], { stdout: 'pipe', stderr: 'ignore' });
-    const reported = (await new Response(probe.stdout).text()).trim();
-    if ((await probe.exited) !== 0 || reported !== `Rigshelf ${version}`)
+    await writeFile(candidate, binaryFromArchive(archive), { mode: 0o700, flag: 'wx' });
+    const reported = await reportedVersion(candidate);
+    if (reported !== `Rigshelf ${version}`)
       throw new Error(`The downloaded binary reported "${reported}" instead of ${version}.`);
+    await chmod(candidate, 0o755);
     await rename(candidate, executable);
     return executable;
   } finally {

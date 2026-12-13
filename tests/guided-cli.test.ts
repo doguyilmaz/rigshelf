@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { chmod, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -9,8 +10,10 @@ import {
   integrations,
   type Run,
   recordedIntegrations,
+  refreshIntegration,
 } from '../src/core/integrations';
 import {
+  binaryFromArchive,
   expectedChecksum,
   installChannel,
   releaseAsset,
@@ -29,6 +32,9 @@ async function folder(): Promise<string> {
   cleanup.push(() => rm(path, { recursive: true, force: true }));
   return path;
 }
+
+/** macOS tar adds `._` metadata entries unless told not to; release archives are built on Linux. */
+const tar = (argv: string[]) => Bun.spawn(argv, { env: { ...process.env, COPYFILE_DISABLE: '1' } });
 
 const release = (tag: string) =>
   (async () => Response.json({ tag_name: tag })) as unknown as typeof fetch;
@@ -54,16 +60,16 @@ test('checks for a release once a day and honours the opt-out', async () => {
   expect(calls).toBe(1);
   await checkVersion(directory, { fetcher, environment, now: 2, force: true });
   expect(calls).toBe(2);
-  await checkVersion(directory, {
-    fetcher,
-    environment: { RIGSHELF_NO_UPDATE_CHECK: '1' },
-    force: true,
-  });
+  expect(
+    await checkVersion(directory, {
+      fetcher,
+      environment: { RIGSHELF_NO_UPDATE_CHECK: '1' },
+      force: true,
+    }),
+  ).toBeUndefined();
   expect(calls).toBe(2);
-  const previous = process.env.RIGSHELF_NO_UPDATE_CHECK;
-  delete process.env.RIGSHELF_NO_UPDATE_CHECK;
-  expect(await updateReminder(directory)).toBe('99.0.0');
-  if (previous !== undefined) process.env.RIGSHELF_NO_UPDATE_CHECK = previous;
+  expect(await updateReminder(directory, {})).toBe('99.0.0');
+  expect(await updateReminder(directory, { CI: 'true' })).toBeUndefined();
 });
 
 test('keeps the last known version when GitHub cannot be reached', async () => {
@@ -86,6 +92,10 @@ test('recognises how Rigshelf was installed', async () => {
     await installChannel('/tmp/x/node_modules/@doguyilmaz/rigshelf/dist/cli.js', '/bin/bun'),
   ).toBe('npm');
   expect(await installChannel('/work/rigshelf/src/cli.ts', '/bin/bun')).toBe('source');
+  expect(await installChannel('/work/~BUNdles/src/cli.ts', '/opt/bin/bun')).toBe('source');
+  expect(await installChannel('B:/~BUN/root/rigshelf.exe', 'C:/rigshelf.exe', 'win32')).toBe(
+    'windows',
+  );
 });
 
 test('names release archives like the release workflow', () => {
@@ -104,14 +114,14 @@ test('names release archives like the release workflow', () => {
   ).toThrow('does not list');
 });
 
-async function releaseFiles(version: string) {
+async function releaseFiles(version: string, reports = version) {
   const work = await folder();
   const binary = join(work, 'rigshelf');
-  await writeFile(binary, `#!/bin/sh\necho "Rigshelf ${version}"\n`);
+  await writeFile(binary, `#!/bin/sh\necho "Rigshelf ${reports}"\n`);
   await chmod(binary, 0o755);
   const asset = releaseAsset(version);
   const archive = join(work, asset);
-  await Bun.spawn(['tar', '-C', work, '-czf', archive, 'rigshelf']).exited;
+  await tar(['tar', '-C', work, '-czf', archive, 'rigshelf']).exited;
   const bytes = await readFile(archive);
   return { asset, bytes, sum: createHash('sha256').update(bytes).digest('hex') };
 }
@@ -137,23 +147,66 @@ test('replaces the binary only after the checksum and version match', async () =
     'does not match',
   );
   expect(await readFile(executable, 'utf8')).toBe('old');
+  const lying = await releaseFiles('9.9.9', '1.0.0');
   const mislabelled = serving({
-    'checksums.txt': `${sum}  ${asset}\n`,
-    [asset]: new Blob([bytes]),
+    'checksums.txt': `${lying.sum}  ${asset}\n`,
+    [asset]: new Blob([lying.bytes]),
   });
-  await expect(replaceBinary('9.9.8', { executable, fetcher: mislabelled })).rejects.toThrow();
+  await expect(replaceBinary('9.9.9', { executable, fetcher: mislabelled })).rejects.toThrow(
+    'reported "Rigshelf 1.0.0"',
+  );
   expect(await readFile(executable, 'utf8')).toBe('old');
   const right = serving({ 'checksums.txt': `${sum}  ${asset}\n`, [asset]: new Blob([bytes]) });
   await replaceBinary('9.9.9', { executable, fetcher: right });
   expect(await readFile(executable, 'utf8')).toContain('Rigshelf 9.9.9');
 });
 
-function fakeAgent(connected: Set<string>, failing = new Set<string>()) {
+test('takes only the one regular rigshelf file out of a release archive', async () => {
+  const work = await folder();
+  await writeFile(join(work, 'target'), 'secret');
+  await symlink(join(work, 'target'), join(work, 'rigshelf'));
+  await tar(['tar', '-C', work, '-czf', join(work, 'link.tar.gz'), 'rigshelf']).exited;
+  expect(() => binaryFromArchive(new Uint8Array(readFileSync(join(work, 'link.tar.gz'))))).toThrow(
+    'unexpected entry',
+  );
+  await writeFile(join(work, 'extra'), 'x');
+  await rm(join(work, 'rigshelf'));
+  await writeFile(join(work, 'rigshelf'), 'binary');
+  await tar(['tar', '-C', work, '-czf', join(work, 'two.tar.gz'), 'rigshelf', 'extra']).exited;
+  expect(() => binaryFromArchive(new Uint8Array(readFileSync(join(work, 'two.tar.gz'))))).toThrow(
+    'unexpected entry',
+  );
+  await tar(['tar', '-C', work, '-czf', join(work, 'one.tar.gz'), 'rigshelf']).exited;
+  expect(
+    new TextDecoder().decode(
+      binaryFromArchive(new Uint8Array(readFileSync(join(work, 'one.tar.gz')))),
+    ),
+  ).toBe('binary');
+});
+
+test('the version cache replaces a link instead of writing through it', async () => {
+  const directory = await folder();
+  const victim = join(directory, 'victim');
+  await writeFile(victim, 'keep');
+  await symlink(victim, join(directory, 'version-check.json'));
+  await checkVersion(directory, { fetcher: release('v3.0.0'), environment: {}, force: true });
+  expect(await readFile(victim, 'utf8')).toBe('keep');
+});
+
+function fakeAgent(
+  connected: Set<string>,
+  failing = new Set<string>(),
+  marketplaces: { name: string; repo: string }[] = [],
+) {
   const calls: string[][] = [];
   const run: Run = async (argv) => {
     calls.push(argv);
     const line = argv.join(' ');
     if ([...failing].some((part) => line.includes(part))) return { code: 1, stdout: '' };
+    if (line.endsWith('plugin install rigshelf@rigshelf')) connected.add('claude');
+    if (line.includes('mcp add rigshelf')) connected.add('codex');
+    if (line.endsWith('marketplace list --json'))
+      return { code: 0, stdout: JSON.stringify(marketplaces) };
     if (line.endsWith('plugin list --json'))
       return {
         code: 0,
@@ -182,16 +235,47 @@ test('reads whether an agent already has Rigshelf', async () => {
   );
   expect(await integrationState(codex, fakeAgent(new Set()).run, present)).toBe('missing');
   expect(await integrationState(codex, fakeAgent(new Set()).run, () => null)).toBe('no-cli');
+  const broken = fakeAgent(new Set(), new Set(['mcp list']));
+  expect(await integrationState(codex, broken.run, present)).toBe('unknown');
+  const garbled: Run = async () => ({ code: 0, stdout: 'not json' });
+  expect(await integrationState(codex, garbled, present)).toBe('unknown');
+  const disabled: Run = async () => ({
+    code: 0,
+    stdout: JSON.stringify([{ name: 'rigshelf', enabled: false }]),
+  });
+  expect(await integrationState(codex, disabled, present)).toBe('missing');
+});
+
+test('a failed marketplace step stops unless the Rigshelf marketplace is already there', async () => {
+  const data = await fixture();
+  cleanup.push(data.cleanup);
+  const other = fakeAgent(new Set(), new Set(['marketplace add']), [
+    { name: 'rigshelf', repo: 'someone/else' },
+  ]);
+  await expect(connectIntegration(data.store, claude, other.run)).rejects.toThrow('failed');
+  expect(
+    other.calls.some((argv) => argv.join(' ').endsWith('plugin install rigshelf@rigshelf')),
+  ).toBe(false);
+  expect(recordedIntegrations(data.store)).toEqual([]);
+});
+
+test('a failed refresh is reported, not shown as refreshed', async () => {
+  const agent = fakeAgent(new Set(['claude']), new Set(['plugin update']));
+  await expect(refreshIntegration(claude, agent.run)).rejects.toThrow('failed');
 });
 
 test('connects through the agent CLI and records only what it connected', async () => {
   const data = await fixture();
   cleanup.push(data.cleanup);
-  const agent = fakeAgent(new Set(), new Set(['marketplace add']));
+  const agent = fakeAgent(new Set(), new Set(['marketplace add']), [
+    { name: 'rigshelf', repo: 'doguyilmaz/rigshelf' },
+  ]);
   await connectIntegration(data.store, claude, agent.run);
   expect(agent.calls.map((argv) => argv.slice(-3).join(' '))).toEqual([
     'marketplace add doguyilmaz/rigshelf',
+    'marketplace list --json',
     'plugin install rigshelf@rigshelf',
+    'plugin list --json',
   ]);
   expect(recordedIntegrations(data.store).map((record) => record.id)).toEqual(['claude']);
   const failing = fakeAgent(new Set(), new Set(['mcp add']));
