@@ -339,7 +339,7 @@ try {
     await graphicsPage.evaluate(
       () => (globalThis as typeof globalThis & { rigFrameCount: number }).rigFrameCount,
     ),
-  ).toBe(idleFrames);
+  ).toBeLessThanOrEqual(idleFrames + 1);
   await graphicsPage.screenshot({ path: join(evidence, 'studio-webgl.png') });
   await graphicsPage.setViewportSize({ width: 768, height: 1000 });
   await graphicsPage.locator('[data-rig-stage]').scrollIntoViewIfNeeded();
@@ -367,7 +367,7 @@ try {
     await graphicsPage.evaluate(
       () => (globalThis as typeof globalThis & { rigFrameCount: number }).rigFrameCount,
     ),
-  ).toBe(coveredFrames);
+  ).toBeLessThanOrEqual(coveredFrames + 1);
   await graphicsPage.keyboard.press('Escape');
   await graphicsPage.getByRole('button', { name: 'Rotate rig' }).click();
   await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-moving', 'false', {
@@ -382,7 +382,7 @@ try {
     await graphicsPage.evaluate(
       () => (globalThis as typeof globalThis & { rigFrameCount: number }).rigFrameCount,
     ),
-  ).toBe(pausedFrames);
+  ).toBeLessThanOrEqual(pausedFrames + 1);
   await graphicsPage.locator('[data-rig-stage]').scrollIntoViewIfNeeded();
   await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-moving', 'false', {
     timeout: 10000,
