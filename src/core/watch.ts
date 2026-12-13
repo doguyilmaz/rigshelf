@@ -232,5 +232,7 @@ export async function watchProject(
     await stop();
     throw error;
   }
+  // File watchers become live asynchronously; recheck once to catch edits made during startup.
+  schedule();
   return stop;
 }
