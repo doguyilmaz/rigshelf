@@ -187,7 +187,7 @@ export function Activity({ state, refresh, notify, navigate }: PageProps): React
             <div key={run[0]!.id}>
               <span className="timeline-marker">
                 {/failed|unavailable/.test(run[0]!.action) ||
-                /\b[1-9]\d* failed$/.test(run[0]!.detail) ? (
+                /\b[1-9]\d* (failed|could not be checked)$/.test(run[0]!.detail) ? (
                   <AlertTriangle size={12} />
                 ) : (
                   <Check size={12} />

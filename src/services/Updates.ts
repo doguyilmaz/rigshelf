@@ -443,7 +443,7 @@ export class Updates extends Context.Service<
         store.put('update-check', { id: 'last', ...summary });
         store.event(
           'updates.checked',
-          `${summary.sources} sources, ${summary.imported} new revisions, ${summary.failed.length} failed`,
+          `${summary.sources} sources, ${summary.imported} new revisions, ${summary.failed.length} could not be checked`,
         );
         return summary;
       });
