@@ -223,8 +223,16 @@ export function startServer(
         const tag = catalogStateTag(store, includeGlobal);
         if (request.headers.get('if-none-match') === tag)
           return new Response(null, { status: 304, headers: { ...headers, ETag: tag } });
-        return Response.json(includeGlobal ? catalogState(store) : assetMetadata(store), {
-          headers: { ...headers, ETag: tag },
+        const body = JSON.stringify(includeGlobal ? catalogState(store) : assetMetadata(store));
+        const gzip = /\bgzip\b/.test(request.headers.get('accept-encoding') ?? '');
+        return new Response(gzip ? Bun.gzipSync(body, { level: 1 }) : body, {
+          headers: {
+            ...headers,
+            ETag: tag,
+            'content-type': 'application/json',
+            vary: 'accept-encoding',
+            ...(gzip ? { 'content-encoding': 'gzip' } : {}),
+          },
         });
       }
       if (

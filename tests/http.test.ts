@@ -315,7 +315,10 @@ test('project browsing loads inventory on demand and counts unique assets across
   });
   expect((await get('/api/v2/project-counts')).example).toMatchObject({ assets: 4, copies: 3 });
   expect((await fetch(`${base}/api/v2/projects/absent/inventory`, { headers })).ok).toBe(false);
-  const assets = await fetch(`${base}/api/state/assets`, { headers });
+  const assets = await fetch(`${base}/api/state/assets`, {
+    headers: { ...headers, 'accept-encoding': 'gzip' },
+  });
+  expect(assets.headers.get('content-encoding')).toBe('gzip');
   expect(await assets.json()).not.toHaveProperty('globalAiFiles');
   store.put('global-ai-inventory', { id: 'main', warnings: ['new warning'], files: [] });
   expect(
