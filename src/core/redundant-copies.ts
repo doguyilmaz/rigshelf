@@ -50,6 +50,11 @@ async function separateFolder(path: string, other: string): Promise<boolean> {
   return !inside(mine, theirs) && !inside(theirs, mine);
 }
 
+/** Content hash plus whether the file is executable, so a lost `x` bit is a difference. */
+function fingerprint(bytes: Uint8Array, mode: number): string {
+  return `${hash(bytes)}${mode & 0o111 ? 'x' : '-'}`;
+}
+
 async function hashes(path: string): Promise<Map<string, string> | undefined> {
   const { files } = await tree(path).catch(() => ({ files: undefined }));
   if (!files) return undefined;
@@ -57,7 +62,7 @@ async function hashes(path: string): Promise<Map<string, string> | undefined> {
   for (const [name, file] of files) {
     const bytes = await planFile(file);
     if (!bytes) return undefined;
-    result.set(name, hash(bytes));
+    result.set(name, fingerprint(bytes, (await lstat(file)).mode));
   }
   return result;
 }
@@ -139,17 +144,18 @@ export async function redundantCopy(
   const folders = directories
     .reverse()
     .map((folder) => ({ path: projectRelative(folder.path), mode: folder.mode }));
-  const buffers = new Map<string, Buffer>();
+  const buffers = new Map<string, { bytes: Buffer; mode: number }>();
+  const mine = new Map<string, string>();
   let total = 0;
   for (const [name, path] of files) {
     const bytes = await planFile(path);
     if (!bytes) throw new Error(`${basename(copyPath)} changed while it was compared.`);
     total += bytes.length;
     if (total > MAX_PLAN_BYTES) throw new Error(`${basename(copyPath)} is too large to compare.`);
-    buffers.set(name, bytes);
+    const mode = (await lstat(path)).mode & 0o777;
+    buffers.set(name, { bytes, mode });
+    mine.set(name, fingerprint(bytes, mode));
   }
-  const mine = new Map<string, string>();
-  for (const [name, bytes] of buffers) mine.set(name, hash(bytes));
   for (const global of await globalCandidates(installations, local)) {
     if (!(await separateFolder(global, projectPath))) continue;
     const theirs = await hashes(global);
@@ -160,13 +166,8 @@ export async function redundantCopy(
       kept: { path: global, files: [...theirs] },
     };
     for (const [name, path] of files) {
-      const bytes = buffers.get(name);
-      if (bytes)
-        removal.files.push({
-          path: projectRelative(path),
-          bytes,
-          mode: (await lstat(path)).mode & 0o777,
-        });
+      const file = buffers.get(name);
+      if (file) removal.files.push({ path: projectRelative(path), ...file });
     }
     return removal;
   }

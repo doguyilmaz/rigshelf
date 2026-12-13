@@ -5,7 +5,7 @@ import type { Plan } from './model';
 import { rootIdentity, syncOwnership } from './ownership';
 import {
   removeCreatedDirectories,
-  removeEmptiedDirectories,
+  removeDirectories,
   restoreRemovedDirectories,
   syncInstallations,
   writeChange,
@@ -72,10 +72,12 @@ async function changedFiles(plan: Plan, direction: 'apply' | 'rollback') {
 
 export async function recoverPlan(store: Store, id: string): Promise<Plan> {
   const plan = store.get<Plan>('plan', id);
-  const journal = store.get<{ id: string; state: string; direction: 'apply' | 'rollback' }>(
-    'journal',
-    id,
-  );
+  const journal = store.get<{
+    id: string;
+    state: string;
+    direction: 'apply' | 'rollback';
+    restoredDirectories?: string[];
+  }>('journal', id);
   if (
     !plan ||
     !journal ||
@@ -100,7 +102,7 @@ export async function recoverPlan(store: Store, id: string): Promise<Plan> {
       await writeChange(plan, change, journal.direction === 'apply' ? 'rollback' : 'apply');
     await removeTemporaryFiles(plan);
     if (journal.direction === 'apply') await removeCreatedDirectories(plan);
-    else await removeEmptiedDirectories(plan);
+    else await removeDirectories(plan.projectPath, journal.restoredDirectories ?? []);
     await syncOwnership(store, plan, journal.direction === 'apply' ? 'rollback' : 'apply');
     plan.status = journal.direction === 'apply' ? 'planned' : 'applied';
     await syncInstallations(store, plan, journal.direction === 'apply' ? 'rollback' : 'apply');

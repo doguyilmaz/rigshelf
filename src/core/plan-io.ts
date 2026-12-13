@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { chmod, lstat, mkdir, open, realpath, rename, rmdir, unlink } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, mkdir, open, realpath, rename, rmdir, unlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { detectProject } from './detect';
@@ -33,7 +34,12 @@ async function verifyChanges(plan: Plan, direction: 'apply' | 'rollback'): Promi
         : change.after === null
           ? null
           : hash(Buffer.from(change.after, 'base64'));
-    if (actual !== expected)
+    const modeChanged =
+      direction === 'apply' &&
+      bytes &&
+      change.beforeMode !== undefined &&
+      ((await lstat(path)).mode & 0o777) !== change.beforeMode;
+    if (actual !== expected || modeChanged)
       throw new Error(
         `File changed since ${direction === 'apply' ? 'planning' : 'setup'}: ${change.path}. Create a new plan or resolve it manually.`,
       );
@@ -113,8 +119,20 @@ export async function removeEmptiedDirectories(plan: Plan): Promise<void> {
   }
 }
 
-/** Recreates missing folders of removed copies, parents first; folders that exist stay as they are. */
-export async function restoreRemovedDirectories(plan: Plan): Promise<void> {
+/** Removes the given folders, deepest first, when they are still empty folders inside the project. */
+export async function removeDirectories(projectPath: string, paths: string[]): Promise<void> {
+  for (const path of [...paths].reverse()) {
+    const target = await ownDirectory(projectPath, path);
+    if (target) await rmdir(target).catch(() => undefined);
+  }
+}
+
+/**
+ * Recreates missing folders of removed copies, parents first; folders that exist stay as they are.
+ * Returns the folders it created.
+ */
+export async function restoreRemovedDirectories(plan: Plan): Promise<string[]> {
+  const created: string[] = [];
   for (const folder of [...(plan.removedDirectories || [])].reverse()) {
     if (typeof folder !== 'object') continue;
     const target = join(plan.projectPath, safeRelative(folder.path));
@@ -123,8 +141,18 @@ export async function restoreRemovedDirectories(plan: Plan): Promise<void> {
     if (parent !== '.' && !(await ownDirectory(plan.projectPath, parent)))
       throw new Error(`Cannot restore ${folder.path}: its parent folder is missing or linked.`);
     await mkdir(target, { mode: folder.mode });
-    await chmod(target, folder.mode);
+    created.push(folder.path);
+    const handle = await open(
+      target,
+      constants.O_RDONLY | (constants.O_DIRECTORY ?? 0) | (constants.O_NOFOLLOW ?? 0),
+    );
+    try {
+      await handle.chmod(folder.mode);
+    } finally {
+      await handle.close();
+    }
   }
+  return created;
 }
 
 interface Journal {
@@ -135,6 +163,8 @@ interface Journal {
   startedAt: string;
   completedAt?: string;
   errors?: string[];
+  /** Folders a rollback recreated, so an interrupted rollback removes only those. */
+  restoredDirectories?: string[];
 }
 
 async function applyChanges(
@@ -160,7 +190,9 @@ async function applyChanges(
         failures.push(change.path);
       }
     }
-    if (journal.direction === 'apply' && !failures.length) await removeCreatedDirectories(plan);
+    if (!failures.length)
+      if (journal.direction === 'apply') await removeCreatedDirectories(plan);
+      else await removeDirectories(plan.projectPath, journal.restoredDirectories ?? []);
     store.put('journal', {
       ...journal,
       state: failures.length ? 'needs-recovery' : 'reverted',
@@ -238,7 +270,10 @@ export async function executePlan(
       startedAt: now(),
     };
     store.put('journal', journal);
-    if (direction === 'rollback') await restoreRemovedDirectories(plan);
+    if (direction === 'rollback') {
+      journal.restoredDirectories = await restoreRemovedDirectories(plan);
+      if (journal.restoredDirectories.length) store.put('journal', journal);
+    }
     await applyChanges(store, plan, journal, guard);
     if (direction === 'rollback') await removeCreatedDirectories(plan);
     else await removeEmptiedDirectories(plan);

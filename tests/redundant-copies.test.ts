@@ -106,6 +106,35 @@ test('recovering an interrupted removal brings the folders back with their modes
   expect((await stat(join(local, 'scripts', 'run.sh'))).mode & 0o777).toBe(0o755);
 });
 
+test('a copy whose script lost its executable bit is not the same as the global one', async () => {
+  const { local, plan } = await setup();
+  await chmod(join(local, 'scripts', 'run.sh'), 0o644);
+  await expect(plan([local])).rejects.toThrow();
+});
+
+test('apply stops when a file to remove changed its permissions after planning', async () => {
+  const { store, local, plan } = await setup();
+  const prepared = await plan([local]);
+  await chmod(join(local, 'scripts', 'run.sh'), 0o700);
+  await expect(executePlan(store, prepared.id, 'apply')).rejects.toThrow('File changed');
+  expect(await Bun.file(join(local, 'SKILL.md')).exists()).toBe(true);
+});
+
+test('recovering an interrupted rollback removes only the folders that rollback created', async () => {
+  const { store, local, plan } = await setup();
+  const prepared = await plan([local]);
+  await executePlan(store, prepared.id, 'apply');
+  await mkdir(local);
+  await executePlan(store, prepared.id, 'rollback');
+  const journal = store.get<Record<string, unknown>>('journal', prepared.id);
+  expect(journal?.restoredDirectories).toEqual(['.claude/skills/demo/scripts']);
+  store.put('journal', { ...journal, id: prepared.id, state: 'writing', direction: 'rollback' });
+  await recoverPlan(store, prepared.id);
+  expect((await stat(local)).isDirectory()).toBe(true);
+  expect(await stat(join(local, 'scripts')).catch(() => null)).toBeNull();
+  expect(await Bun.file(join(local, 'SKILL.md')).exists()).toBe(false);
+});
+
 test('a global copy that is a link back to the project copy does not count', async () => {
   const { global, local, plan } = await setup();
   await rm(global, { recursive: true });
