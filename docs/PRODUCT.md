@@ -6,7 +6,7 @@ Rigshelf is a local library of every AI asset a developer uses, kept current and
 
 - The Library can be large; a project's kit stays small. Keeping something in the Library never loads it into every agent session.
 - No hosted registry, accounts, telemetry or required cloud service. Application code and your private data live in separate places.
-- Existing projects and agent configuration survive setup and updates. Every write goes through a reviewed plan that can be rolled back.
+- Existing projects and agent configuration survive setup and updates. Project setup uses a reviewed plan with rollback. Direct edits, installs and updates have their own undo.
 
 ## Concepts
 
@@ -19,7 +19,7 @@ Rigshelf is a local library of every AI asset a developer uses, kept current and
 
 ## Interaction
 
-The sidebar leads with Inbox, Library, Kits, Projects and Assistant; Set up a project, Directives, Sources and Activity follow; Settings sits at the bottom. On phones the five main pages move to a labelled tab bar at the bottom of the screen. Inbox shows new and changed assets, agent reports and available updates. Library groups every asset kind by purpose. Kits are the Presets, grouped the same way. Project setup still reviews the file plan in a separate dialog before anything is written. Trust labels describe evidence, not quality. Backup is available but never leads the experience.
+The sidebar leads with Inbox, Library, Kits, Projects and Assistant; Set up a project, Activity and More follow; Settings sits at the bottom. On phones the five main pages move to a labelled tab bar at the bottom of the screen. Inbox shows new and changed assets, agent reports and available updates. Library groups every asset kind by purpose. Kits are the Presets, grouped the same way. Project setup still reviews the file plan in a separate dialog before anything is written. Trust labels describe evidence, not quality. Backup is available but never leads the experience.
 
 ## Architecture boundaries
 

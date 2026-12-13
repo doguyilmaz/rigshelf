@@ -13,16 +13,21 @@ Without installing: `bunx @doguyilmaz/rigshelf ui` (requires [Bun](https://bun.s
 
 Prebuilt executables for macOS, Linux and Windows are attached to each [GitHub release](https://github.com/doguyilmaz/rigshelf/releases) with `checksums.txt`. The macOS binaries are signed and notarized.
 
-To use your Library from Claude Code or Codex, add the plugin; it connects the catalog MCP server and adds the integration Skill:
+## Connect your agent
+
+Run the line for your agent. The plugin connects the [MCP server](MCP.md), adds the integration Skill and reports changes to Inbox.
 
 ```sh
 claude plugin marketplace add doguyilmaz/rigshelf && claude plugin install rigshelf@rigshelf
+```
+
+```sh
 codex plugin marketplace add doguyilmaz/rigshelf && codex plugin add rigshelf@rigshelf
 ```
 
-## Run
+## Open the workbench
 
-`rigshelf ui` opens the workbench on loopback at port 47471, or the next free port; `--port` fixes it. Ctrl-C stops the server after finishing running operations. There is no option to listen beyond loopback. Use the same executable with `mcp` for an agent connection ([MCP](MCP.md)).
+`rigshelf ui` opens the workbench on loopback at port 47471, or the next free port; `--port` fixes it. Ctrl-C stops the server after finishing running operations. There is no option to listen beyond loopback. Keep the printed link private. If you need a new access key, stop the workbench and run `rigshelf ui --reset-access`. Follow [Get started](QUICKSTART.md) to scan your folders and set up a project. Use the same executable with `mcp` for an agent connection ([MCP](MCP.md)).
 
 Data goes to `~/.local/share/rigshelf`; `RIGSHELF_DATA_DIR` selects another folder. Replacing the application does not move your data. Before changing machines, keep a [Library backup](BACKUP-SYNC.md) or use [machine sync](REMOTE.md).
 

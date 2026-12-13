@@ -1,6 +1,6 @@
 # Back up your private library
 
-Open **Settings → Manage backups**. Connect an existing private GitHub repository or S3-compatible bucket. Saving the connection sends no library data. There is no upload watcher or automatic commit loop.
+Open **Settings → Backups**. Connect an existing private GitHub repository or S3-compatible bucket. Saving the connection sends no library data. There is no upload watcher or automatic commit loop.
 
 1. **Connect a destination** (later ones: **Add destination**). Paste a GitHub repository URL, or choose R2/S3/MinIO and enter its endpoint, bucket and region. Advanced settings contain branch/prefix and credential variable names.
 2. **Configure credentials in the server environment.** Restart Rigshelf after defining them. Missing variable names appear beside the connection. Secret values never go through the browser, portable definitions or operation receipts.
@@ -30,7 +30,7 @@ Confirm private bucket/public-access settings in your storage console. This is a
 
 One gzip [portable library](DATA.md#portable-library) contains Skills/supporting resources, canonical MCP definitions, native Plugin references, sources, Presets and directives. An exclusion report identifies omitted sensitive-looking content. Heuristics do not prove that remaining content is public or secret-free.
 
-Project source files, inventories, conversations, Settings, connections, access keys, credentials, automation approvals and rollback preimages are excluded. Custom content, notes, names and provenance can still be private. This is a library backup, not a complete database/device backup. **Settings → Review backup** still offers an independent local export.
+Project source files, inventories, conversations, Settings, connections, access keys, credentials, automation approvals and rollback preimages are excluded. Custom content, notes, names and provenance can still be private. This is a library backup, not a complete device backup. **Settings → Discovery and data → Review backup** still offers an independent local export.
 
 Under the selected prefix, `current.json` points to `manifests/<sha256>.json` and `snapshots/<sha256>.json.gz`. The readable manifest indexes records/digests and exclusions, and links its previous manifest. Archives/manifests are immutable and independently verified. History follows the linked chain in bounded pages. Export timestamps and list order alone do not count as changes.
 

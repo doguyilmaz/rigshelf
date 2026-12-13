@@ -6,7 +6,7 @@ Bun + TypeScript serves CLI, web API, and MCP. The private library is plain JSON
 
 ## Library versus activation
 
-The private library lives outside every agent's skill discovery folders. Only an explicitly selected project kit is materialized. Full skill bodies never go into a global instruction index. The generated directive points to the pinned kit; native agents perform progressive skill discovery. Shared AGENTS.md guidance is generated once where supported, with a Claude import when needed.
+The private library lives outside every agent's skill discovery folders. Skills can be installed individually or as part of a project kit. Full skill bodies never go into a global instruction index. The generated directive points to the pinned kit; native agents perform progressive skill discovery. Shared AGENTS.md guidance is generated once where supported, with a Claude import when needed.
 
 ## Immutable capability snapshots
 
@@ -36,11 +36,11 @@ The workbench binds to loopback and checks Host and Origin. A private access key
 
 ## No conversation platform
 
-Instruction and memory documents are bounded files, viewed only on request. Reusable guidance retains provenance and an explicit scope. The application does not collect chat transcripts, restore model context, switch accounts, or synchronize sessions. Existing third-party catalog data is not imported.
+Instruction and memory documents are bounded files, viewed only on request. Reusable guidance retains provenance and an explicit scope. The Assistant stores its own conversations locally. Rigshelf does not collect agent session transcripts, switch accounts or synchronize sessions. Existing third-party catalog data is not imported.
 
 ## Open-source boundary
 
-Public source contains generic presets and the supplied public reference URLs. Local project names, paths, private GitHub metadata, imported skill content, scan output, library files, and QA artifacts stay ignored and private. No repository, domain, package, or registry has been published or registered during development.
+Public source contains generic presets and the supplied public reference URLs. Local project names, paths, private GitHub metadata, imported skill content, scan output, library files, and QA artifacts stay ignored and private.
 
 ## Redesign (2026-11)
 

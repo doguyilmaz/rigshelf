@@ -9,7 +9,7 @@ rigshelf machine sync my-server        # prepare plans on the server; add --appl
 rigshelf ui my-server                  # open the server's workbench here through an SSH tunnel
 ```
 
-`my-server` is a `Host` alias from your `~/.ssh/config`. Rigshelf must be installed on the server; the same version on both machines is recommended. Settings → Machines offers the same check, prepare and apply in the workbench.
+`my-server` is a `Host` alias from your `~/.ssh/config`. Rigshelf must be installed on the server; the same version on both machines is recommended. Settings → Other machines offers the same check, prepare and apply in the workbench.
 
 ## Matching projects
 
