@@ -247,6 +247,20 @@ test('reads whether an agent already has Rigshelf', async () => {
   expect(await integrationState(codex, disabled, present)).toBe('unknown');
 });
 
+test('reads Kiro from its exit code and error text', async () => {
+  const kiro = integrations.find((item) => item.agent === 'kiro');
+  if (!kiro) throw new Error('kiro missing');
+  const present = () => '/bin/kiro-cli';
+  const answer =
+    (code: number, stderr = ''): Run =>
+    async () => ({ code, stdout: '', stderr });
+  expect(await integrationState(kiro, answer(0), present)).toBe('connected');
+  expect(
+    await integrationState(kiro, answer(1, 'No MCP server named rigshelf found'), present),
+  ).toBe('missing');
+  expect(await integrationState(kiro, answer(1, 'Not logged in'), present)).toBe('unknown');
+});
+
 test('a failed marketplace step stops unless the Rigshelf marketplace is already there', async () => {
   const data = await fixture();
   cleanup.push(data.cleanup);
@@ -297,8 +311,15 @@ test('init and update write only with consent, and update restores only what ini
     await runInit(data.store, { agents: 'codex' }, agent.run, present);
     expect(adds(agent.calls)).toBe(0);
     expect(recordedIntegrations(data.store)).toEqual([]);
-    await runUpdate(data.store, {}, agent.run, present);
+    let skillChecks = 0;
+    const skills = async () => {
+      skillChecks++;
+      throw new Error('offline');
+    };
+    await runUpdate(data.store, { skills }, agent.run, present);
     expect(adds(agent.calls)).toBe(0);
+    expect(skillChecks).toBe(1);
+    expect(process.exitCode).toBeFalsy();
 
     await runInit(data.store, { agents: 'codex', yes: true }, agent.run, present);
     expect(connected.has('codex')).toBe(true);

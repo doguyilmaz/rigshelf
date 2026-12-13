@@ -12,10 +12,11 @@ import {
 } from './core/integrations';
 import { installChannel, replaceBinary, updateCommand } from './core/self-update';
 import type { Store } from './core/store';
-import { checkVersion, newer, updateReminder } from './core/version-check';
+import { checkVersion, newer, updateReminder, versionChecksDisabled } from './core/version-check';
 import { VERSION } from './version';
 
 type Status = 'ok' | 'warn' | 'fail' | 'info';
+export type SkillCheck = { sources: number; failed: number; updates: number; edited: number };
 type Check = { status: Status; title: string; advice?: string };
 
 const color = Boolean(process.stderr.isTTY) && !process.env.NO_COLOR;
@@ -57,7 +58,7 @@ export async function doctorChecks(store: Store, run: Run = runCommand): Promise
         }
       : {
           status: latest ? 'ok' : 'info',
-          title: `Rigshelf ${VERSION}${latest ? ' is the latest release' : ' (could not reach GitHub)'}`,
+          title: `Rigshelf ${VERSION}${latest ? ' is the latest release' : versionChecksDisabled() ? ' (release checks are off)' : ' (could not reach GitHub)'}`,
         },
   );
   const writable = await access(store.directory, constants.W_OK).then(
@@ -201,13 +202,18 @@ export async function runInit(
 
 export async function runUpdate(
   store: Store,
-  options: { yes?: boolean },
+  options: { yes?: boolean; skills?: () => Promise<SkillCheck> },
   run: Run = runCommand,
   which: (command: string) => string | null = Bun.which,
 ): Promise<void> {
   const latest = await checkVersion(store.directory, { force: true });
   const channel = await installChannel();
-  if (!latest) say(`${marks.warn} Could not reach GitHub to check for a new release`);
+  if (!latest)
+    say(
+      versionChecksDisabled()
+        ? `${marks.info} Release checks are off (RIGSHELF_NO_UPDATE_CHECK or CI)`
+        : `${marks.warn} Could not reach GitHub to check for a new release`,
+    );
   else if (!newer(latest)) say(`${marks.ok} Rigshelf ${VERSION} is the latest release`);
   else if (channel !== 'binary')
     say(`${marks.warn} Rigshelf ${latest} is available. Run: ${updateCommand(channel)}`);
@@ -220,6 +226,8 @@ export async function runUpdate(
       process.exitCode = 1;
     }
   } else say(`${marks.info} Rigshelf ${latest} is available; run rigshelf update --yes`);
+
+  if (options.skills) await reportSkills(options.skills);
 
   const records = recordedIntegrations(store).filter((record) => record.agent);
   if (!records.length) {
@@ -256,6 +264,31 @@ export async function runUpdate(
       say(`${marks.fail} ${error instanceof Error ? error.message : 'Repair failed'}`);
       process.exitCode = 1;
     }
+  }
+}
+
+async function reportSkills(check: () => Promise<SkillCheck>): Promise<void> {
+  try {
+    const result = await check();
+    if (!result.sources) return;
+    const ready = result.updates
+      ? `${result.updates} Skill update${result.updates === 1 ? '' : 's'} ready. Run: rigshelf updates`
+      : 'installed Skills are current';
+    say(
+      `${result.updates ? marks.warn : marks.ok} Checked ${result.sources} Skill source${result.sources === 1 ? '' : 's'}; ${ready}`,
+    );
+    if (result.edited)
+      say(
+        `${marks.info} ${result.edited} installed Skill${result.edited === 1 ? ' was' : 's were'} edited by hand and will not be overwritten`,
+      );
+    if (result.failed)
+      say(
+        `${marks.warn} ${result.failed} Skill source${result.failed === 1 ? '' : 's'} could not be checked. Run: rigshelf update-check`,
+      );
+  } catch (error) {
+    say(
+      `${marks.warn} Skill check failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+    );
   }
 }
 

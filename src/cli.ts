@@ -68,7 +68,7 @@ Start
   rigshelf                                      Show status, then open the workbench
   rigshelf init [--agents claude,codex] [--yes] Connect your agents to Rigshelf
   rigshelf update [--yes]                       Update Rigshelf and repair connected agents
-  rigshelf doctor [--json]                      Check the install, library and agents
+  rigshelf doctor [--fix] [--json]              Check the install, library and agents; --fix connects missing agents
   rigshelf ui [ssh-alias] [--port 47471] [--reset-access]
                                                 Open the workbench; with an SSH alias, that machine's
                                                 workbench here through an SSH tunnel
@@ -181,6 +181,7 @@ async function main(): Promise<void> {
       file: { type: 'string' },
       'replace-existing': { type: 'boolean' },
       force: { type: 'boolean' },
+      fix: { type: 'boolean' },
       limit: { type: 'string' },
       'reset-access': { type: 'boolean' },
       'create-only': { type: 'boolean' },
@@ -551,6 +552,7 @@ async function main(): Promise<void> {
         persistent = true;
         break;
       case 'doctor':
+        if (values.fix) await runInit(store, { yes: values.yes });
         result = await runDoctor(store, Boolean(values.json) || !process.stdout.isTTY);
         break;
       case 'init':
@@ -558,7 +560,19 @@ async function main(): Promise<void> {
         break;
       case 'update':
       case 'upgrade':
-        await runUpdate(store, { yes: values.yes });
+        await runUpdate(store, {
+          yes: values.yes,
+          skills: async () => {
+            const checked = await runUpdates(store, (updates) => updates.check());
+            const listed = await runUpdates(store, (updates) => updates.list());
+            return {
+              sources: checked.sources,
+              failed: checked.failed.length,
+              updates: listed.counts.update,
+              edited: listed.counts.edited,
+            };
+          },
+        });
         break;
       default:
         throw new Error(`Unknown command: ${command}.${suggestion(command)} Run rigshelf --help.`);
