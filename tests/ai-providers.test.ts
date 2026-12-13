@@ -91,3 +91,23 @@ test('streams text from an OpenAI-compatible API provider', async () => {
   expect(text).toBe('Hello from the fake model');
   expect(JSON.stringify(seen[0])).toContain('Be brief.');
 });
+
+test('a task saved without a provider follows the chat choice', async () => {
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  const runtime = ManagedRuntime.make(
+    AiProviders.layer.pipe(Layer.provide(Layer.merge(Catalog.layer(data.store), Secrets.memory()))),
+  );
+  cleanups.push(() => runtime.dispose());
+  const choice = await runtime.runPromise(
+    AiProviders.use((ai) =>
+      ai
+        .setPreferences({
+          chat: { provider: 'ollama', model: 'toy' },
+          fix: { provider: '', model: '' },
+        })
+        .pipe(Effect.andThen(ai.choiceFor('fix'))),
+    ),
+  );
+  expect(choice).toEqual({ provider: 'ollama', model: 'toy' });
+});

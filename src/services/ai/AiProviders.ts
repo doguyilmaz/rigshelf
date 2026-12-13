@@ -68,7 +68,7 @@ export class AiProviders extends Context.Service<
     }) => Effect.Effect<string, AiFailure>;
     readonly preferences: () => Effect.Effect<AiPreferences>;
     readonly setPreferences: (tasks: AiPreferences['tasks']) => Effect.Effect<AiPreferences>;
-    /** The provider/model a task should use: the saved choice, else the first available CLI. */
+    /** The provider/model a task should use: its saved choice, else the chat choice, else the first available provider. */
     readonly choiceFor: (task: Task) => Effect.Effect<TaskChoice, AiFailure>;
   }
 >()('rigshelf/services/ai/AiProviders') {
@@ -302,8 +302,9 @@ export class AiProviders extends Context.Service<
             return next;
           }),
         choiceFor: Effect.fn('AiProviders.choiceFor')(function* (task: Task) {
-          const saved = preferences().tasks[task] ?? preferences().tasks.chat;
-          if (saved?.provider) return saved;
+          const { tasks } = preferences();
+          const saved = [tasks[task], tasks.chat].find((choice) => choice?.provider);
+          if (saved) return saved;
           const available = (yield* list()).find((provider) => provider.available);
           if (!available)
             return yield* fail(
