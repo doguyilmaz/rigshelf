@@ -348,7 +348,7 @@ export function UpdatesPanel({
             <details className="rs-update-others" open={!newer.length}>
               <summary>
                 <ChevronRight size={14} aria-hidden />
-                {t('Different from the source, kept until you decide')}
+                {t('Edited copies, not updated automatically')}
                 <small>{differing.length}</small>
               </summary>
               <p className="rs-muted">

@@ -1673,7 +1673,6 @@
   "Compare to see how it differs before replacing it.": "Compare to see how it differs before replacing it.",
   "Comparing versions…": "Comparing versions…",
   "Copies on this machine": "Copies on this machine",
-  "Different from the source, kept until you decide": "Different from the source, kept until you decide",
   "Each unchanged older copy is replaced with the newest version from its source. Copies you edited stay as they are, and you can undo right after.": "Each unchanged older copy is replaced with the newest version from its source. Copies you edited stay as they are, and you can undo right after.",
   "Edited on this machine, differs from {{source}}": "Edited on this machine, differs from {{source}}",
   "New version from {{source}}": "New version from {{source}}",
@@ -1851,5 +1850,6 @@
   "picks": "picks",
   "Include in every setup": "Include in every setup",
   "Leave out of setups": "Leave out of setups",
-  "Global, in your agent’s user folder": "Global, in your agent’s user folder"
+  "Global, in your agent’s user folder": "Global, in your agent’s user folder",
+  "Edited copies, not updated automatically": "Edited copies, not updated automatically"
 }

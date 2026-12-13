@@ -1673,7 +1673,6 @@
   "Compare to see how it differs before replacing it.": "Değiştirmeden önce farkı görmek için karşılaştırın.",
   "Comparing versions…": "Sürümler karşılaştırılıyor…",
   "Copies on this machine": "Bu makinedeki kopyalar",
-  "Different from the source, kept until you decide": "Kaynaktan farklı, sen karar verene kadar korunur",
   "Each unchanged older copy is replaced with the newest version from its source. Copies you edited stay as they are, and you can undo right after.": "Değiştirilmemiş her eski kopya, kaynağındaki en yeni sürümle değiştirilir. Düzenlediğin kopyalar olduğu gibi kalır ve hemen ardından geri alabilirsin.",
   "Edited on this machine, differs from {{source}}": "Bu makinede düzenlendi, {{source}} sürümünden farklı",
   "New version from {{source}}": "{{source}} kaynağından yeni sürüm",
@@ -1851,5 +1850,6 @@
   "picks": "seçim",
   "Include in every setup": "Her kurulumda kullan",
   "Leave out of setups": "Kurulumlarda kullanma",
-  "Global, in your agent’s user folder": "Global, agent’ın kullanıcı klasöründe"
+  "Global, in your agent’s user folder": "Global, agent’ın kullanıcı klasöründe",
+  "Edited copies, not updated automatically": "Düzenlenmiş kopyalar, otomatik güncellenmez"
 }
