@@ -244,6 +244,9 @@ try {
   await expect(undoRemoval).toBeFocused();
   await undoRemoval.click();
   await expect(removeSkill).toBeVisible();
+  await expect(
+    page.getByText('In a project, setup also suggests items for its detected dependencies.'),
+  ).toBeVisible();
   expect(expoPins()).toContain(skill.id);
   await page.getByRole('button', { name: 'Use for a project' }).click();
   await expect(

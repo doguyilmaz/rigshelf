@@ -1856,5 +1856,6 @@
   "Installed {{name}} in 1 folder.": "Installed {{name}} in 1 folder.",
   "A different copy already exists in 1 folder. Replace it?": "A different copy already exists in 1 folder. Replace it?",
   "Review update": "Review update",
-  "{{provider}} is not set up. Choose another Provider or set it up in Settings.": "{{provider}} is not set up. Choose another Provider or set it up in Settings."
+  "{{provider}} is not set up. Choose another Provider or set it up in Settings.": "{{provider}} is not set up. Choose another Provider or set it up in Settings.",
+  "In a project, setup also suggests items for its detected dependencies.": "In a project, setup also suggests items for its detected dependencies."
 }

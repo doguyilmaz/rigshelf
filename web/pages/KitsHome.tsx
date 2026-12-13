@@ -344,6 +344,9 @@ function KitDetail({ kit, onUse }: { kit: KitSummary; onUse: () => void }): Reac
           ))}
         </ul>
       )}
+      <p className="rs-muted rs-kit-note">
+        {t('In a project, setup also suggests items for its detected dependencies.')}
+      </p>
       {removed && (
         <p className="rs-kit-undo" role="status">
           {t('Removed {{name}} from this kit.', { name: removed.name })}{' '}
