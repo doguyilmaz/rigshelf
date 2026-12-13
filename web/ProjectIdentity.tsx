@@ -114,7 +114,6 @@ export function platformDescription(platform: Platform, stacks: readonly string[
     const os = ['ios', 'android'].filter((tag) => tags.has(tag)).map(stackName);
     if (os.length) target = os.join(' + ');
   } else if (platform === 'desktop' && tags.has('macos')) target = 'macOS';
-  else if (platform === 'other') target = t('Project');
   const framework = highlights[platform].find((tag) => tags.has(tag));
   return {
     target,
