@@ -148,22 +148,23 @@ export function UpdatesPanel({
   const check = useMutation({
     mutationFn: () => call('POST /api/v2/updates/check', {}),
     onSuccess: async (summary) => {
+      const checked = summary.applied
+        ? t(
+            'Checked {{sources}} sources, {{count}} new versions, {{updated}} updated automatically.',
+            {
+              sources: summary.sources,
+              count: summary.imported,
+              updated: countText(summary.applied, 'folder'),
+            },
+          )
+        : t('Checked {{sources}} sources, {{count}} new versions.', {
+            sources: summary.sources,
+            count: summary.imported,
+          });
       notify(
         summary.failed.length
-          ? `${summary.failed[0].source} · ${summary.failed[0].error}`
-          : summary.applied
-            ? t(
-                'Checked {{sources}} sources, {{count}} new versions, {{updated}} updated automatically.',
-                {
-                  sources: summary.sources,
-                  count: summary.imported,
-                  updated: countText(summary.applied, 'folder'),
-                },
-              )
-            : t('Checked {{sources}} sources, {{count}} new versions.', {
-                sources: summary.sources,
-                count: summary.imported,
-              }),
+          ? `${checked} ${t('Some items could not be checked ({{count}})', { count: summary.failed.length })}`
+          : checked,
         Boolean(summary.failed.length),
       );
       await invalidateCatalog();
@@ -258,12 +259,16 @@ export function UpdatesPanel({
         }
       />
     );
-  const failures = data?.lastCheck?.failed ?? [];
-  const failedGroups = new Map<string, { source: string; error: string; items: string[] }>();
+  const failures = projectId ? [] : (data?.lastCheck?.failed ?? []);
+  const failedGroups = new Map<
+    string,
+    { source: string; error: string; items: string[]; count: number }
+  >();
   for (const { source, error, item } of failures) {
     const key = `${source}\n${error}`;
-    const group = failedGroups.get(key) ?? { source, error, items: [] };
+    const group = failedGroups.get(key) ?? { source, error, items: [], count: 0 };
     if (item) group.items.push(item);
+    group.count += 1;
     failedGroups.set(key, group);
   }
   if (hideWhenCurrent && list.isSuccess && !newer.length && !differing.length && !receipt)
@@ -291,14 +296,19 @@ export function UpdatesPanel({
       {!!failures.length && (
         <details className="rs-check-failed">
           <summary>
+            <ChevronRight size={14} aria-hidden />
             {t('Some items could not be checked ({{count}})', { count: failures.length })}
           </summary>
           <ul>
-            {[...failedGroups.values()].map(({ source, error, items }) => (
+            {[...failedGroups.values()].map(({ source, error, items, count }) => (
               <li key={`${source}\n${error}`}>
                 <strong>{source}</strong>{' '}
                 <span className="rs-muted">
-                  {items.length ? `${items.join(', ')} · ` : ''}
+                  {items.length
+                    ? `${items.join(', ')} · `
+                    : count > 1
+                      ? `${countText(count, 'item')} · `
+                      : ''}
                   {error}
                 </span>
               </li>

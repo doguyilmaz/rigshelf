@@ -1264,7 +1264,8 @@ body {
 .rs-update-others {
   margin-top: 14px;
 }
-.rs-update-others > summary {
+.rs-update-others > summary,
+.rs-check-failed > summary {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1274,17 +1275,20 @@ body {
   color: var(--ink);
   list-style: none;
 }
-.rs-update-others > summary::-webkit-details-marker {
+.rs-update-others > summary::-webkit-details-marker,
+.rs-check-failed > summary::-webkit-details-marker {
   display: none;
 }
 .rs-update-others > summary small {
   color: var(--faint);
   font-weight: 500;
 }
-.rs-update-others > summary svg {
+.rs-update-others > summary svg,
+.rs-check-failed > summary svg {
   transition: transform 140ms var(--ease-out);
 }
-.rs-update-others[open] > summary svg {
+.rs-update-others[open] > summary svg,
+.rs-check-failed[open] > summary svg {
   transform: rotate(90deg);
 }
 .rs-update-others > p {
@@ -1326,7 +1330,8 @@ body {
     animation: none;
   }
   .rs-disclosure,
-  .rs-update-others > summary svg {
+  .rs-update-others > summary svg,
+  .rs-check-failed > summary svg {
     transition: none;
   }
 }
@@ -2486,6 +2491,10 @@ body {
 .rs-check-failed {
   margin: 0 0 12px;
   font-size: 13px;
+}
+.rs-check-failed > summary {
+  cursor: pointer;
+  color: var(--warn);
 }
 .rs-check-failed ul {
   display: grid;
