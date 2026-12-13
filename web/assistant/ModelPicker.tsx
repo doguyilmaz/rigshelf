@@ -35,11 +35,14 @@ export function ModelPicker({
   model,
   onChange,
   compact = false,
+  automatic,
 }: {
   provider: string;
   model: string;
   onChange: (value: { provider: string; model: string }) => void;
   compact?: boolean;
+  /** Provider used while none is chosen. */
+  automatic?: string;
 }): ReactNode {
   const providers = useProviders();
   const models = useModels(provider);
@@ -58,7 +61,16 @@ export function ModelPicker({
           onChange({ provider: value, model: next?.suggested[0] ?? '' });
         }}
         options={[
-          ...(provider ? [] : [{ value: 'none', label: t('Choose a provider') }]),
+          ...(provider
+            ? []
+            : [
+                {
+                  value: 'none',
+                  label: automatic
+                    ? t('Automatic · {{provider}}', { provider: automatic })
+                    : t('Choose a provider'),
+                },
+              ]),
           ...list.map((item) => ({
             value: item.id,
             icon: <ClientMark id={item.id} provider size={16} />,

@@ -277,6 +277,8 @@ function AiSettings(): ReactNode {
   if (providers.isPending) return <Spinner />;
   if (providers.isError) return <p role="alert">{providers.error.message}</p>;
   const { data } = providers;
+  const providerLabel = (id?: string) => data.providers.find((item) => item.id === id)?.label;
+  const firstReady = data.providers.find((item) => item.available)?.label;
   return (
     <>
       <div className="rs-settings-group">
@@ -295,6 +297,7 @@ function AiSettings(): ReactNode {
               <ModelPicker
                 provider={saved?.provider ?? ''}
                 model={saved?.model ?? ''}
+                automatic={providerLabel(data.preferences.tasks.chat?.provider) ?? firstReady}
                 onChange={(value) => preferences.mutate({ [task.id]: value })}
               />
             </div>
@@ -312,7 +315,11 @@ function AiSettings(): ReactNode {
               </span>
               <strong>{provider.label}</strong>
               <small>
-                {provider.available ? t(provider.note) : t(provider.reason ?? 'Not set up')}
+                {provider.available
+                  ? t(provider.note)
+                  : provider.secret
+                    ? t('Add its key under API keys below.')
+                    : t(provider.reason ?? 'Not set up')}
                 {provider.via === 'aims' && ` ${t('Runs through AIMS with its active account.')}`}
               </small>
             </li>

@@ -1861,5 +1861,7 @@
   "{{provider}} needs an API key. Add one in Settings or choose another Provider.": "{{provider}} needs an API key. Add one in Settings or choose another Provider.",
   "{{provider}} did not respond. Start it or choose another Provider.": "{{provider}} did not respond. Start it or choose another Provider.",
   "Check again": "Check again",
-  "Some items could not be checked ({{count}})": "Some items could not be checked ({{count}})"
+  "Some items could not be checked ({{count}})": "Some items could not be checked ({{count}})",
+  "Automatic · {{provider}}": "Automatic · {{provider}}",
+  "Add its key under API keys below.": "Add its key under API keys below."
 }

@@ -1861,5 +1861,7 @@
   "{{provider}} needs an API key. Add one in Settings or choose another Provider.": "{{provider}} için API anahtarı gerekiyor. Ayarlar'dan ekle veya başka bir Provider seç.",
   "{{provider}} did not respond. Start it or choose another Provider.": "{{provider}} yanıt vermedi. Başlat veya başka bir Provider seç.",
   "Check again": "Tekrar kontrol et",
-  "Some items could not be checked ({{count}})": "Bazı öğeler kontrol edilemedi ({{count}})"
+  "Some items could not be checked ({{count}})": "Bazı öğeler kontrol edilemedi ({{count}})",
+  "Automatic · {{provider}}": "Otomatik · {{provider}}",
+  "Add its key under API keys below.": "Anahtarını aşağıdaki API anahtarları bölümüne ekleyin."
 }
