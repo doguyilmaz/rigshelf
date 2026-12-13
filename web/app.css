@@ -2530,6 +2530,12 @@ body {
 .rs-copy-overwrite {
   margin-top: 12px;
 }
+.rs-target-path {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 
 /* Web interface guideline pass */
 .rs-asset-list li,

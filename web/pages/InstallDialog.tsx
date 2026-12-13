@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import type { ProjectSummary } from '../../src/core/workbench-state';
 import type { AssetSummary } from '../../src/services/asset-model';
 import type { InstallResult } from '../../src/services/Installer';
+import { shortPath } from '../api';
 import { call, invalidateCatalog } from '../app/client';
 import { ClientMark } from '../ClientMark';
 import { Button, Modal } from '../components';
@@ -31,6 +32,7 @@ export function InstallDialog({
 }): ReactNode {
   const [scope, setScope] = useState<'project' | 'global'>('project');
   const [projectId, setProjectId] = useState(asset.projectIds[0] ?? projects[0]?.id ?? '');
+  const targetProject = projects.find((project) => project.id === projectId);
   const [agents, setAgents] = useState<string[]>(() => {
     const mapped = [
       ...new Set(
@@ -93,9 +95,16 @@ export function InstallDialog({
           searchable
           onValueChange={setProjectId}
           options={projects
-            .map((project) => ({ value: project.id, label: project.name }))
+            .map((project) => ({
+              value: project.id,
+              label: project.name,
+              detail: shortPath(project.path),
+            }))
             .sort((left, right) => left.label.localeCompare(right.label))}
         />
+      )}
+      {scope === 'project' && targetProject && (
+        <small className="rs-muted rs-target-path">{shortPath(targetProject.path)}</small>
       )}
       <fieldset className="rs-scope">
         <legend>{t('Agents')}</legend>
@@ -183,6 +192,7 @@ export function CopyToProjectDialog({
   const [projectId, setProjectId] = useState(
     projects.find((project) => !asset.projectIds.includes(project.id))?.id ?? projects[0]?.id ?? '',
   );
+  const targetProject = projects.find((project) => project.id === projectId);
   const [overwrite, setOverwrite] = useState(false);
   const copy = useMutation({
     mutationFn: () => call('POST /api/v2/document/copy', { id: asset.id, projectId, overwrite }),
@@ -205,9 +215,16 @@ export function CopyToProjectDialog({
         searchable
         onValueChange={setProjectId}
         options={projects
-          .map((project) => ({ value: project.id, label: project.name }))
+          .map((project) => ({
+            value: project.id,
+            label: project.name,
+            detail: shortPath(project.path),
+          }))
           .sort((left, right) => left.label.localeCompare(right.label))}
       />
+      {targetProject && (
+        <small className="rs-muted rs-target-path">{shortPath(targetProject.path)}</small>
+      )}
       <label className="rs-check rs-copy-overwrite">
         <input
           type="checkbox"

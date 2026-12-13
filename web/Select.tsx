@@ -16,6 +16,7 @@ export interface SelectOption {
   value: string;
   label: string;
   group?: string;
+  detail?: string;
   count?: number;
   disabled?: boolean;
   icon?: ReactNode;
@@ -175,6 +176,7 @@ function SearchableOptions({
             <span className="select-option-copy" title={labels.get(item)?.label || item}>
               <span>{labels.get(item)?.label || item}</span>
               {labels.get(item)?.group && <small>{t(labels.get(item)?.group || '')}</small>}
+              {labels.get(item)?.detail && <small>{labels.get(item)?.detail}</small>}
             </span>
             <span className="select-option-mark" aria-hidden="true">
               <Combobox.ItemIndicator className="select-check">
