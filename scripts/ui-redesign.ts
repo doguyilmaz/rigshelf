@@ -184,7 +184,7 @@ try {
   );
   await page.locator('.rs-browse-switch').getByRole('button', { name: 'Categories' }).click();
   await skills.click();
-  await expect(skills).toHaveAttribute('aria-selected', 'true');
+  await expect(skills).toHaveAttribute('aria-pressed', 'true');
   await page.locator('.rs-asset').filter({ hasText: skill.name }).click();
   const detail = page.getByRole('dialog', { name: skill.name, exact: true });
   await expect(detail).toBeVisible();

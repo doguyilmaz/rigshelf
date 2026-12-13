@@ -170,7 +170,7 @@ await page.addInitScript((scenarios) => {
     const toolbar = document.createElement('div');
     toolbar.setAttribute('aria-label', 'Development fixture controls');
     toolbar.style.cssText =
-      'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:9999;background:#ddd;padding:4px;border-radius:8px;display:flex;gap:3px;font:12px system-ui;max-width:96vw;overflow:auto;';
+      'position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:9999;background:#ddd;padding:4px;border-radius:8px;display:flex;gap:3px;font:12px system-ui;max-width:96vw;overflow:auto;';
     for (const scenario of scenarios) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -188,11 +188,16 @@ await page.addInitScript((scenarios) => {
       toolbar.append(button);
     }
     document.body.append(toolbar);
+    const phone = document.createElement('style');
+    phone.textContent =
+      '@media (max-width: 600px) { [aria-label="Development fixture controls"] { display: none !important; } }';
+    document.head.append(phone);
   });
 }, SCENARIOS);
 try {
   await page.goto(server.accessUrl);
   for (const scenario of SCENARIOS) {
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await page.getByRole('button', { name: scenario, exact: true }).click();
     await page.waitForLoadState('networkidle');
     for (const width of [1440, 320]) {
