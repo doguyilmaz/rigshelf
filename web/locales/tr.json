@@ -366,7 +366,6 @@
   "react-native-best-practices": "react-native-best-practices",
   "results ·": "sonuç ·",
   "saved locally": "yerel olarak kaydedildi",
-  "selectors / explicit picks": "seçici / açık seçim",
   "versions": "sürüm",
   "· Archived repository": "· Arşivlenmiş depo",
   "· Content needs review": "· İçerik incelenmeli",
@@ -1849,5 +1848,9 @@
   "Matches “{{term}}” in your description": "Açıklamandaki “{{term}}” ile eşleşiyor",
   "Picked for this kit": "Bu kit için seçildi",
   "Needs review before selection": "Seçmeden önce incelenmeli",
-  "Removed {{name}} from this kit.": "{{name}} bu kitten çıkarıldı."
+  "Removed {{name}} from this kit.": "{{name}} bu kitten çıkarıldı.",
+  "rule": "kural",
+  "rules": "kural",
+  "pick": "seçim",
+  "picks": "seçim"
 }

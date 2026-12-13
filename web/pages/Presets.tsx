@@ -16,6 +16,7 @@ import {
 } from '../components';
 import { definitionId } from '../definition-id';
 import { useDraftGuard } from '../drafts';
+import { countText } from '../format';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import type { PageProps } from '../main';
@@ -124,8 +125,8 @@ export function Presets(props: PageProps & { embedded?: boolean }): ReactNode {
               </div>
               <div className="preset-card-bottom">
                 <span>
-                  {selectors.length + parents.flatMap((value) => value.entryIds).length}
-                  {t(' selectors / explicit picks')}
+                  {countText(selectors.length, 'rule')},{' '}
+                  {countText(new Set(parents.flatMap((value) => value.entryIds)).size, 'pick')}
                 </span>
                 <Settings2 size={14} />
               </div>

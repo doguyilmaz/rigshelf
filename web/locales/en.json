@@ -391,7 +391,6 @@
   "react-native-best-practices": "react-native-best-practices",
   "results ·": "results ·",
   "saved locally": "saved locally",
-  "selectors / explicit picks": "selectors / explicit picks",
   "skill": "skill",
   "skills": "skills",
   "snapshot": "snapshot",
@@ -1849,5 +1848,9 @@
   "Matches “{{term}}” in your description": "Matches “{{term}}” in your description",
   "Picked for this kit": "Picked for this kit",
   "Needs review before selection": "Needs review before selection",
-  "Removed {{name}} from this kit.": "Removed {{name}} from this kit."
+  "Removed {{name}} from this kit.": "Removed {{name}} from this kit.",
+  "rule": "rule",
+  "rules": "rules",
+  "pick": "pick",
+  "picks": "picks"
 }
