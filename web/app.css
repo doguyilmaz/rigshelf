@@ -2910,7 +2910,7 @@ body {
   appearance: none;
 }
 
-@media (min-width: 700px) and (max-width: 960px) {
+@media (min-width: 720px) and (max-width: 960px) {
   .rs-nav:not(.rs-nav-secondary) .rs-nav-link {
     gap: 6px;
     padding: 0 10px;
