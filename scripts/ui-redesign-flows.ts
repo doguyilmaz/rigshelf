@@ -358,6 +358,13 @@ try {
           expect(entry).toMatchObject({ kind: 'skill', description: proposal.description });
           expect(entry && data.store.entry(entry.id)?.body).toContain(proposal.body);
           expect(data.store.installations().some((item) => item.entryId === entry?.id)).toBe(false);
+          await page.setViewportSize({ width: 390, height: 844 });
+          const conversations = page.locator('.rs-conversations');
+          await expect(
+            conversations.getByRole('button', { name: 'New conversation', exact: true }),
+          ).toBeVisible();
+          await expect(conversations.locator('li[aria-current="true"]')).toBeVisible();
+          await page.setViewportSize({ width: 1440, height: 960 });
           await page.getByRole('button', { name: 'Revise a review directive' }).click();
           const feedback = page.getByRole('dialog', { name: 'Revise a review directive' });
           await choose(feedback, 'Directive', 'Shared guidance · global');

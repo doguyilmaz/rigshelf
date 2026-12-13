@@ -1467,6 +1467,11 @@ body {
 .rs-conversations li .rs-icon-button:focus-visible {
   opacity: 1;
 }
+@media (hover: none) {
+  .rs-conversations li .rs-icon-button {
+    opacity: 1;
+  }
+}
 .rs-chat {
   display: flex;
   flex-direction: column;
@@ -1748,10 +1753,29 @@ body {
     height: auto;
   }
   .rs-conversations {
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rs-conversations > .button {
+    flex: none;
+  }
+  .rs-conversations ul {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    overflow: visible;
+  }
+  .rs-conversations li {
+    flex: none;
+    max-width: 220px;
+  }
+  .rs-conversations li small {
     display: none;
   }
   .rs-chat {
-    min-height: 70vh;
+    min-height: calc(100dvh - 180px);
   }
   .rs-starters {
     grid-template-columns: 1fr;
@@ -2962,6 +2986,19 @@ body {
   }
   .toast {
     bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 600px) {
+  .rs-chat {
+    min-height: calc(100dvh - 250px);
+  }
+  .rs-composer-bar .select-control {
+    flex: 1 1 0;
+    width: auto;
+  }
+  .rs-composer-bar .rs-model-picker {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
   }
 }
 @media (max-width: 600px) and (prefers-reduced-transparency: reduce) {
