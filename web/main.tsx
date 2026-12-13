@@ -500,8 +500,8 @@ function App(): ReactNode {
                   request: (value?.request ?? 0) + 1,
                 }));
               if (page !== 'library') return navigate('library', undefined, search);
-              search();
               setPalette(false);
+              requestDiscard(search);
             }}
             onClose={() => setPalette(false)}
           />
