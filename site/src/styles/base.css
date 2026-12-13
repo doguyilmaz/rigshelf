@@ -324,7 +324,10 @@ summary::-webkit-details-marker {
   gap: 24px;
   color: var(--muted);
   font-size: 14px;
-  border-top: 1px solid var(--line);
+  background:
+    linear-gradient(90deg, #d97757 28%, #749bff 28% 62%, #b1a7ff 62% 82%, #fabc12 82%) top left /
+    74px 2px no-repeat,
+    linear-gradient(var(--line) 1px, transparent 1px);
 }
 .site-footer .wordmark {
   margin-right: 0;

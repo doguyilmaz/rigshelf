@@ -2,7 +2,6 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import ShelfBackdrop from '../components/ShelfBackdrop.astro';
-import ShelfDivider from '../components/ShelfDivider.astro';
 import Workbench from '../components/Workbench.astro';
 import '../styles/home.css';
 const agents = [
@@ -41,7 +40,7 @@ const tasks = [
   title="Rigshelf — One library for your coding agents"
   description="Organize Skills, MCP servers, Plugins, rules and memories on your machine. Update installed copies together and choose a kit for each project."
 >
-  <main id="main" class="home wrap">
+  <main id="main" class="home">
     <section class="hero">
       <ShelfBackdrop />
       <div class="shelf" aria-hidden="true">
@@ -72,8 +71,7 @@ const tasks = [
     </section>
     <Workbench />
     <section id="how-it-works" class="feature">
-      <ShelfDivider arrangement="stack" />
-      <div>
+      <div class="feature-intro">
         <h2>How it works</h2>
         <p>
           The Library groups copies across projects. Browse by purpose, from Mobile to Design &amp;
@@ -82,6 +80,16 @@ const tasks = [
         <a class="text-link" href="/docs/discovery">
           What the scan finds <Icon name="arrow-right" />
         </a>
+        <svg class="binding-art monogram" viewBox="0 0 324 368" aria-hidden="true">
+          <rect x="-12" y="4" width="56" height="360" rx="8" />
+          <path d="M54 4h152a105 105 0 0 1 0 210H90a7 7 0 0 1-7-7v-40a7 7 0 0 1 7-7h116a51 51 0 0 0 0-102H54Z" />
+          <rect x="83" y="240" width="78" height="49" rx="7" />
+          <g transform="rotate(-29 214 234)">
+            <rect x="187" y="234" width="54" height="139" rx="7" fill="var(--cloth)" />
+            <path d="M187 341h54m-54 8h54" />
+          </g>
+          <path d="M0 294h44M0 305h44M92 4v54m9-54v54m18 102v54M105 240v49" />
+        </svg>
       </div>
       <div class="task-list">
         {tasks.map(([title, description, slug]) => (
@@ -95,7 +103,6 @@ const tasks = [
       </div>
     </section>
     <section id="agents" class="feature">
-      <ShelfDivider arrangement="row" />
       <div>
         <h2>Supported agents</h2>
         <p>
@@ -124,7 +131,6 @@ const tasks = [
       </div>
     </section>
     <section class="feature faq">
-      <ShelfDivider arrangement="pair" />
       <div>
         <h2>Using Rigshelf</h2>
         <a class="text-link" href="/docs">
@@ -177,5 +183,11 @@ const tasks = [
         </details>
       </div>
     </section>
+    <svg class="binding-art endpaper" viewBox="0 0 440 106" aria-hidden="true">
+      <path d="M450 6H58a48 48 0 0 0 0 96h392" />
+      <path fill="var(--paper)" d="M450 17H58a37 37 0 0 0 0 74h392" />
+      <path d="M440 28H60M440 39H38M390 54H29M420 69H38M440 80H60" />
+      <path fill="var(--cloth)" d="M166 39h44v65l-22-15-22 15Z" />
+    </svg>
   </main>
 </Base>
