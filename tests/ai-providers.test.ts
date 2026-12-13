@@ -13,6 +13,7 @@ afterEach(async () => {
 test('streams text from an OpenAI-compatible API provider', async () => {
   const seen: unknown[] = [];
   const server = Bun.serve({
+    hostname: '127.0.0.1',
     port: 0,
     async fetch(request) {
       const body = (await request.json()) as {

@@ -17,6 +17,7 @@ const vectorFor = (text: string) => (/animat|motion|spring/i.test(text) ? [1, 0.
 test('embeds library items once and ranks them by meaning for a query', async () => {
   let requests = 0;
   const server = Bun.serve({
+    hostname: '127.0.0.1',
     port: 0,
     async fetch(request) {
       const body = (await request.json()) as { input: string | string[] };
