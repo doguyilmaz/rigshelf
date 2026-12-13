@@ -369,3 +369,14 @@ test('a failed Skill is reported by its folder name', () => {
   expect(skillFolderName('skills/expo-router/SKILL.md')).toBe('expo-router');
   expect(skillFolderName('SKILL.md')).toBeUndefined();
 });
+
+test('the auto policy reports its receipt and the copies it could not update', async () => {
+  const { runtime, outdatedPath } = await setup();
+  await runtime.runPromise(
+    Updates.use((updates) => updates.setPolicy({ mode: 'auto', checkEveryHours: 0 })),
+  );
+  await writeFile(join(outdatedPath, 'SKILL.md'), 'new local draft');
+  const blocked = await runtime.runPromise(Updates.use((updates) => updates.check([])));
+  expect(blocked.applyFailed?.[0]?.path).toBe(outdatedPath);
+  expect(blocked.appliedReceipt).toBeUndefined();
+});

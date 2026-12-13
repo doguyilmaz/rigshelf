@@ -25,6 +25,8 @@ export type SkillCheck = {
   skillFailures: number;
   /** Updates the check applied by itself under the `auto` update policy. */
   applied: number;
+  appliedReceipt?: string;
+  applyFailed: readonly { path: string; error: string }[];
   /** Installed Skill folders with an unedited update waiting. */
   updates: number;
   edited: number;
@@ -317,10 +319,16 @@ async function reportSkills(check: () => Promise<SkillCheck>, yes?: boolean): Pr
             : ''
         }`,
       );
+      if (result.appliedReceipt)
+        say(`  ${tint(2, `Undo: rigshelf update-undo ${result.appliedReceipt}`)}`);
       if (result.failed)
         say(
           `${marks.warn} ${plural(result.failed, 'source')} could not be reached. Run: rigshelf update-check`,
         );
+    }
+    for (const failure of result.applyFailed) {
+      say(`${marks.fail} ${failure.path}: ${failure.error}`);
+      process.exitCode = 1;
     }
     if (result.skillFailures)
       say(

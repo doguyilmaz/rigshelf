@@ -575,10 +575,14 @@ async function main(): Promise<void> {
             return {
               sources: checked.sources,
               failed: new Set(
-                checked.failed.filter((failure) => !failure.item).map((failure) => failure.source),
+                checked.failed
+                  .filter((failure) => failure.scope !== 'skill')
+                  .map((failure) => failure.sourceId ?? failure.source),
               ).size,
-              skillFailures: checked.failed.filter((failure) => failure.item).length,
+              skillFailures: checked.failed.filter((failure) => failure.scope === 'skill').length,
               applied: checked.applied,
+              appliedReceipt: checked.appliedReceipt,
+              applyFailed: checked.applyFailed ?? [],
               updates: paths.length,
               edited: installs.filter((install) => install.state === 'edited').length,
               apply: async () => {

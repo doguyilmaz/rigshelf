@@ -323,9 +323,18 @@ export const CheckSummary = Schema.Struct({
       error: Schema.String,
       /** Skill folder name when one item failed rather than the whole source. */
       item: Schema.optional(Schema.String),
+      sourceId: Schema.optional(Schema.String),
+      /** `skill` when one Skill failed and the source itself was reached. */
+      scope: Schema.optional(Schema.Literals(['source', 'skill'])),
     }),
   ),
   applied: Schema.Number,
+  /** Receipt of the updates the `auto` policy applied, for undo. */
+  appliedReceipt: Schema.optional(Schema.String),
+  /** Copies the `auto` policy could not update. */
+  applyFailed: Schema.optional(
+    Schema.Array(Schema.Struct({ path: Schema.String, error: Schema.String })),
+  ),
 });
 export type CheckSummary = typeof CheckSummary.Type;
 

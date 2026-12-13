@@ -383,6 +383,7 @@ test('update applies waiting Skill updates only with consent, and reports what f
       failed: 0,
       skillFailures: 0,
       applied: 0,
+      applyFailed: [] as { path: string; error: string }[],
       updates: 2,
       edited: 0,
       apply: async () => {
