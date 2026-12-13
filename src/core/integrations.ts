@@ -1,3 +1,5 @@
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { cliLauncher } from '../services/ai/cli';
 import { brand } from './brand';
 import { hash } from './safety';
@@ -15,7 +17,8 @@ type Integration = {
   command: string;
   /** What the agent gets: the plugin brings the MCP server, the Skill and the report hook. */
   provides: string;
-  /** Environment variable that selects the agent's config folder, part of the record's scope. */
+  /** The agent's config folder under HOME, and the variable that overrides it; part of the record's scope. */
+  configFolder: string;
   configVariable?: string;
   check: string[];
   /** Reads the check's answer; undefined when it cannot be read. Only exit 0 is read unless `anyExit`. */
@@ -60,6 +63,7 @@ function listsName(
 export const integrations: Integration[] = [
   {
     agent: 'claude',
+    configFolder: '.claude',
     label: 'Claude Code',
     command: 'claude',
     provides: 'plugin (MCP server, Skill, change reports)',
@@ -81,6 +85,7 @@ export const integrations: Integration[] = [
   },
   {
     agent: 'codex',
+    configFolder: '.codex',
     label: 'Codex',
     command: 'codex',
     provides: 'MCP server',
@@ -91,6 +96,7 @@ export const integrations: Integration[] = [
   },
   {
     agent: 'kiro',
+    configFolder: '.kiro',
     label: 'Kiro',
     command: 'kiro-cli',
     provides: 'MCP server',
@@ -116,6 +122,7 @@ export const integrations: Integration[] = [
   },
   {
     agent: 'grok',
+    configFolder: '.grok',
     label: 'Grok CLI',
     command: 'grok',
     provides: 'MCP server',
@@ -174,7 +181,8 @@ export function integrationScope(
   integration: Integration,
   environment: NodeJS.ProcessEnv = process.env,
 ): string {
-  const folder = integration.configVariable ? (environment[integration.configVariable] ?? '') : '';
+  const override = integration.configVariable && environment[integration.configVariable];
+  const folder = resolve(override || join(environment.HOME ?? homedir(), integration.configFolder));
   return `${cliLauncher(integration.command, environment).join(' ')}|${folder}`;
 }
 

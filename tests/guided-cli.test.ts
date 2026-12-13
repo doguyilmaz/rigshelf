@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   connectIntegration,
+  integrationScope,
   integrationState,
   integrations,
   type Run,
@@ -247,6 +248,14 @@ test('reads whether an agent already has Rigshelf', async () => {
   expect(await integrationState(codex, disabled, present)).toBe('unknown');
 });
 
+test('a connection is scoped to the config folder the agent uses', () => {
+  const scope = (environment: NodeJS.ProcessEnv) =>
+    integrationScope(codex, { PATH: '', ...environment });
+  expect(scope({ HOME: '/home/a' })).not.toBe(scope({ HOME: '/home/b' }));
+  expect(scope({ HOME: '/home/a' })).toBe(scope({ HOME: '/home/a', CODEX_HOME: '/home/a/.codex' }));
+  expect(scope({ HOME: '/home/a', CODEX_HOME: '/elsewhere' })).not.toBe(scope({ HOME: '/home/a' }));
+});
+
 test('reads Kiro from its exit code and error text', async () => {
   const kiro = integrations.find((item) => item.agent === 'kiro');
   if (!kiro) throw new Error('kiro missing');
@@ -330,8 +339,12 @@ test('init and update write only with consent, and update restores only what ini
     await runUpdate(data.store, {}, unreadable.run, present);
     expect(adds(unreadable.calls)).toBe(0);
 
+    const unconfirmed = fakeAgent(connected);
+    await runUpdate(data.store, {}, unconfirmed.run, present);
+    expect(adds(unconfirmed.calls)).toBe(0);
+
     const restore = fakeAgent(connected);
-    await runUpdate(data.store, {}, restore.run, present);
+    await runUpdate(data.store, { yes: true }, restore.run, present);
     expect(adds(restore.calls)).toBe(1);
     expect(connected.has('codex')).toBe(true);
 
@@ -340,7 +353,7 @@ test('init and update write only with consent, and update restores only what ini
     data.store.put('integration', { ...record, scope: 'another-account|' });
     connected.delete('codex');
     const elsewhere = fakeAgent(connected);
-    await runUpdate(data.store, {}, elsewhere.run, present);
+    await runUpdate(data.store, { yes: true }, elsewhere.run, present);
     expect(adds(elsewhere.calls)).toBe(0);
   } finally {
     if (saved === undefined) delete process.env.RIGSHELF_NO_UPDATE_CHECK;

@@ -552,7 +552,7 @@ async function main(): Promise<void> {
         persistent = true;
         break;
       case 'doctor':
-        if (values.fix) await runInit(store, { yes: values.yes });
+        if (values.fix) await runInit(store, { agents: values.agents, yes: values.yes });
         result = await runDoctor(store, Boolean(values.json) || !process.stdout.isTTY);
         break;
       case 'init':
@@ -567,7 +567,7 @@ async function main(): Promise<void> {
             const listed = await runUpdates(store, (updates) => updates.list());
             return {
               sources: checked.sources,
-              failed: checked.failed.length,
+              failed: new Set(checked.failed.map((failure) => failure.source)).size,
               updates: listed.counts.update,
               edited: listed.counts.edited,
             };

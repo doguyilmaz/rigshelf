@@ -1,4 +1,5 @@
 import { access, constants } from 'node:fs/promises';
+import { createInterface } from 'node:readline/promises';
 import {
   connectIntegration,
   integrationScope,
@@ -32,10 +33,15 @@ function say(line = ''): void {
   process.stderr.write(`${line}\n`);
 }
 
-function ask(question: string, yes: boolean | undefined): boolean {
+async function ask(question: string, yes: boolean | undefined): Promise<boolean> {
   if (yes) return true;
   if (!process.stdin.isTTY) return false;
-  return confirm(question);
+  const reader = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    return /^y(es)?$/i.test((await reader.question(`${question} [y/N] `)).trim());
+  } finally {
+    reader.close();
+  }
 }
 
 function printChecks(checks: Check[]): void {
@@ -177,7 +183,7 @@ export async function runInit(
       say(`${marks.warn} ${integration.label}: could not read its settings; skipped`);
       continue;
     }
-    if (!ask(`Connect ${integration.label} (${integration.provides})?`, options.yes)) {
+    if (!(await ask(`Connect ${integration.label} (${integration.provides})?`, options.yes))) {
       say(
         `${marks.info} ${integration.label}: skipped${process.stdin.isTTY ? '' : ' (add --yes)'}`,
       );
@@ -217,7 +223,7 @@ export async function runUpdate(
   else if (!newer(latest)) say(`${marks.ok} Rigshelf ${VERSION} is the latest release`);
   else if (channel !== 'binary')
     say(`${marks.warn} Rigshelf ${latest} is available. Run: ${updateCommand(channel)}`);
-  else if (ask(`Update Rigshelf ${VERSION} to ${latest}?`, options.yes)) {
+  else if (await ask(`Update Rigshelf ${VERSION} to ${latest}?`, options.yes)) {
     try {
       const path = await replaceBinary(latest);
       say(`${marks.ok} Updated ${path} to ${latest} (checksum verified)`);
@@ -234,6 +240,7 @@ export async function runUpdate(
     say(`${marks.info} No agents connected by Rigshelf yet. Run: rigshelf init`);
     return;
   }
+  const repairs: { integration: (typeof integrations)[number]; restore: boolean }[] = [];
   for (const integration of integrations.filter((item) =>
     records.some((record) => record.agent === item.agent),
   )) {
@@ -244,46 +251,63 @@ export async function runUpdate(
       )
     ) {
       say(
-        `${marks.info} ${integration.label}: connected from another account or config folder; run rigshelf init here to manage it`,
+        `${marks.info} ${integration.label}: connected from another account or config folder; left as it is`,
       );
       continue;
     }
     const state = await integrationState(integration, run, which);
+    if (state === 'no-cli') say(`${marks.info} ${integration.label}: CLI no longer installed`);
+    else if (state === 'unknown')
+      say(`${marks.warn} ${integration.label}: could not read its settings; left as it is`);
+    else if (state === 'connected' && !integration.refresh)
+      say(`${marks.ok} ${integration.label}: connected`);
+    else repairs.push({ integration, restore: state === 'missing' });
+  }
+  if (!repairs.length) return;
+  const summary = repairs
+    .map(({ integration, restore }) => `${restore ? 'restore' : 'refresh'} ${integration.label}`)
+    .join(', ');
+  if (!(await ask(`${summary[0]?.toUpperCase()}${summary.slice(1)}?`, options.yes))) {
+    say(`${marks.info} Skipped: ${summary}${process.stdin.isTTY ? '' : ' (add --yes)'}`);
+    return;
+  }
+  for (const { integration, restore } of repairs)
     try {
-      if (state === 'no-cli') say(`${marks.info} ${integration.label}: CLI no longer installed`);
-      else if (state === 'unknown')
-        say(`${marks.warn} ${integration.label}: could not read its settings; left as it is`);
-      else if (state === 'missing') {
+      if (restore) {
         await connectIntegration(store, integration, run);
         say(`${marks.ok} ${integration.label}: restored the ${integration.provides}`);
       } else {
-        const refreshed = await refreshIntegration(integration, run);
-        say(`${marks.ok} ${integration.label}: ${refreshed.length ? 'refreshed' : 'connected'}`);
+        await refreshIntegration(integration, run);
+        say(`${marks.ok} ${integration.label}: refreshed`);
       }
     } catch (error) {
       say(`${marks.fail} ${error instanceof Error ? error.message : 'Repair failed'}`);
       process.exitCode = 1;
     }
-  }
 }
 
 async function reportSkills(check: () => Promise<SkillCheck>): Promise<void> {
   try {
     const result = await check();
     if (!result.sources) return;
-    const ready = result.updates
-      ? `${result.updates} Skill update${result.updates === 1 ? '' : 's'} ready. Run: rigshelf updates`
-      : 'installed Skills are current';
-    say(
-      `${result.updates ? marks.warn : marks.ok} Checked ${result.sources} Skill source${result.sources === 1 ? '' : 's'}; ${ready}`,
-    );
+    const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+    if (result.failed >= result.sources)
+      say(`${marks.warn} Could not check any library source. Run: rigshelf update-check`);
+    else
+      say(
+        `${result.updates ? marks.warn : marks.ok} Checked ${plural(result.sources - result.failed, 'library source')}; ${
+          result.updates
+            ? `${plural(result.updates, 'update')} ready. Run: rigshelf updates`
+            : 'installed Skills and MCP servers are current'
+        }`,
+      );
+    if (result.failed && result.failed < result.sources)
+      say(
+        `${marks.warn} ${plural(result.failed, 'source')} could not be checked. Run: rigshelf update-check`,
+      );
     if (result.edited)
       say(
-        `${marks.info} ${result.edited} installed Skill${result.edited === 1 ? ' was' : 's were'} edited by hand and will not be overwritten`,
-      );
-    if (result.failed)
-      say(
-        `${marks.warn} ${result.failed} Skill source${result.failed === 1 ? '' : 's'} could not be checked. Run: rigshelf update-check`,
+        `${marks.info} ${plural(result.edited, 'installed item')} edited by hand will not be overwritten`,
       );
   } catch (error) {
     say(
