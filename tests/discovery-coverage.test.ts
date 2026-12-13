@@ -289,7 +289,7 @@ test('workspace parent folders with .claude or CLAUDE.md still discover child gi
   const workspace = join(root, 'Developer');
   await write(join(workspace, '.claude/settings.local.json'), '{}');
   await write(join(workspace, 'CLAUDE.md'), 'Workspace scratch note.');
-  const repo = join(workspace, 'trugo-fixture');
+  const repo = join(workspace, 'ignored-skills-fixture');
   await mkdir(join(repo, '.git'), { recursive: true });
   await write(join(repo, '.gitignore'), '*\n.claude/\n.agents/\n.opencode/\nCLAUDE.local.md\n');
   await writeSkill(join(repo, '.claude/skills/expo-skill'), 'expo-skill');
