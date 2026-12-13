@@ -1,6 +1,6 @@
 # Rigshelf development
 
-Rigshelf is a local library of every AI asset a developer uses (Skills, MCP, Plugins, Agents, Commands, Hooks, Rules, Instructions, Memories, Settings) and installs focused kits per project. The Library leads; project setup is one action. Every write still goes through a reviewed plan with rollback. The current direction and superseded rules are in `docs/REDESIGN.md`.
+Rigshelf is a local library of every AI asset a developer uses (Skills, MCP, Plugins, Agents, Commands, Hooks, Rules, Instructions, Memories, Settings) and installs focused kits per project. The Library leads; project setup is one action. Every write still goes through a reviewed plan with rollback. Current decisions are in `docs/DECISIONS.md`.
 
 Keep the Rigshelf name and mark. Visual identity uses design tokens with light, dark and system themes; neutral is the default.
 

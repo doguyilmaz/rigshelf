@@ -19,7 +19,7 @@ Rigshelf is a local library of every AI asset a developer uses, kept current and
 
 ## Interaction
 
-The sidebar leads with Inbox, Library, Kits, Projects and Assistant; Set up a project, Directives, Sources and Activity follow; Settings sits at the bottom. On phones the five main pages move to a labelled tab bar at the bottom of the screen. Inbox shows new and changed assets, agent reports and available updates. Library groups every asset kind by purpose. Kits are the Presets, grouped the same way. Project setup still reviews the file plan in a separate dialog before anything is written. Trust labels describe evidence, not quality. Backup is available but never leads the experience. See [the redesign plan](REDESIGN.md).
+The sidebar leads with Inbox, Library, Kits, Projects and Assistant; Set up a project, Directives, Sources and Activity follow; Settings sits at the bottom. On phones the five main pages move to a labelled tab bar at the bottom of the screen. Inbox shows new and changed assets, agent reports and available updates. Library groups every asset kind by purpose. Kits are the Presets, grouped the same way. Project setup still reviews the file plan in a separate dialog before anything is written. Trust labels describe evidence, not quality. Backup is available but never leads the experience.
 
 ## Architecture boundaries
 

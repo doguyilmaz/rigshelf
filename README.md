@@ -90,7 +90,6 @@ Uses your `~/.ssh/config`; nothing is exposed to the network. See [remote machin
 ## More
 
 - [AI assistance](docs/AI-ASSISTANCE.md): the Assistant, providers, keys and per-task models.
-- [Redesign plan](docs/REDESIGN.md) · [update and registry research](docs/RESEARCH-INFRA.md)
 - [Backup](docs/BACKUP-SYNC.md): sync the Library to a private GitHub repository or S3-compatible bucket.
 - [Agent formats](docs/COMPATIBILITY.md) · [MCP](docs/MCP.md) · [data](docs/DATA.md) · [security model](docs/SECURITY-MODEL.md)
 - [Product concepts](docs/PRODUCT.md) · [engineering decisions](docs/DECISIONS.md) · [contributing](CONTRIBUTING.md) · [testing](docs/TESTING.md)
