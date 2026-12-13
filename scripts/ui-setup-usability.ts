@@ -184,6 +184,9 @@ try {
   expect(planRequests.at(-1)?.entryIds).toContain(manual.id);
   expect(planRequests.at(-1)?.entryIds).not.toContain(latest.id);
   expect(planRequests.at(-1)?.providers).toContain('kiro');
+  const totals = review.getByRole('list', { name: 'Files per agent', exact: true });
+  await expect(totals).toContainText('Kiro');
+  await review.screenshot({ path: resolve('.local/qa/setup-usability/agent-totals.png') });
   await review.getByRole('button', { name: 'Close dialog', exact: true }).click();
   checks.push(
     'Navigating Library/Settings retains path, requirements, preset, Agents and the exact manually selected snapshot after catalog refresh.',

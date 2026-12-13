@@ -1872,5 +1872,7 @@
   "Directives written to this project ({{count}})": "Bu projeye yazılacak direktifler ({{count}})",
   "Things worth tidying in what is installed. Tick a redundant copy to remove it in this plan; nothing changes until you apply.": "Kurulu olanlarda toparlamaya değer noktalar. Gereksiz bir kopyayı bu planda kaldırmak için işaretle; uygulayana kadar hiçbir şey değişmez.",
   "Remove the project copy in this plan": "Proje kopyasını bu planda kaldır",
-  "Rigshelf {{version}} is available": "Rigshelf {{version}} yayında"
+  "Rigshelf {{version}} is available": "Rigshelf {{version}} yayında",
+  "Shared files": "Ortak dosyalar",
+  "Files per agent": "Ajan başına dosyalar"
 }
