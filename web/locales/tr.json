@@ -1871,5 +1871,6 @@
   "Start from a kit, then add or leave out single items.": "Bir kit ile başla, sonra tek tek öğe ekle ya da çıkar.",
   "Directives written to this project ({{count}})": "Bu projeye yazılacak direktifler ({{count}})",
   "Things worth tidying in what is installed. Tick a redundant copy to remove it in this plan; nothing changes until you apply.": "Kurulu olanlarda toparlamaya değer noktalar. Gereksiz bir kopyayı bu planda kaldırmak için işaretle; uygulayana kadar hiçbir şey değişmez.",
-  "Remove the project copy in this plan": "Proje kopyasını bu planda kaldır"
+  "Remove the project copy in this plan": "Proje kopyasını bu planda kaldır",
+  "Rigshelf {{version}} is available": "Rigshelf {{version}} yayında"
 }

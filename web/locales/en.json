@@ -1871,5 +1871,6 @@
   "Start from a kit, then add or leave out single items.": "Start from a kit, then add or leave out single items.",
   "Directives written to this project ({{count}})": "Directives written to this project ({{count}})",
   "Things worth tidying in what is installed. Tick a redundant copy to remove it in this plan; nothing changes until you apply.": "Things worth tidying in what is installed. Tick a redundant copy to remove it in this plan; nothing changes until you apply.",
-  "Remove the project copy in this plan": "Remove the project copy in this plan"
+  "Remove the project copy in this plan": "Remove the project copy in this plan",
+  "Rigshelf {{version}} is available": "Rigshelf {{version}} is available"
 }

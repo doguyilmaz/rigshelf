@@ -144,6 +144,40 @@ body {
 .rs-sidebar-foot .rs-nav-link {
   flex: 1;
 }
+.rs-release {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: auto;
+  padding: 8px 10px;
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-decoration: none;
+  transition:
+    background 120ms var(--ease-out),
+    color 120ms var(--ease-out);
+}
+.rs-release:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.rs-release svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+.rs-release code {
+  display: block;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rs-release + .rs-sidebar-foot {
+  margin-top: 4px;
+}
 .rs-icon-button {
   display: grid;
   place-items: center;
@@ -593,6 +627,9 @@ body {
 }
 
 @media (max-width: 960px) {
+  .rs-release {
+    display: none;
+  }
   .app-shell.rs-shell {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;

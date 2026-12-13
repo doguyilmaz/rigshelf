@@ -926,3 +926,32 @@ test('Inbox reports a second saved revision of an uninstalled Skill as one chang
   expect(inbox.counts).toEqual({ added: 0, changed: 1, removed: 0 });
   expect(inbox.changed).toMatchObject([{ name: original.name, versionCount: 2, installCount: 0 }]);
 });
+
+test('the release route reports a newer release from the daily check', async () => {
+  const data = await serverFixture();
+  const headers = { 'x-rigshelf-token': data.token };
+  const saved = { CI: process.env.CI, off: process.env.RIGSHELF_NO_UPDATE_CHECK };
+  delete process.env.CI;
+  delete process.env.RIGSHELF_NO_UPDATE_CHECK;
+  const cache = (latest: string) =>
+    Bun.write(
+      `${data.store.directory}/version-check.json`,
+      JSON.stringify({ checkedAt: Date.now(), latest }),
+    );
+  try {
+    await cache('0.0.1');
+    const current = await (await fetch(`${data.base}/api/v2/release`, { headers })).json();
+    expect(current.latest).toBeUndefined();
+    await cache('99.0.0');
+    const release = await (await fetch(`${data.base}/api/v2/release`, { headers })).json();
+    expect(release).toMatchObject({ latest: '99.0.0' });
+    expect(typeof release.command).toBe('string');
+    process.env.RIGSHELF_NO_UPDATE_CHECK = '1';
+    const quiet = await (await fetch(`${data.base}/api/v2/release`, { headers })).json();
+    expect(quiet.latest).toBeUndefined();
+  } finally {
+    if (saved.CI !== undefined) process.env.CI = saved.CI;
+    if (saved.off !== undefined) process.env.RIGSHELF_NO_UPDATE_CHECK = saved.off;
+    else delete process.env.RIGSHELF_NO_UPDATE_CHECK;
+  }
+});

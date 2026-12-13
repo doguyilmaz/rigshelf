@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowUpCircle,
   BookOpen,
   Boxes,
   FolderOpen,
@@ -71,6 +72,11 @@ export function Sidebar({
 }): ReactNode {
   const inbox = useQuery({ queryKey: ['inbox'], queryFn: () => call('GET /api/v2/inbox') });
   const updates = useUpdates();
+  const release = useQuery({
+    queryKey: ['release'],
+    queryFn: () => call('GET /api/v2/release'),
+    staleTime: 60 * 60 * 1000,
+  });
   const badges: Partial<Record<Page, number>> = {
     inbox:
       (inbox.data ? inbox.data.counts.added + inbox.data.counts.changed : 0) +
@@ -131,6 +137,20 @@ export function Sidebar({
           {moreNavigation.map(link)}
         </details>
       </nav>
+      {release.data?.latest && (
+        <a
+          className="rs-release"
+          href={`https://github.com/doguyilmaz/rigshelf/releases/tag/v${release.data.latest}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <ArrowUpCircle size={15} aria-hidden />
+          <span>
+            {t('Rigshelf {{version}} is available', { version: release.data.latest })}
+            <code>{release.data.command}</code>
+          </span>
+        </a>
+      )}
       <div className="rs-sidebar-foot">
         {link({ id: 'settings', name: 'Settings', icon: Settings2 })}
         <button

@@ -101,6 +101,7 @@ import {
   McpTarget,
   PolicyPatch,
   ProvidersView,
+  Release,
   Report,
   ReportInput,
   Resolution,
@@ -169,6 +170,7 @@ const RecordId = Schema.String.check(
 export class SystemGroup extends HttpApiGroup.make('system').add(
   HttpApiEndpoint.get('health', '/health', { success: Schema.Array(HealthIssue) }),
   HttpApiEndpoint.get('shelves', '/shelves', { success: Schema.Array(Shelf) }),
+  HttpApiEndpoint.get('release', '/release', { success: Release }),
 ) {}
 
 export class ReportsGroup extends HttpApiGroup.make('reports').add(

@@ -101,6 +101,13 @@ export const Shelf = Schema.Struct({
 });
 export type Shelf = typeof Shelf.Type;
 
+/** The running version; `latest` and its update command only when a newer release exists. */
+export const Release = Schema.Struct({
+  version: Schema.String,
+  latest: Schema.optional(Schema.String),
+  command: Schema.optional(Schema.String),
+});
+
 export const assetKinds = [
   'skill',
   'mcp',

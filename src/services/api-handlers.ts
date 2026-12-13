@@ -78,6 +78,7 @@ import {
 } from '../core/project-setup';
 import { inventoryScan, scanSingleProject } from '../core/scan-lifecycle';
 import { scanProgress } from '../core/scanner';
+import { installChannel, updateCommand } from '../core/self-update';
 import {
   addSource,
   editSource,
@@ -86,8 +87,10 @@ import {
   sourceIndex,
 } from '../core/source-library';
 import { checkSource, discoverSourceSkills, importUpstreamSkill } from '../core/upstream';
+import { checkVersion, updateReminder } from '../core/version-check';
 import { projectInventory } from '../core/workbench-state';
 import { getOllamaModels } from '../platform/ollama-models';
+import { VERSION } from '../version';
 import { Assets } from './Assets';
 import { AiProviders } from './ai/AiProviders';
 import { Assistant } from './ai/Assistant';
@@ -125,6 +128,14 @@ const SystemHandlers = HttpApiBuilder.group(
           }),
         ),
       shelves: () => Effect.succeed(shelves),
+      release: () =>
+        Effect.promise(async () => {
+          await checkVersion(store.directory);
+          const latest = await updateReminder(store.directory);
+          return latest
+            ? { version: VERSION, latest, command: updateCommand(await installChannel()) }
+            : { version: VERSION };
+        }),
     });
   }),
 );
