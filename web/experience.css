@@ -1,10 +1,3 @@
-@font-face {
-  font-family: "Instrument Sans";
-  src: url("/fonts/instrument-sans.ttf") format("truetype");
-  font-weight: 400 700;
-  font-stretch: 75% 100%;
-  font-display: swap;
-}
 /* Rigshelf: a calm working instrument, with the project as the main unit. */
 :root {
   --experience-ink: var(--ink);
