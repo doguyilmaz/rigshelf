@@ -131,7 +131,10 @@ export async function removeDirectories(projectPath: string, paths: string[]): P
  * Recreates missing folders of removed copies, parents first; folders that exist stay as they are.
  * Returns the folders it created.
  */
-export async function restoreRemovedDirectories(plan: Plan): Promise<string[]> {
+export async function restoreRemovedDirectories(
+  plan: Plan,
+  onCreated: (path: string) => void = () => undefined,
+): Promise<string[]> {
   const created: string[] = [];
   for (const folder of [...(plan.removedDirectories || [])].reverse()) {
     if (typeof folder !== 'object') continue;
@@ -142,6 +145,7 @@ export async function restoreRemovedDirectories(plan: Plan): Promise<string[]> {
       throw new Error(`Cannot restore ${folder.path}: its parent folder is missing or linked.`);
     await mkdir(target, { mode: folder.mode });
     created.push(folder.path);
+    onCreated(folder.path);
     if (process.platform === 'win32') continue;
     const handle = await open(
       target,
@@ -272,8 +276,18 @@ export async function executePlan(
     };
     store.put('journal', journal);
     if (direction === 'rollback') {
-      journal.restoredDirectories = await restoreRemovedDirectories(plan);
-      if (journal.restoredDirectories.length) store.put('journal', journal);
+      const restored: string[] = [];
+      journal.restoredDirectories = restored;
+      try {
+        await restoreRemovedDirectories(plan, (path) => {
+          restored.push(path);
+          store.put('journal', journal);
+        });
+      } catch (error) {
+        await removeDirectories(plan.projectPath, restored);
+        store.put('journal', { ...journal, state: 'reverted', errors: [String(error)] });
+        throw error;
+      }
     }
     await applyChanges(store, plan, journal, guard);
     if (direction === 'rollback') await removeCreatedDirectories(plan);
