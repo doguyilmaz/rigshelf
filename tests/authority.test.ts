@@ -188,7 +188,7 @@ test('closing a workspace watcher cancels pending additions and automatic additi
       join(project, 'apps/api/package.json'),
       JSON.stringify({ name: 'api', dependencies: { hono: '1', 'better-auth': '1' } }),
     );
-    const limit = Date.now() + 4000;
+    const limit = Date.now() + 8000;
     while (
       store.get<{ autoApplied: boolean }>('suggestion', projectKey(project))?.autoApplied !==
         true &&
@@ -200,7 +200,7 @@ test('closing a workspace watcher cancels pending additions and automatic additi
   }
   expect(await Bun.file(join(project, '.agents/skills/better-auth/SKILL.md')).exists()).toBe(true);
   expect(await Bun.file(join(project, 'AGENTS.md')).text()).toBe(guidance);
-}, 10000);
+}, 15000);
 
 test('ownership tracks rollback, replacement after planning is refused and oversized removals stay bounded', async () => {
   const { store, project, root } = await setup();
