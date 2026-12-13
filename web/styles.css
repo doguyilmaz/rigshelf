@@ -1284,8 +1284,12 @@ label {
     padding: 4px;
   }
   .kit-entry .capability-row {
+    flex-wrap: wrap;
     padding-left: 0;
     gap: 8px;
+  }
+  .kit-entry .capability-row > div {
+    flex-basis: calc(100% - 26px);
   }
   .kit-entry .capability-row > div > span {
     white-space: normal;
