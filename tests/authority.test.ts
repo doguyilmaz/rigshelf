@@ -198,7 +198,9 @@ test('closing a workspace watcher cancels pending additions and automatic additi
   } finally {
     await resumed();
   }
-  expect(await Bun.file(join(project, '.agents/skills/better-auth/SKILL.md')).exists()).toBe(true);
+  const added = await Bun.file(join(project, '.agents/skills/better-auth/SKILL.md')).exists();
+  if (!added) expect(store.events().filter(({ action }) => action === 'watch.failed')).toEqual([]);
+  expect(added).toBe(true);
   expect(await Bun.file(join(project, 'AGENTS.md')).text()).toBe(guidance);
 }, 15000);
 
