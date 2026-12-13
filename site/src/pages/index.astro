@@ -1,6 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
+import ShelfBackdrop from '../components/ShelfBackdrop.astro';
+import ShelfDivider from '../components/ShelfDivider.astro';
 import Workbench from '../components/Workbench.astro';
 import '../styles/home.css';
 const agents = [
@@ -41,20 +43,7 @@ const tasks = [
 >
   <main id="main" class="home wrap">
     <section class="hero">
-      <svg class="shelf-echo" aria-hidden="true" width="100%" height="94">
-        <pattern id="spines" width="218" height="94" patternUnits="userSpaceOnUse">
-          <g fill="none" stroke="currentColor">
-            <rect x="3" y="14" width="27" height="71" rx="4" />
-            <rect x="34" y="3" width="32" height="82" rx="4" />
-            <rect x="70" y="18" width="22" height="67" rx="4" />
-            <rect x="96" y="8" width="28" height="77" rx="4" />
-            <rect x="128" y="12" width="30" height="73" rx="4" />
-            <rect x="178" y="12" width="26" height="73" rx="4" transform="rotate(-13 178 85)" />
-            <path d="M3 72h27m4 0h32m4 0h22m36 0h30M0 89h218" />
-          </g>
-        </pattern>
-        <rect width="100%" height="100%" fill="url(#spines)" />
-      </svg>
+      <ShelfBackdrop />
       <div class="shelf" aria-hidden="true">
         {agents.map(([id]) => (
           <span>
@@ -83,6 +72,7 @@ const tasks = [
     </section>
     <Workbench />
     <section id="how-it-works" class="feature">
+      <ShelfDivider arrangement="stack" />
       <div>
         <h2>How it works</h2>
         <p>
@@ -105,6 +95,7 @@ const tasks = [
       </div>
     </section>
     <section id="agents" class="feature">
+      <ShelfDivider arrangement="row" />
       <div>
         <h2>Supported agents</h2>
         <p>
@@ -133,6 +124,7 @@ const tasks = [
       </div>
     </section>
     <section class="feature faq">
+      <ShelfDivider arrangement="pair" />
       <div>
         <h2>Using Rigshelf</h2>
         <a class="text-link" href="/docs">

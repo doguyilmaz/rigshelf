@@ -1,3 +1,10 @@
+.home {
+  --binding: light-dark(#efefec, #191b1f);
+  --blue-cover: light-dark(#cee1fe, #344662);
+  --peach-cover: light-dark(#f9d5c7, #613c32);
+  --lilac-cover: light-dark(#dfd4f8, #483b60);
+  --gold-cover: light-dark(#f7d577, #69542d);
+}
 .hero {
   text-align: center;
   padding-block: clamp(36px, 4.4vw, 64px) 44px;
@@ -18,16 +25,17 @@
   text-wrap: balance;
 }
 .shelf-echo {
+  --fade-end: min(43%, 216px);
   position: absolute;
   inset-inline: 0;
   pointer-events: none;
-  opacity: 0.07;
+  color: light-dark(#c5c6c1, #3c3f45);
   mask-image: linear-gradient(
     to right,
-    black max(0%, 50% - 380px),
-    transparent calc(50% - 110px),
-    transparent calc(50% + 110px),
-    black min(100%, 50% + 380px)
+    black calc(50% - var(--fade-end)),
+    transparent calc(50% - 118px),
+    transparent calc(50% + 118px),
+    black calc(50% + var(--fade-end))
   );
 }
 .shelf {
@@ -164,7 +172,7 @@
   color: var(--ink);
 }
 .workbench {
-  margin: 0 auto clamp(50px, 8vw, 104px);
+  margin: 0 auto clamp(44px, 5vw, 68px);
   max-width: 1120px;
   justify-content: center;
   flex-wrap: wrap;
@@ -210,9 +218,10 @@
 .workbench:has([value="inbox"]:checked) .library {
   visibility: hidden;
 }
-@keyframes section-entry {
+@keyframes shelf-entry {
   from {
-    opacity: 0.65;
+    opacity: 0.55;
+    translate: 0 -3px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -228,22 +237,28 @@
     transition: transform 220ms var(--ease-out);
   }
   @supports (animation-timeline: view()) {
-    .feature {
-      animation: section-entry auto ease backwards;
-      animation-timeline: view(block 0 var(--section-padding));
-      animation-range: entry 0% entry 160px;
+    .shelf-divider > g {
+      animation: shelf-entry auto var(--ease-out) backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100px;
     }
   }
 }
 .feature {
-  --section-padding: clamp(56px, 7vw, 92px);
+  position: relative;
   max-width: 1040px;
   margin: auto;
-  padding: var(--section-padding) 0;
+  padding: clamp(88px, 8vw, 112px) 0 clamp(36px, 4vw, 56px);
   display: grid;
   grid-template-columns: 2fr 3fr;
   gap: 10%;
-  border-top: 1px solid var(--line);
+}
+.shelf-divider {
+  position: absolute;
+  top: 12px;
+  overflow: visible;
+  color: light-dark(#a5a6a2, #62666e);
+  pointer-events: none;
 }
 .feature p {
   font-size: 18px;
@@ -292,6 +307,9 @@
 .agents svg {
   width: 26px;
   height: 26px;
+}
+.faq {
+  padding-bottom: clamp(56px, 7vw, 92px);
 }
 .faq summary {
   font-size: 19px;
