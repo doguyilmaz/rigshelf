@@ -95,6 +95,14 @@ export async function removeCreatedDirectories(plan: Plan): Promise<void> {
   }
 }
 
+async function removeEmptiedDirectories(plan: Plan): Promise<void> {
+  for (const path of plan.removedDirectories || []) {
+    const target = join(plan.projectPath, safeRelative(path));
+    if ((await lstat(target).catch(() => null))?.isDirectory())
+      await rmdir(target).catch(() => undefined);
+  }
+}
+
 interface Journal {
   id: string;
   direction: 'apply' | 'rollback';
@@ -203,6 +211,7 @@ export async function executePlan(
     store.put('journal', journal);
     await applyChanges(store, plan, journal, guard);
     if (direction === 'rollback') await removeCreatedDirectories(plan);
+    else await removeEmptiedDirectories(plan);
     await syncOwnership(store, plan, direction);
     await syncInstallations(store, plan, direction);
     plan.status = direction === 'apply' ? 'applied' : 'rolled-back';

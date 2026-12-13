@@ -28,6 +28,7 @@ test('finds redundant, drifting, broken, invalid and oversized setup', async () 
   const agents = join(data.project, '.agents/skills');
   for (const folder of [global, local, agents]) await mkdir(folder, { recursive: true });
   await symlink(join(data.home, 'gone'), join(local, 'dangling'));
+  await mkdir(join(local, 'shared'));
   await writeFile(join(data.project, 'CLAUDE.md'), 'x'.repeat(LARGE_INSTRUCTIONS_BYTES + 1));
   const project = { id: 'app', path: data.project } as Project;
   project.documentLocations = [
@@ -67,4 +68,5 @@ test('finds redundant, drifting, broken, invalid and oversized setup', async () 
     'no description',
   );
   expect(issues[0]?.level).toBe('warn');
+  expect(issues.find((issue) => issue.kind === 'redundant')?.removable).toBe(true);
 });

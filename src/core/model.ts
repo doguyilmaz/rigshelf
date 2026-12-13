@@ -215,6 +215,7 @@ export const SetupSchema = z.object({
   includeRules: z.boolean().default(true),
   allowReviewed: z.boolean().default(false),
   replaceExisting: z.boolean().default(false),
+  removeCopies: z.array(z.string().min(1).max(4096)).max(200).default([]),
 });
 export type SetupRequest = z.input<typeof SetupSchema>;
 export interface PackedFile {
@@ -249,6 +250,7 @@ export interface Plan {
   manifestHash?: string;
   requiresAdoption?: boolean;
   createdDirectories?: string[];
+  removedDirectories?: string[];
   installationsBefore?: Installation[];
 }
 export const SettingsSchema = z.object({

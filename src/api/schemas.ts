@@ -22,6 +22,8 @@ export const HealthIssue = Schema.Struct({
   detail: Schema.String,
   paths: Schema.Array(Schema.String),
   projectId: Schema.optional(Schema.String),
+  /** A redundant copy that the next plan can remove: a real folder no other agent folder links to. */
+  removable: Schema.optional(Schema.Boolean),
   /** Values the interface uses to word `detail` in the reader's language. */
   facts: Schema.optional(
     Schema.Struct({

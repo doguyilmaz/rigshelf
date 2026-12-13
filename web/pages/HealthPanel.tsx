@@ -60,14 +60,16 @@ function describeIssue(issue: HealthIssue): string {
   }
 }
 
-/** Read-only findings about installed setup; nothing here changes files. */
+/** Findings about installed setup. With `removal`, redundant copies can be added to the next plan. */
 export function HealthPanel({
   projects,
   projectId,
+  removal,
 }: {
   projects: ProjectSummary[];
   /** Limits findings to one project. */
   projectId?: string;
+  removal?: { selected: string[]; toggle: (copy: string) => void };
 }): ReactNode {
   const health = useQuery({
     queryKey: ['health'],
@@ -83,9 +85,13 @@ export function HealthPanel({
         {t('Setup health')} <small>{issues.length}</small>
       </h2>
       <p className="rs-muted">
-        {t(
-          'Things worth tidying in what is installed. These are notes only; nothing here changes files.',
-        )}
+        {removal
+          ? t(
+              'Things worth tidying in what is installed. Tick a redundant copy to remove it in this plan; nothing changes until you apply.',
+            )
+          : t(
+              'Things worth tidying in what is installed. These are notes only; nothing here changes files.',
+            )}
       </p>
       <div className="rs-health-groups">
         {order.map((kind) => {
@@ -113,6 +119,16 @@ export function HealthPanel({
                         {shortPath(path)}
                       </code>
                     ))}
+                    {removal && issue.removable && issue.paths[0] && (
+                      <label className="check-label">
+                        <input
+                          type="checkbox"
+                          checked={removal.selected.includes(issue.paths[0])}
+                          onChange={() => removal.toggle(issue.paths[0]!)}
+                        />
+                        {t('Remove the project copy in this plan')}
+                      </label>
+                    )}
                   </li>
                 ))}
                 {items.length > SHOWN && (

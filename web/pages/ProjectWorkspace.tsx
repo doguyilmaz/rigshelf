@@ -581,7 +581,11 @@ export function ProjectWorkspace({
                 projectId={knownProject.id}
                 hideWhenCurrent
               />
-              <HealthPanel projects={state.projects} projectId={knownProject.id} />
+              <HealthPanel
+                projects={state.projects}
+                projectId={knownProject.id}
+                removal={{ selected: setup.removeCopies, toggle: setup.toggleCopy }}
+              />
             </>
           )}
           <WorkspaceBrief

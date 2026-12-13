@@ -77,7 +77,7 @@ export function filePreview(plan: Plan, index: number): FilePreview {
     return safe.slice(0, 25000);
   }
   const before = text(change.before, 'This file does not exist yet.');
-  const after = text(change.after, 'This managed file will be removed.');
+  const after = text(change.after, 'This file will be removed.');
   const comparable = change.before !== null && change.after !== null && !binary;
   return {
     before,

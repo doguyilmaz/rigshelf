@@ -2,6 +2,7 @@ import { lstat, readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { HealthIssue, SkillProblem } from '../api/schemas';
 import type { DocumentLocation, Entry, Installation, Project } from '../core/model';
+import { copyBlocker } from '../core/redundant-copies';
 
 export type { HealthIssue, HealthKind, SkillProblem } from '../api/schemas';
 
@@ -166,9 +167,22 @@ export async function fileHealth(input: HealthInput): Promise<HealthIssue[]> {
   return issues;
 }
 
+async function markRemovable(issues: HealthIssue[], input: HealthInput): Promise<HealthIssue[]> {
+  return Promise.all(
+    issues.map(async (issue) =>
+      issue.kind === 'redundant' && issue.projectId && issue.paths[0]
+        ? {
+            ...issue,
+            removable: !(await copyBlocker(input.installations, issue.projectId, issue.paths[0])),
+          }
+        : issue,
+    ),
+  );
+}
+
 export async function setupHealth(input: HealthInput): Promise<HealthIssue[]> {
   const order: Record<HealthIssue['level'], number> = { warn: 0, info: 1 };
-  return [...catalogHealth(input), ...(await fileHealth(input))].sort(
+  return [...(await markRemovable(catalogHealth(input), input)), ...(await fileHealth(input))].sort(
     (left, right) => order[left.level] - order[right.level] || left.name.localeCompare(right.name),
   );
 }

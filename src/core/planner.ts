@@ -21,6 +21,7 @@ import { MAX_PLAN_BYTES, MAX_PLAN_CHANGES, planFile } from './plan-limits';
 import { projectMcpFile } from './project-config';
 import { adapter, mergeMcp } from './providers';
 import { effectiveRules, presetChain } from './recommend';
+import { redundantCopy } from './redundant-copies';
 import { assertWritePath, checkedProject, hash, now, slug } from './safety';
 import { skillOutputPath } from './skill-paths';
 import type { Store } from './store';
@@ -447,6 +448,28 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
       }
       delete hashes[path];
     }
+  const removedDirectories: string[] = [];
+  for (const copy of new Set(input.removeCopies)) {
+    const removal = await redundantCopy(store, projectPath, project.id, copy);
+    for (const file of removal.files) {
+      if (intended.has(file.path))
+        throw new Error(
+          `${file.path} is part of this kit. Leave it out of the kit to remove the project copy.`,
+        );
+      if (changes.has(file.path)) continue;
+      await assertWritePath(projectPath, file.path);
+      reserve(file.bytes, null);
+      changes.set(file.path, {
+        path: file.path,
+        beforeHash: hash(file.bytes),
+        before: file.bytes.toString('base64'),
+        after: null,
+        reason: 'Remove a project copy identical to the global one',
+        beforeMode: file.mode,
+      });
+    }
+    removedDirectories.push(...removal.directories);
+  }
   for (const provider of previousKit?.providers || [])
     if (!input.providers.includes(provider)) {
       const mcpFile = await projectMcpFile(projectPath, provider);
@@ -510,6 +533,7 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
     manifestHash: hash(manifest),
     requiresAdoption: !ownership,
     createdDirectories,
+    ...(removedDirectories.length ? { removedDirectories } : {}),
   };
   store.put('plan', plan);
   store.event('setup.planned', `Prepared ${plan.changes.length} file changes for ${project.name}`);

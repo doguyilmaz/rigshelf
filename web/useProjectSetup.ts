@@ -76,6 +76,7 @@ export function useProjectSetup({
   const [agentsOpen, setAgentsOpen] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const [replaceExisting, setReplaceExisting] = useState(false);
+  const [removeCopies, setRemoveCopies] = useState<string[]>([]);
   const [plan, setPlan] = useState<PlanView>();
   const [edited, setEdited] = useState(false);
   const [recoveryDraft, setRecoveryDraft] = useState(readProjectDraft);
@@ -94,6 +95,7 @@ export function useProjectSetup({
     providers,
     selected,
     replaceExisting,
+    removeCopies,
     reviewed,
   });
   const currentDraft = useRef(signature);
@@ -263,6 +265,7 @@ export function useProjectSetup({
       setAgentsOpen(false);
       setEdited(false);
       setReplaceExisting(false);
+      setRemoveCopies([]);
       setPlan(undefined);
       void inspect(target, '', kit, true);
     };
@@ -298,6 +301,7 @@ export function useProjectSetup({
       setAgentsOpen(false);
       setEdited(false);
       setReplaceExisting(false);
+      setRemoveCopies([]);
       setPlan(undefined);
     };
     if (edited) guard(proceed);
@@ -466,6 +470,7 @@ export function useProjectSetup({
         includeRules: true,
         allowReviewed: reviewed,
         replaceExisting,
+        removeCopies,
       });
       if (generation === request.current.generation && requestedDraft === currentDraft.current)
         setPlan(prepared);
@@ -492,11 +497,13 @@ export function useProjectSetup({
         providers,
         selected,
         replaceExisting,
+        removeCopies: [],
         reviewed: false,
       }),
     );
     setEdited(false);
     setReviewed(false);
+    setRemoveCopies([]);
     void refresh().catch((error) => notify((error as Error).message, true));
   }
   return {
@@ -522,6 +529,13 @@ export function useProjectSetup({
       setEdited(true);
       setReviewed(false);
       setReplaceExisting(value);
+    },
+    removeCopies,
+    toggleCopy: (copy: string) => {
+      setEdited(true);
+      setRemoveCopies((current) =>
+        current.includes(copy) ? current.filter((item) => item !== copy) : [...current, copy],
+      );
     },
     plan,
     setPlan,

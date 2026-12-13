@@ -24,7 +24,7 @@ Status: proposal for the owner. The fixes listed under "Done" are on `refactor/r
 1. **Two questions, then the diff.** Replace the kit screen with: "Which agents?" (preselected from what the project already uses) and "What should change?" (a kit, single items, or both). Everything else — snapshot pins, replacement policy, directives — moves into the review step where its effect is visible.
 2. **One review surface.** The file list is now grouped by Skill with its agents and file count (built). Still proposed: per-item include/exclude in the review itself.
 3. **Update and setup are one action.** Built: the kit screen shows this project's updates with their diffs and "Update this project"; it stays hidden when every copy is current.
-4. **Health inline.** Built: this project's setup health findings appear on the kit screen. Still proposed: offering their fixes inside the plan.
+4. **Health inline.** Built: this project's setup health findings appear on the kit screen. A redundant project copy can be ticked for removal in the next plan when it is a real folder that no other agent folder links to. The planner checks again that it is byte-identical to the global copy, removes its files with their contents kept for rollback, and then removes the emptied folders. Links and broken links stay manual, because a plan cannot restore a link.
 5. **Remove the legacy pages from the main path.** Built: Directives and Sources sit in a folded "More" group in the sidebar and stay in search.
 
 Each step keeps the existing safety model: plans write nothing until Apply, every write is recorded for undo, and authored text outside Rigshelf's markers is preserved.
