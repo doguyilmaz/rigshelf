@@ -18,7 +18,7 @@ Last run (2026-11-29, the owner's catalog after a scan, 42 projects):
 | Kits per category | Android · Kotlin, API / Backend, Astro, Bun + Hono, CLI / Developer tools, Essentials … |
 | Versions of installed copies | 157 tracked families: 1,138 current, 499 with an update, 178 edited locally |
 | Add from link | GitHub repo, skills.sh org, X post (3 candidates), `bunx skills add` command, a plain name (`figma mcp`, 9 registry matches) and an awesome list (33 repositories) all resolve |
-| Providers and live model lists | Claude, Codex, OpenCode, Antigravity, Grok and Kiro CLIs ready; model lists read live (Claude 3, Codex 3, OpenCode 102) |
+| Providers and live model lists | Claude, Codex, OpenCode, Antigravity, Grok and Kiro CLIs ready; model lists read live (Claude 3, Codex 3, OpenCode 104, Antigravity 20, Kiro 19, Grok 4) |
 | Fix with AI (Claude CLI, Haiku) | "this skill help you to writing better commit message" → "This skill helps you write better commit messages." |
 | Chat creates a Skill | The Assistant answered with a `rigshelf-create` proposal; nothing is written until it is applied |
 | Chat creates an MCP server and a Plugin | MCP definition with the token as an `${ENV}` reference, never a literal; a Plugin bundling two existing library Skills |
@@ -27,6 +27,6 @@ Last run (2026-11-29, the owner's catalog after a scan, 42 projects):
 | Setup health | 93 read-only findings: 41 drifted copies, 30 redundant project copies, 19 Skills with folder names agents may reject, 1 broken link in an agent folder, 2 always-loaded instruction files over 40 KB |
 | Change reporting | `rigshelf report` from another process reaches the workbench's report list |
 
-Not verifiable on the development machine: Grok (no credits, HTTP 402), Kiro (monthly quota used) and Gemini CLI (not installed) never answered a live prompt; Ollama was not running.
+Grok, Kiro and Antigravity each answered a live prompt through their runner. Antigravity (`agy`) replaces Gemini CLI on the development machine, so the Gemini CLI runner is covered by tests only; Ollama was not running.
 
 The unit suite (`bun test`, 393 tests) and the browser suites (`bun run test:ui`, 27 scripts with accessibility audits at phone and desktop widths) cover the same flows on fixtures, including setup, presets, updates with undo, document edits and the Assistant.

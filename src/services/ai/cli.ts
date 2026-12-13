@@ -331,8 +331,9 @@ export async function* runCli(
 export function parseModelList(output: string): string[] {
   const models = new Set<string>();
   for (const raw of output.split('\n')) {
-    const line = raw.replace(/^\*\s*/, '').trim();
+    const line = raw.trim().replace(/^[*-]\s+/, '');
     if (!line || /^(fetching|available|models?\b|usage)/i.test(line)) continue;
+    if (/[.:]$/.test(line) || /^\S+ \S+:\s/.test(line)) continue;
     const id = line.split(/\s+/)[0];
     if (/^[\w./:@#-]{2,120}$/.test(id)) models.add(id);
   }

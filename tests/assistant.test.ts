@@ -53,6 +53,11 @@ test('parses model listings from different CLIs', () => {
   expect(
     parseModelList('Available models (* = default):\n\n* auto   1.00x credits\n  grok-5  2x\n'),
   ).toEqual(['auto', 'grok-5']);
+  expect(
+    parseModelList(
+      'You are logged in with example.com.\n\nDefault model: grok-4.7\n\nAvailable models:\n  * grok-4.7 (default)\n  - grok-4.6\n',
+    ),
+  ).toEqual(['grok-4.7', 'grok-4.6']);
 });
 
 test('installs a Skill into project agent folders and refuses to overwrite a different copy', async () => {
