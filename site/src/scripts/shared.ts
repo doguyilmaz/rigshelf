@@ -3,29 +3,62 @@ import './section-navigation';
 
 import './search-dialog';
 
-for (const pre of document.querySelectorAll<HTMLPreElement>('.prose pre')) {
-  const button = pre.closest('.code-example')?.querySelector<HTMLButtonElement>('.copy-code');
-  if (!button) continue;
+const themeKey = 'rigshelf-site-theme';
+const themes = document.querySelectorAll<HTMLInputElement>('input[name="theme"]');
+function applyTheme(theme: string) {
+  document.documentElement.dataset.theme = theme;
+  for (const input of themes) input.checked = input.value === theme;
+  for (const source of document.querySelectorAll<HTMLSourceElement>('source[data-dark]')) {
+    source.dataset.originalMedia ??= source.media;
+    const media = source.dataset.originalMedia;
+    source.media =
+      theme === 'system'
+        ? media
+        : theme === 'light'
+          ? 'not all'
+          : media.replace('(prefers-color-scheme: dark)', 'all');
+  }
+}
+applyTheme(document.documentElement.dataset.theme ?? 'system');
+for (const input of themes) {
+  input.addEventListener('change', () => {
+    applyTheme(input.value);
+    try {
+      localStorage.setItem(themeKey, input.value);
+    } catch {
+      return;
+    }
+  });
+}
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  try {
+    applyTheme(localStorage.getItem(themeKey) ?? 'system');
+  } catch {
+    return;
+  }
+});
+for (const button of document.querySelectorAll<HTMLButtonElement>('.copy-code')) {
+  const code = button.closest('.code-example, .install')?.querySelector('code');
+  if (!code) continue;
+  const original = [...button.childNodes];
   button.hidden = false;
   let reset: ReturnType<typeof setTimeout> | undefined;
   button.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(pre.querySelector('code')?.textContent || '');
+      await navigator.clipboard.writeText(code.textContent || '');
       button.textContent = 'Copied';
     } catch {
-      const code = pre.querySelector('code');
-      if (code) {
-        const range = document.createRange();
-        range.selectNodeContents(code);
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-      }
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
       button.textContent = 'Selected';
     }
     clearTimeout(reset);
     reset = setTimeout(() => {
-      button.textContent = 'Copy';
+      button.replaceChildren(...original);
     }, 1800);
   });
 }

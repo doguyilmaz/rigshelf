@@ -40,7 +40,7 @@ const featured = ['start', 'library', 'harnesses', 'ai', 'backup'].map((slug) =>
     </p>
     <div id="search-results" class="search-results">
       {featured.map((guide) => (
-        <a href={`/docs/${guide.slug}/`}>
+        <a href={`/docs/${guide.slug}`}>
           <strong>{guide.title}</strong>
           <small>{guide.description}</small>
           <Icon name="arrow-right" />
@@ -48,7 +48,7 @@ const featured = ['start', 'library', 'harnesses', 'ai', 'backup'].map((slug) =>
       ))}
     </div>
     <div class="search-foot">
-      <span>Rigshelf field guide</span>
+      <span>Rigshelf docs</span>
       <span>
         <kbd>↑</kbd>
         <kbd>↓</kbd> navigate <kbd>esc</kbd> close

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { type Browser, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 const queryName = { name: 'Search documentation', exact: true };
 
@@ -134,7 +134,7 @@ export async function checkSearchViewports(page: Page, origin: string): Promise<
     await expect(page.getByRole('button', queryName)).toBeFocused();
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`${origin}/docs/start/`);
+  await page.goto(`${origin}/docs/start`);
   await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog', queryName);
   await expect(page.getByRole('searchbox')).toBeFocused();
@@ -149,63 +149,11 @@ export async function checkSearchViewports(page: Page, origin: string): Promise<
   await expect(page.locator('h1')).toBeVisible();
 }
 
-export async function checkLateRigBoot(browser: Browser, origin: string): Promise<void> {
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 1000 },
-    reducedMotion: 'no-preference',
-  });
-  let release: () => void = () => undefined;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await context.route('**/*rig-renderer*.js', async (route) => {
-    await gate;
-    await route.continue();
-  });
-  const page = await context.newPage();
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  try {
-    await page.goto(origin);
-    await page.getByRole('button', { name: 'Explode rig' }).click();
-    await page.locator('[data-rig-project="swift"]').click();
-    await page.getByRole('button', { name: 'Rotate rig' }).click();
-    await expect(page.locator('[data-rig-motion-label]')).toContainText('Preparing the 3D view');
-    expect(
-      await page
-        .locator('[data-rig-stage]')
-        .evaluate((node) => node.getAnimations({ subtree: true }).length),
-    ).toBe(0);
-    await page.getByRole('button', queryName).click();
-    release();
-    await expect(page.getByRole('button', { name: 'Rotate rig' })).not.toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
-    await expect(page.locator('[data-rig-stage]')).toHaveAttribute('data-renderer', 'static');
-    await page.keyboard.press('Escape');
-    await expect(page.locator('[data-rig-stage]')).toHaveAttribute('data-renderer', 'webgl', {
-      timeout: 30000,
-    });
-    await expect(page.locator('[data-rig-stage]')).toHaveAttribute('data-moving', 'false');
-    await expect(page.locator('[data-rig-stage]')).toHaveAttribute('data-exploded', 'false');
-    await expect(page.locator('[data-rig-project="swift"]')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(page.locator('[data-rig-motion-label]')).toHaveText('Assembled for Daylight');
-    expect(errors).toEqual([]);
-  } finally {
-    release();
-    await context.close();
-  }
-}
-
 export async function checkDisclosures(page: Page, origin: string): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(origin);
-  const details = page.locator('.studio-faq details').first(),
+  const details = page.locator('.faq details').first(),
     summary = details.locator('summary');
   await summary.scrollIntoViewIfNeeded();
   const top = (await summary.boundingBox())!.y;

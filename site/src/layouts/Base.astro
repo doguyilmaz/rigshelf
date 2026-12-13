@@ -2,23 +2,25 @@
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import Search from '../components/Search.astro';
+import '../../../web/tokens.css';
 import '../styles/base.css';
 interface Props {
   title: string;
   description: string;
-  studio?: boolean;
 }
-const { title, description, studio = false } = Astro.props;
-const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : undefined;
+const { title, description } = Astro.props;
+const canonical = Astro.site
+  ? new URL(Astro.url.pathname, Astro.site).href.replace(/\/$/, '')
+  : undefined;
 ---
 
 <!doctype html>
-<html lang="en" class:list={{ 'studio-root': studio }}>
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="color-scheme" content={studio ? 'dark' : 'light'} />
-    <meta name="theme-color" content={studio ? '#141414' : '#f7f7f2'} />
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline src="/theme.js"></script>
     <style is:inline>
       @view-transition {
         navigation: auto;
@@ -34,7 +36,6 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : undefin
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/instrument-sans.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="preload" href="/fonts/newsreader.ttf" as="font" type="font/ttf" crossorigin />
     {canonical && <link rel="canonical" href={canonical} />}
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
@@ -49,15 +50,13 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : undefin
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
   </head>
-  <body class:list={[{ 'studio-page': studio }]} id="top">
+  <body id="top">
     <a class="skip-link" href="#main">
       Skip to content
     </a>
     <Header />
     <slot />
-    <slot name="footer">
-      <Footer />
-    </slot>
+    <Footer />
     <Search />
     <script>
       import '../scripts/shared';

@@ -14,11 +14,10 @@ const { current } = Astro.props;
         .filter((guide) => guide.group === group)
         .map((guide) => (
           <a
-            href={`/docs/${guide.slug}/`}
+            href={`/docs/${guide.slug}`}
             aria-current={guide.slug === current ? 'page' : undefined}
           >
             {guide.title}
-            <span aria-hidden="true">↗</span>
           </a>
         ))}
     </div>

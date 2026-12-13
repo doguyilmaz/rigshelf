@@ -61,7 +61,19 @@ function codeExample(pre: Element): Element {
           },
         ],
       },
-      pre,
+      {
+        type: 'element',
+        tagName: 'pre',
+        properties: { ...pre.properties, tabIndex: 0 },
+        children: [
+          {
+            type: 'element',
+            tagName: 'code',
+            properties: {},
+            children: [{ type: 'text', value: text(pre).replace(/\n$/, '') }],
+          },
+        ],
+      },
     ],
   };
 }
@@ -69,7 +81,6 @@ function codeExample(pre: Element): Element {
 export default function markdownLayout() {
   return {
     name: 'rigshelf-reading-layout',
-    // The after hook sees the highlighter's final language and code nodes.
     after(tree: Root, context: { replaceNode(node: Element, replacement: Element): void }): void {
       let section = 'Reference',
         tables = 0;

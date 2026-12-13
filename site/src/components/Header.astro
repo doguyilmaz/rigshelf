@@ -1,47 +1,66 @@
 ---
 import Mark from './Mark.astro';
 import Icon from './Icon.astro';
-const isDocs = Astro.url.pathname.startsWith('/docs');
+const links = [
+  ['How it works', '/#how-it-works'],
+  ['Agents', '/#agents'],
+  ['Documentation', '/docs'],
+  ['GitHub', 'https://github.com/doguyilmaz/rigshelf'],
+] as const;
+function currentPage(href: string) {
+  if (href === Astro.url.pathname) return 'page';
+  if (href === '/docs' && Astro.url.pathname.startsWith('/docs/')) return 'location';
+}
+const themes = [
+  ['light', 'Light'],
+  ['system', 'Match system'],
+  ['dark', 'Dark'],
+] as const;
 ---
 
 <header class="site-header">
-  <div class="header-inner">
+  <div class="header-inner wrap">
     <Mark />
     <nav class="desktop-nav" aria-label="Main navigation">
-      <a href="/#how-it-works">How it works</a>
-      <a href="/#harnesses">Harnesses</a>
-      <a href="/docs/" aria-current={isDocs ? 'page' : undefined}>
-        Documentation
-      </a>
+      {links.map(([name, href]) => (
+        <a href={href} aria-current={currentPage(href)}>
+          {name}
+          {name === 'GitHub' && <Icon name="arrow-up-right" />}
+        </a>
+      ))}
     </nav>
-    <div class="header-actions">
-      <button
-        class="search-trigger"
-        type="button"
-        data-search-open
-        aria-label="Search documentation"
-        aria-controls="doc-search"
-        aria-expanded="false"
-        aria-haspopup="dialog"
-      >
-        <Icon name="search" />
-        <span>Search</span>
-        <kbd>⌘ K</kbd>
-      </button>
-      <a class="button button-small" href="/docs/start/">
-        Get started <Icon name="arrow-up-right" />
-      </a>
-      <details class="nav-disclosure">
-        <summary aria-label="Navigation menu">
-          <span></span>
-          <span></span>
-        </summary>
-        <nav aria-label="Mobile navigation">
-          <a href="/#how-it-works">How it works</a>
-          <a href="/#harnesses">Harnesses</a>
-          <a href="/docs/">Documentation</a>
-        </nav>
-      </details>
-    </div>
+    <button
+      class="search-trigger"
+      type="button"
+      data-search-open
+      aria-label="Search documentation"
+      aria-controls="doc-search"
+      aria-expanded="false"
+      aria-haspopup="dialog"
+    >
+      <Icon name="search" />
+      <span>Search</span>
+      <kbd>⌘ K</kbd>
+    </button>
+    <fieldset class="theme-switch" aria-label="Theme">
+      {themes.map(([theme, label]) => (
+        <label title={label}>
+          <input type="radio" name="theme" value={theme} aria-label={label} />
+          <Icon name={theme} />
+        </label>
+      ))}
+    </fieldset>
+    <details class="nav-disclosure">
+      <summary aria-label="Navigation menu">
+        <Icon name="menu" />
+      </summary>
+      <nav aria-label="Mobile navigation">
+        {links.map(([name, href]) => (
+          <a href={href} aria-current={currentPage(href)}>
+            {name}
+          </a>
+        ))}
+      </nav>
+    </details>
   </div>
 </header>

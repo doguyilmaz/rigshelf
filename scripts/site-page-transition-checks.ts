@@ -82,15 +82,15 @@ export async function checkPageTransitions(page: Page, origin: string): Promise<
       void event.viewTransition.finished.then(finish, finish);
     });
   });
-  await page.goto(`${origin}/docs/installation/`);
+  await page.goto(`${origin}/docs/installation`);
   await transition(page, false);
   const header = () => page.getByRole('navigation', { name: 'Main navigation', exact: true });
-  await header().getByRole('link', { name: 'Harnesses', exact: true }).click();
-  await expect(page).toHaveURL(`${origin}/#harnesses`);
+  await header().getByRole('link', { name: 'Agents', exact: true }).click();
+  await expect(page).toHaveURL(`${origin}/#agents`);
   await transition(page, true);
   expect(
     await page
-      .locator('#harnesses')
+      .locator('#agents')
       .evaluate((node) =>
         Math.abs(
           node.getBoundingClientRect().top -
@@ -99,32 +99,32 @@ export async function checkPageTransitions(page: Page, origin: string): Promise<
       ),
   ).toBeLessThan(2);
   await header().getByRole('link', { name: 'Documentation', exact: true }).click();
-  await expect(page).toHaveURL(`${origin}/docs/`);
+  await expect(page).toHaveURL(`${origin}/docs`);
   await transition(page, true);
-  await page.locator('.guide-grid a[href="/docs/installation/"]').click();
-  await expect(page).toHaveURL(`${origin}/docs/installation/`);
+  await page.locator('.guide-list a[href="/docs/installation"]').click();
+  await expect(page).toHaveURL(`${origin}/docs/installation`);
   await transition(page, true);
   await page.locator('.doc-pagination a').last().click();
-  await expect(page).toHaveURL(`${origin}/docs/library/`);
+  await expect(page).toHaveURL(`${origin}/docs/library`);
   await transition(page, true);
   await page.goBack();
-  await expect(page).toHaveURL(`${origin}/docs/installation/`);
+  await expect(page).toHaveURL(`${origin}/docs/installation`);
   await transition(page, true);
   await page.goForward();
-  await expect(page).toHaveURL(`${origin}/docs/library/`);
+  await expect(page).toHaveURL(`${origin}/docs/library`);
   await transition(page, true);
 
-  await header().getByRole('link', { name: 'Harnesses', exact: true }).focus();
+  await header().getByRole('link', { name: 'Agents', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(`${origin}/#harnesses`);
+  await expect(page).toHaveURL(`${origin}/#agents`);
   await transition(page, false);
   await header().getByRole('link', { name: 'Documentation', exact: true }).click();
-  await expect(page).toHaveURL(`${origin}/docs/`);
+  await expect(page).toHaveURL(`${origin}/docs`);
   await transition(page, true);
-  await page.locator('.guide-grid a[href="/docs/installation/"]').click();
-  await page.waitForURL(`${origin}/docs/installation/`, { waitUntil: 'commit' });
+  await page.locator('.guide-list a[href="/docs/installation"]').click();
+  await page.waitForURL(`${origin}/docs/installation`, { waitUntil: 'commit' });
   await page.goBack();
-  await expect(page).toHaveURL(`${origin}/docs/`);
+  await expect(page).toHaveURL(`${origin}/docs`);
   await page.waitForLoadState('load');
   await expect
     .poll(() => page.evaluate(() => (window as ObservedWindow).pageTransitionEvidence?.finished))
@@ -136,8 +136,8 @@ export async function checkPageTransitions(page: Page, origin: string): Promise<
   await expect(page.getByRole('dialog')).not.toBeVisible();
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.locator('.guide-grid a[href="/docs/installation/"]').click();
-  await expect(page).toHaveURL(`${origin}/docs/installation/`);
+  await page.locator('.guide-list a[href="/docs/installation"]').click();
+  await expect(page).toHaveURL(`${origin}/docs/installation`);
   await transition(page, false);
   await page.reload();
   await transition(page, false);

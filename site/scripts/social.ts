@@ -1,6 +1,12 @@
-import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
-await sharp(await readFile(new URL('../public/social.svg', import.meta.url)))
+const folder = new URL('../public/', import.meta.url);
+const preview = await sharp(new URL('workbench/library-light.webp', folder).pathname)
+  .resize(1054)
+  .extract({ left: 0, top: 0, width: 1054, height: 350 })
   .png()
-  .toFile(new URL('../public/social.png', import.meta.url).pathname);
+  .toBuffer();
+await sharp(new URL('social.svg', folder).pathname)
+  .composite([{ input: preview, left: 73, top: 280 }])
+  .png()
+  .toFile(new URL('social.png', folder).pathname);
