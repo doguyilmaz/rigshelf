@@ -77,7 +77,7 @@ export class Kits extends Context.Service<
           const preset = yield* load(id);
           const chain = presetChain(store, preset.id);
           const own = new Set(preset.entryIds);
-          const inherited = new Set(chain.slice(1).flatMap((item) => item.entryIds));
+          const inherited = new Set(chain.slice(0, -1).flatMap((item) => item.entryIds));
           const project: Project = {
             id: `kit-preview-${preset.id}`,
             name: preset.name,

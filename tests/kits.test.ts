@@ -62,6 +62,19 @@ test('restoring a removed inherited item brings it back without pinning it', asy
   expect(restored?.pinned).toBe(false);
 });
 
+test('marks items pinned on the root kit as inherited by every kit below it', async () => {
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  const skill = sampleSkill(data.store, 'expo-animations');
+  const runtime = ManagedRuntime.make(Kits.layer.pipe(Layer.provide(Catalog.layer(data.store))));
+  cleanups.push(() => runtime.dispose());
+  await runtime.runPromise(Kits.use((kits) => kits.pin('base', [skill.id], [])));
+  const items = await runtime.runPromise(Kits.use((kits) => kits.items('mobile')));
+  const item = items.find((value) => value.entryId === skill.id);
+  expect(item?.inherited).toBe(true);
+  expect(item?.pinned).toBe(false);
+});
+
 test('initializing built-in kits preserves authored presets and later removals', async () => {
   const data = await fixture();
   cleanups.push(data.cleanup);
