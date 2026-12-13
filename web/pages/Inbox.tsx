@@ -367,8 +367,8 @@ export function Inbox(props: ShellProps): ReactNode {
                   {...full}
                   id={open.entryId!}
                   onClose={() => setOpen(undefined)}
-                  onInstall={(entryId) => {
-                    actions.install({ ...open, entryId });
+                  onInstall={(entryId, flagged) => {
+                    actions.install({ ...open, entryId, flagged });
                     setOpen(undefined);
                   }}
                   onAddToKit={(entryId) => {

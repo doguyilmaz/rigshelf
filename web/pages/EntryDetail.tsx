@@ -83,7 +83,7 @@ type Props = PageProps & {
   id: string;
   onClose: () => void;
   /** Opens the install dialog for the Snapshot on screen. */
-  onInstall?: (entryId: string) => void;
+  onInstall?: (entryId: string, flagged: boolean) => void;
   /** Opens the kit picker for the Snapshot on screen. */
   onAddToKit?: (entryId: string) => void;
 };
@@ -263,7 +263,16 @@ export function EntryDetail(props: Props): ReactNode {
               {(props.onInstall || props.onAddToKit) && (
                 <div className="button-row entry-actions">
                   {props.onInstall && metadata.kind === 'skill' && (
-                    <Button onClick={() => guard(() => props.onInstall?.(selected))}>
+                    <Button
+                      onClick={() =>
+                        guard(() =>
+                          props.onInstall?.(
+                            selected,
+                            metadata.findings.some((finding) => finding.level !== 'info'),
+                          ),
+                        )
+                      }
+                    >
                       <Download size={14} />
                       {t('Install in a project…')}
                     </Button>
