@@ -3004,7 +3004,11 @@ body {
 }
 @media (max-width: 719px) {
   .rs-chat {
-    min-height: calc(100dvh - 250px);
+    height: calc(100dvh - 230px - env(safe-area-inset-bottom));
+    min-height: 360px;
+  }
+  .rs-chat-scroll {
+    min-height: 0;
   }
   .rs-composer-bar .select-control {
     flex: 1 1 0;
