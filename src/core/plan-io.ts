@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { lstat, mkdir, open, realpath, rename, rmdir, unlink } from 'node:fs/promises';
+import { chmod, lstat, mkdir, open, realpath, rename, rmdir, unlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { detectProject } from './detect';
@@ -12,6 +12,7 @@ import { planFile } from './plan-limits';
 import { projectMcpFile } from './project-config';
 import { preserveProjectInventory } from './project-inventory';
 import { adapter } from './providers';
+import { verifyKeptGlobals } from './redundant-copies';
 import { assertWritePath, checkedProject, hash, inside, now, safeRelative, slug } from './safety';
 import type { Store } from './store';
 
@@ -60,12 +61,10 @@ export async function writeChange(
   await assertWritePath(plan.projectPath, change.path);
   const temporary = `${target}.rigshelf-${randomUUID()}`;
   try {
-    const handle = await open(
-      temporary,
-      'wx',
-      direction === 'apply' ? change.afterMode || 0o600 : change.beforeMode || 0o600,
-    );
+    const mode = direction === 'apply' ? change.afterMode || 0o600 : change.beforeMode || 0o600;
+    const handle = await open(temporary, 'wx', mode);
     try {
+      await handle.chmod(mode);
       await handle.writeFile(Buffer.from(content, 'base64'));
       await handle.sync();
     } finally {
@@ -87,19 +86,43 @@ async function stillMissing(plan: Plan): Promise<string[]> {
   return missing;
 }
 
+/** The project folder at `path` when it is a real folder reached without links; never outside the project. */
+async function ownDirectory(projectPath: string, path: string): Promise<string | undefined> {
+  try {
+    const target = join(projectPath, safeRelative(path));
+    if (!(await lstat(target)).isDirectory()) return undefined;
+    const [root, real] = await Promise.all([realpath(projectPath), realpath(target)]);
+    return real === join(root, path) ? target : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function removeCreatedDirectories(plan: Plan): Promise<void> {
   for (const path of plan.createdDirectories || []) {
-    const target = join(plan.projectPath, safeRelative(path));
-    const stats = await lstat(target).catch(() => null);
-    if (stats?.isDirectory()) await rmdir(target).catch(() => undefined);
+    const target = await ownDirectory(plan.projectPath, path);
+    if (target) await rmdir(target).catch(() => undefined);
   }
 }
 
 async function removeEmptiedDirectories(plan: Plan): Promise<void> {
-  for (const path of plan.removedDirectories || []) {
+  for (const { path } of plan.removedDirectories || []) {
+    const target = await ownDirectory(plan.projectPath, path);
+    if (target) await rmdir(target).catch(() => undefined);
+  }
+}
+
+/** Recreates the folders of removed copies, parents first, with their recorded modes. */
+async function restoreRemovedDirectories(plan: Plan): Promise<void> {
+  for (const { path, mode } of [...(plan.removedDirectories || [])].reverse()) {
     const target = join(plan.projectPath, safeRelative(path));
-    if ((await lstat(target).catch(() => null))?.isDirectory())
-      await rmdir(target).catch(() => undefined);
+    if (!(await lstat(target).catch(() => null))) {
+      const parent = dirname(path);
+      if (parent !== '.' && !(await ownDirectory(plan.projectPath, parent)))
+        throw new Error(`Cannot restore ${path}: its parent folder is missing or linked.`);
+      await mkdir(target, { mode });
+    }
+    if (await ownDirectory(plan.projectPath, path)) await chmod(target, mode);
   }
 }
 
@@ -193,6 +216,8 @@ export async function executePlan(
     await lock.writeFile(JSON.stringify({ pid: process.pid, planId: plan.id, direction }));
     await guard?.();
     await verifyChanges(plan, direction);
+    if (direction === 'apply') await verifyKeptGlobals(plan.keptGlobals ?? [], plan.projectPath);
+    else await restoreRemovedDirectories(plan);
     if (direction === 'apply') {
       plan.createdDirectories = await stillMissing(plan);
       const projectId = `project-${hash(plan.projectPath).slice(0, 20)}`;

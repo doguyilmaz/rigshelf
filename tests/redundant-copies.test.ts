@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { chmod, mkdir, stat, symlink } from 'node:fs/promises';
+import { chmod, mkdir, rm, stat, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createPlan, executePlan } from '../src/core/planner';
 import { hash } from '../src/core/safety';
@@ -56,15 +56,19 @@ async function setup() {
 
 test('an identical project copy is removed in the plan and restored with its modes on rollback', async () => {
   const { store, project, local, plan } = await setup();
+  await mkdir(join(local, 'empty'), { mode: 0o750 });
+  await chmod(join(local, 'empty'), 0o750);
   const prepared = await plan([local]);
   const removals = prepared.changes.filter((change) => change.after === null);
   expect(removals.map((change) => change.path).sort()).toEqual([
     '.claude/skills/demo/SKILL.md',
     '.claude/skills/demo/scripts/run.sh',
   ]);
-  expect(prepared.removedDirectories).toEqual([
+  const folders = prepared.removedDirectories?.map((folder) => folder.path) ?? [];
+  expect(folders.at(-1)).toBe('.claude/skills/demo');
+  expect(folders.slice(0, -1).sort()).toEqual([
+    '.claude/skills/demo/empty',
     '.claude/skills/demo/scripts',
-    '.claude/skills/demo',
   ]);
   await executePlan(store, prepared.id, 'apply');
   expect(await stat(local).catch(() => null)).toBeNull();
@@ -72,6 +76,34 @@ test('an identical project copy is removed in the plan and restored with its mod
   await executePlan(store, prepared.id, 'rollback');
   expect(await Bun.file(join(local, 'scripts', 'run.sh')).text()).toBe('echo hi\n');
   expect((await stat(join(local, 'scripts', 'run.sh'))).mode & 0o777).toBe(0o755);
+  expect((await stat(join(local, 'empty'))).mode & 0o777).toBe(0o750);
+});
+
+test('a global copy that is a link back to the project copy does not count', async () => {
+  const { global, local, plan } = await setup();
+  await rm(global, { recursive: true });
+  await symlink(local, global);
+  await expect(plan([local])).rejects.toThrow('removing the copy would break it');
+});
+
+test('apply stops when the global copy changed after planning', async () => {
+  const { store, global, local, plan } = await setup();
+  const prepared = await plan([local]);
+  await Bun.write(join(global, 'SKILL.md'), 'changed\n');
+  await expect(executePlan(store, prepared.id, 'apply')).rejects.toThrow('changed since planning');
+  expect(await Bun.file(join(local, 'SKILL.md')).exists()).toBe(true);
+});
+
+test('folder cleanup never follows a linked parent out of the project', async () => {
+  const { store, project, local, plan } = await setup();
+  await mkdir(join(local, 'nested', 'leaf'), { recursive: true });
+  const prepared = await plan([local]);
+  const outside = join(project, '..', 'outside');
+  await mkdir(join(outside, 'leaf'), { recursive: true });
+  await rm(join(local, 'nested'), { recursive: true });
+  await symlink(outside, join(local, 'nested'));
+  await executePlan(store, prepared.id, 'apply').catch(() => undefined);
+  expect(await stat(join(outside, 'leaf')).catch(() => null)).not.toBeNull();
 });
 
 test('a copy that no longer matches the global one is refused', async () => {

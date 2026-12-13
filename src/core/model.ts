@@ -250,7 +250,10 @@ export interface Plan {
   manifestHash?: string;
   requiresAdoption?: boolean;
   createdDirectories?: string[];
-  removedDirectories?: string[];
+  /** Folders of removed project copies with their modes, deepest first. */
+  removedDirectories?: { path: string; mode: number }[];
+  /** Global copies a removal relies on; checked again before apply. */
+  keptGlobals?: import('./redundant-copies').KeptGlobal[];
   installationsBefore?: Installation[];
 }
 export const SettingsSchema = z.object({

@@ -448,7 +448,8 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
       }
       delete hashes[path];
     }
-  const removedDirectories: string[] = [];
+  const removedDirectories: NonNullable<Plan['removedDirectories']> = [];
+  const keptGlobals: NonNullable<Plan['keptGlobals']> = [];
   for (const copy of new Set(input.removeCopies)) {
     const removal = await redundantCopy(store, projectPath, project.id, copy);
     for (const file of removal.files) {
@@ -469,6 +470,7 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
       });
     }
     removedDirectories.push(...removal.directories);
+    keptGlobals.push(removal.kept);
   }
   for (const provider of previousKit?.providers || [])
     if (!input.providers.includes(provider)) {
@@ -533,7 +535,7 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
     manifestHash: hash(manifest),
     requiresAdoption: !ownership,
     createdDirectories,
-    ...(removedDirectories.length ? { removedDirectories } : {}),
+    ...(removedDirectories.length ? { removedDirectories, keptGlobals } : {}),
   };
   store.put('plan', plan);
   store.event('setup.planned', `Prepared ${plan.changes.length} file changes for ${project.name}`);

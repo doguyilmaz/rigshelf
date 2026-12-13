@@ -2,7 +2,7 @@ import { lstat, readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { HealthIssue, SkillProblem } from '../api/schemas';
 import type { DocumentLocation, Entry, Installation, Project } from '../core/model';
-import { copyBlocker } from '../core/redundant-copies';
+import { copyBlocker, hasGlobalCopy } from '../core/redundant-copies';
 
 export type { HealthIssue, HealthKind, SkillProblem } from '../api/schemas';
 
@@ -167,13 +167,26 @@ export async function fileHealth(input: HealthInput): Promise<HealthIssue[]> {
   return issues;
 }
 
+async function removable(
+  installations: Installation[],
+  projectId: string,
+  path: string,
+): Promise<boolean> {
+  const local = installations.find((item) => item.path === path && item.projectId === projectId);
+  return Boolean(
+    local &&
+      !(await copyBlocker(installations, projectId, path)) &&
+      (await hasGlobalCopy(installations, local)),
+  );
+}
+
 async function markRemovable(issues: HealthIssue[], input: HealthInput): Promise<HealthIssue[]> {
   return Promise.all(
     issues.map(async (issue) =>
       issue.kind === 'redundant' && issue.projectId && issue.paths[0]
         ? {
             ...issue,
-            removable: !(await copyBlocker(input.installations, issue.projectId, issue.paths[0])),
+            removable: await removable(input.installations, issue.projectId, issue.paths[0]),
           }
         : issue,
     ),
