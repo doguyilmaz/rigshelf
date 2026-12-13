@@ -346,6 +346,7 @@ try {
             }),
           );
           await open(page, 'Assistant');
+          await expect(page.locator('.rs-conversations')).toHaveCount(0);
           await page.getByRole('textbox', { name: 'Message', exact: true }).fill(prompt);
           await choose(page, 'Provider', 'Claude Code (not set up)');
           const notReady = page.getByText(

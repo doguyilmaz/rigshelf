@@ -282,6 +282,7 @@ export function Assistant(props: ShellProps): ReactNode {
     if (id === active) reset();
     await queryClient.invalidateQueries({ queryKey: ['conversations'] });
   };
+  const hasHistory = !!conversations.data?.length || !!active || messages.length > 0;
   const chosenProvider = providers.data?.providers.find((item) => item.id === choice?.provider);
   const chosenMissing = chosenProvider && !chosenProvider.available ? chosenProvider : undefined;
   const chosenUnavailable =
@@ -345,7 +346,7 @@ export function Assistant(props: ShellProps): ReactNode {
   const noProvider =
     providers.data && !providers.data.providers.some((provider) => provider.available);
   return (
-    <div className="rs-page rs-assistant">
+    <div className="rs-page rs-assistant" data-history={hasHistory}>
       {review && (
         <Modal title={t('Revise a review directive')} onClose={() => setReview(undefined)}>
           <Select
@@ -397,47 +398,49 @@ export function Assistant(props: ShellProps): ReactNode {
           </div>
         </Modal>
       )}
-      <aside className="rs-conversations" aria-label={t('Conversations')}>
-        <Button variant="secondary" disabled={!active && !messages.length} onClick={reset}>
-          <Plus size={15} /> {t('New conversation')}
-        </Button>
-        <ul>
-          {conversations.data?.map((conversation) => (
-            <li
-              key={conversation.id}
-              aria-current={conversation.id === active ? 'true' : undefined}
-            >
-              <button type="button" onClick={() => void open(conversation.id)}>
-                <span>{conversation.title}</span>
-                <small>{formatDate(conversation.updatedAt)}</small>
-              </button>
-              <button
-                type="button"
-                className="rs-icon-button"
-                data-confirm={confirmDelete === conversation.id}
-                aria-label={
-                  confirmDelete === conversation.id
-                    ? t('Click again to delete this conversation')
-                    : t('Delete conversation')
-                }
-                title={
-                  confirmDelete === conversation.id
-                    ? t('Click again to delete this conversation')
-                    : t('Delete conversation')
-                }
-                onBlur={() => setConfirmDelete(undefined)}
-                onClick={() =>
-                  confirmDelete === conversation.id
-                    ? void remove(conversation.id)
-                    : setConfirmDelete(conversation.id)
-                }
+      {hasHistory && (
+        <aside className="rs-conversations" aria-label={t('Conversations')}>
+          <Button variant="secondary" disabled={!active && !messages.length} onClick={reset}>
+            <Plus size={15} /> {t('New conversation')}
+          </Button>
+          <ul>
+            {conversations.data?.map((conversation) => (
+              <li
+                key={conversation.id}
+                aria-current={conversation.id === active ? 'true' : undefined}
               >
-                <Trash2 size={14} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </aside>
+                <button type="button" onClick={() => void open(conversation.id)}>
+                  <span>{conversation.title}</span>
+                  <small>{formatDate(conversation.updatedAt)}</small>
+                </button>
+                <button
+                  type="button"
+                  className="rs-icon-button"
+                  data-confirm={confirmDelete === conversation.id}
+                  aria-label={
+                    confirmDelete === conversation.id
+                      ? t('Click again to delete this conversation')
+                      : t('Delete conversation')
+                  }
+                  title={
+                    confirmDelete === conversation.id
+                      ? t('Click again to delete this conversation')
+                      : t('Delete conversation')
+                  }
+                  onBlur={() => setConfirmDelete(undefined)}
+                  onClick={() =>
+                    confirmDelete === conversation.id
+                      ? void remove(conversation.id)
+                      : setConfirmDelete(conversation.id)
+                  }
+                >
+                  <Trash2 size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )}
       <section className="rs-chat">
         <div className="rs-chat-scroll">
           {messages.length === 0 ? (

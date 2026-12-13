@@ -1418,6 +1418,9 @@ body {
   height: calc(100vh - 92px);
   min-height: 520px;
 }
+.rs-assistant[data-history="false"] {
+  grid-template-columns: minmax(0, 1fr);
+}
 .rs-conversations {
   display: flex;
   flex-direction: column;
