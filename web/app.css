@@ -1287,6 +1287,11 @@ body {
 .rs-check-failed > summary svg {
   transition: transform 140ms var(--ease-out);
 }
+.rs-update-others > summary:hover,
+.rs-check-failed > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .rs-update-others[open] > summary svg,
 .rs-check-failed[open] > summary svg {
   transform: rotate(90deg);
