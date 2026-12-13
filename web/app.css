@@ -1606,10 +1606,14 @@ body {
 .rs-composer {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 12px 14px;
   border-top: 1px solid var(--line);
   background: var(--surface);
+}
+.rs-composer .rs-attention {
+  margin: 0;
 }
 .rs-composer textarea {
   width: 100%;
