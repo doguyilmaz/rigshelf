@@ -1770,6 +1770,8 @@ body {
   .rs-conversations li {
     flex: none;
     max-width: 220px;
+    border: 1px solid var(--line);
+    background: var(--surface);
   }
   .rs-conversations li small {
     display: none;
