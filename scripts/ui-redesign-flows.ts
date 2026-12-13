@@ -295,6 +295,21 @@ try {
           await expect(agents).toHaveAttribute('aria-pressed', 'true');
         });
 
+        await run('search-keeps-edits', async (page) => {
+          await open(page, 'Library');
+          await assetRow(page, agentName).locator('.rs-asset').click();
+          const dialog = page.getByRole('dialog', { name: agentName, exact: true });
+          const editor = dialog.getByRole('textbox', { name: 'File content', exact: true });
+          await editor.fill(editedAgent);
+          await page.keyboard.press('Control+k');
+          const palette = page.getByRole('dialog', { name: 'Search', exact: true });
+          await palette.getByRole('searchbox').fill(agentName);
+          await palette.getByRole('button').filter({ hasText: agentName }).first().click();
+          await page.getByRole('button', { name: 'Continue editing', exact: true }).click();
+          await expect(editor).toHaveValue(editedAgent);
+          await assertBytes(agentPath, originalAgent);
+        });
+
         await run('assistant', async (page) => {
           // Match the redesign suite's provider fixture to keep OS keychain access out of this test.
           await page.route('**/api/v2/ai/providers', (route) =>
