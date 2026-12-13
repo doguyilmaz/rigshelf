@@ -302,9 +302,13 @@ export function UpdatesPanel({
           {list.error.message} <Button onClick={() => void list.refetch()}>{t('Try again')}</Button>
         </p>
       ) : !data || (!newer.length && !differing.length) ? (
-        <p className="rs-muted">
-          {t(data?.lastCheck ? 'Everything with a known source is up to date.' : 'Not checked yet')}
-        </p>
+        !receipt || data?.lastCheck ? (
+          <p className="rs-muted">
+            {t(
+              data?.lastCheck ? 'Everything with a known source is up to date.' : 'Not checked yet',
+            )}
+          </p>
+        ) : null
       ) : (
         <>
           {newer.length > 0 && (
