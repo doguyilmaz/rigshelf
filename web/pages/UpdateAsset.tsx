@@ -295,8 +295,15 @@ export function UpdateAsset({
   const sourceCount = new Set(asset.sources.flatMap(({ group }) => group.source?.id ?? [])).size;
   const locations = asset.sources.flatMap(({ group }) => group.installs);
   const Icon = asset.kind === 'skill' ? BookOpenText : Plug;
-  const previewFirst =
-    !open && oneSource && asset.kind === 'skill' && !!asset.sources[0]?.group.latestId;
+  const previewFor = (source: SourceVersions) =>
+    asset.kind === 'skill' && source.group.latestId
+      ? source.versions
+          .filter((version) => version.state === 'update')
+          .flatMap((version) => version.folders.flatMap((folder) => folder.locations))
+          .find((location) => !projectId || location.projectId === projectId)
+      : undefined;
+  const previewable = oneSource && !!asset.sources[0] && !!previewFor(asset.sources[0]);
+  const previewFirst = !open && previewable;
   const updateButton = (sources: SourceVersions[]) => {
     const ready = eligibleFolders(sources, projectId);
     return (
@@ -341,18 +348,12 @@ export function UpdateAsset({
           </span>
           <ChevronDown className="rs-disclosure" size={16} aria-hidden />
         </button>
-        {oneSource && updateButton(asset.sources)}
+        {oneSource && !(open && previewable) && updateButton(asset.sources)}
       </div>
       {open && (
         <div className="rs-update-body">
           {asset.sources.map((source) => {
-            const preview =
-              asset.kind === 'skill' && source.group.latestId
-                ? source.versions
-                    .filter((version) => version.state === 'update')
-                    .flatMap((version) => version.folders.flatMap((folder) => folder.locations))
-                    .find((location) => !projectId || location.projectId === projectId)
-                : undefined;
+            const preview = previewFor(source);
             return (
               <section className="rs-update-source-section" key={source.group.key}>
                 {!oneSource && (
@@ -369,6 +370,9 @@ export function UpdateAsset({
                   <div className="rs-update-part">
                     <h3>{t('What changes')}</h3>
                     <UpdatePreview install={preview} source={source.group} />
+                    {previewable && (
+                      <div className="rs-update-apply">{updateButton(asset.sources)}</div>
+                    )}
                   </div>
                 )}
                 <div className="rs-update-part">

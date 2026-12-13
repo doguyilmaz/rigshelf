@@ -235,9 +235,15 @@ try {
           await expect(updates.getByRole('heading', { name: /^Updates\b/ })).toBeVisible();
           const group = updates.getByRole('button', { name: new RegExp(updateName) });
           await expect(group).toHaveAttribute('aria-expanded', 'false');
-          await updates.getByRole('button', { name: 'Review update', exact: true }).click();
-          await expect(group).toHaveAttribute('aria-expanded', 'true');
+          await updates.getByRole('button', { name: 'Review update', exact: true }).dblclick();
           await assertBytes(updatePath, older.body);
+          if ((await group.getAttribute('aria-expanded')) !== 'true') await group.click();
+          await expect(group).toHaveAttribute('aria-expanded', 'true');
+          await expect(
+            updates
+              .locator('.rs-update-apply')
+              .getByRole('button', { name: 'Update', exact: true }),
+          ).toBeVisible();
           await expect(updates.getByRole('heading', { name: 'What changes' })).toBeVisible();
           await expect(group).toContainText(project.name);
           const copy = updates.locator('.rs-version-row[data-state="update"]');

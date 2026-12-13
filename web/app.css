@@ -1198,6 +1198,11 @@ body {
 .rs-update-part {
   padding: 12px 6px 4px;
 }
+.rs-update-apply {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
 .rs-update-part + .rs-update-part {
   border-top: 1px solid var(--line);
 }
