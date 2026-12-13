@@ -595,6 +595,7 @@ body {
 @media (max-width: 960px) {
   .app-shell.rs-shell {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
   }
   .rs-sidebar {
     position: sticky;
