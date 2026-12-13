@@ -36,6 +36,32 @@ test('creates a kit under a category, pins items and removes them again', async 
   expect(after.some((item) => item.entryId === skill.id)).toBe(false);
 });
 
+test('restoring a removed inherited item brings it back without pinning it', async () => {
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  const skill = sampleSkill(data.store, 'expo-animations');
+  const runtime = ManagedRuntime.make(Kits.layer.pipe(Layer.provide(Catalog.layer(data.store))));
+  cleanups.push(() => runtime.dispose());
+  const create = (name: string, parentId: string) =>
+    runtime.runPromise(
+      Kits.use((kits) => kits.create({ name, description: '', parentId, stacks: [] })),
+    );
+  const parent = await create('Motion base', 'mobile');
+  await runtime.runPromise(Kits.use((kits) => kits.pin(parent.id, [skill.id], [])));
+  const child = await create('Motion app', parent.id);
+  const itemOf = async () =>
+    (await runtime.runPromise(Kits.use((kits) => kits.items(child.id)))).find(
+      (item) => item.entryId === skill.id,
+    );
+  expect((await itemOf())?.inherited).toBe(true);
+  await runtime.runPromise(Kits.use((kits) => kits.pin(child.id, [], [skill.id])));
+  expect(await itemOf()).toBeUndefined();
+  await runtime.runPromise(Kits.use((kits) => kits.pin(child.id, [], [], [skill.id])));
+  const restored = await itemOf();
+  expect(restored?.inherited).toBe(true);
+  expect(restored?.pinned).toBe(false);
+});
+
 test('initializing built-in kits preserves authored presets and later removals', async () => {
   const data = await fixture();
   cleanups.push(data.cleanup);

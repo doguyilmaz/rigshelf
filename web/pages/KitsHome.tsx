@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderPlus, Plus, X } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useRef, useState } from 'react';
+import type { KitItem } from '../../src/api/schemas';
 import type { AssetSummary } from '../../src/services/asset-model';
 import type { KitSummary } from '../../src/services/Kits';
 import { CatalogPage, type ShellProps } from '../app/CatalogPage';
@@ -262,12 +263,28 @@ function KitDetail({ kit, onUse }: { kit: KitSummary; onUse: () => void }): Reac
     queryKey: ['kit-items', kit.id],
     queryFn: () => call('GET /api/v2/kit/items', { id: kit.id }),
   });
+  const [removed, setRemoved] = useState<KitItem>();
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['kit-items', kit.id] });
+    await queryClient.invalidateQueries({ queryKey: ['kits'] });
+  };
   const remove = useMutation({
-    mutationFn: (entryId: string) =>
-      call('POST /api/v2/kit/pin', { id: kit.id, remove: [entryId] }),
+    mutationFn: (item: KitItem) =>
+      call('POST /api/v2/kit/pin', { id: kit.id, remove: [item.entryId] }),
+    onSuccess: async (_, item) => {
+      setRemoved(item);
+      await refresh();
+    },
+  });
+  const undo = useMutation({
+    mutationFn: (item: KitItem) =>
+      call(
+        'POST /api/v2/kit/pin',
+        item.pinned ? { id: kit.id, add: [item.entryId] } : { id: kit.id, restore: [item.entryId] },
+      ),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['kit-items', kit.id] });
-      await queryClient.invalidateQueries({ queryKey: ['kits'] });
+      setRemoved(undefined);
+      await refresh();
     },
   });
   return (
@@ -313,14 +330,31 @@ function KitDetail({ kit, onUse }: { kit: KitSummary; onUse: () => void }): Reac
                 className="rs-icon-button"
                 aria-label={t('Remove {{name}} from this kit', { name: item.name })}
                 title={t('Remove from this kit')}
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(item.entryId)}
+                disabled={remove.isPending || undo.isPending}
+                onClick={() => remove.mutate(item)}
               >
                 <X size={15} />
               </button>
             </li>
           ))}
         </ul>
+      )}
+      {removed && (
+        <p className="rs-kit-undo" role="status">
+          {t('Removed {{name}} from this kit.', { name: removed.name })}{' '}
+          <button
+            type="button"
+            className="inline-button"
+            ref={(node) => node?.focus()}
+            disabled={undo.isPending}
+            onClick={() => undo.mutate(removed)}
+          >
+            {t('Undo')}
+          </button>
+        </p>
+      )}
+      {(remove.isError || undo.isError) && (
+        <p role="alert">{(remove.error ?? undo.error)?.message}</p>
       )}
       <ModalPresence>
         {adding && (
@@ -436,6 +470,7 @@ export function KitsHome(props: ShellProps): ReactNode {
             {current && (
               <div className="rs-kit-detail-slot" ref={detail}>
                 <KitDetail
+                  key={current.id}
                   kit={current}
                   onUse={() => {
                     handOffKit(current.id);

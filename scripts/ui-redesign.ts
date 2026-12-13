@@ -232,6 +232,19 @@ try {
   await chooser.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(chooser.getByRole('button', { name: 'Added', exact: true })).toBeDisabled();
   await chooser.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  const expoPins = () => data.store.get<{ entryIds: string[] }>('preset', 'expo')?.entryIds;
+  const removeSkill = page.getByRole('button', { name: `Remove ${skill.name} from this kit` });
+  await removeSkill.click();
+  await expect(removeSkill).toHaveCount(0);
+  expect(expoPins()).not.toContain(skill.id);
+  const undoRemoval = page
+    .getByRole('status')
+    .filter({ hasText: `Removed ${skill.name} from this kit.` })
+    .getByRole('button', { name: 'Undo', exact: true });
+  await expect(undoRemoval).toBeFocused();
+  await undoRemoval.click();
+  await expect(removeSkill).toBeVisible();
+  expect(expoPins()).toContain(skill.id);
   await page.getByRole('button', { name: 'Use for a project' }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Using the Expo + React Native kit' }),

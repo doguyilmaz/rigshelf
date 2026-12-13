@@ -32,6 +32,7 @@ export class Kits extends Context.Service<
       id: string,
       add: string[],
       remove: string[],
+      restore?: string[],
     ) => Effect.Effect<KitSummary, KitError>;
     readonly create: (input: {
       name: string;
@@ -106,7 +107,12 @@ export class Kits extends Context.Service<
               reasons: item.reasons,
             }));
         }),
-        pin: Effect.fn('Kits.pin')(function* (id: string, add: string[], remove: string[]) {
+        pin: Effect.fn('Kits.pin')(function* (
+          id: string,
+          add: string[],
+          remove: string[],
+          restore: string[] = [],
+        ) {
           const preset = yield* load(id);
           for (const entryId of add)
             if (!store.entry(entryId))
@@ -115,7 +121,12 @@ export class Kits extends Context.Service<
             ...new Set([...preset.entryIds.filter((value) => !remove.includes(value)), ...add]),
           ];
           const excludedIds = [
-            ...new Set([...preset.excludedIds.filter((value) => !add.includes(value)), ...remove]),
+            ...new Set([
+              ...preset.excludedIds.filter(
+                (value) => !add.includes(value) && !restore.includes(value),
+              ),
+              ...remove,
+            ]),
           ];
           const saved = yield* Effect.try({
             try: () =>

@@ -250,6 +250,7 @@ export const KitPin = Schema.Struct({
   id: Text(100),
   add: Schema.optional(Schema.Array(Text(150)).check(Schema.isMaxLength(100))),
   remove: Schema.optional(Schema.Array(Text(150)).check(Schema.isMaxLength(100))),
+  restore: Schema.optional(Schema.Array(Text(150)).check(Schema.isMaxLength(100))),
 });
 export const KitCreate = Schema.Struct({
   name: Text(100).check(Schema.isMinLength(1)),

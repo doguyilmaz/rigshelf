@@ -1850,5 +1850,6 @@
   "This project uses {{name}}": "This project uses {{name}}",
   "Matches “{{term}}” in your description": "Matches “{{term}}” in your description",
   "Picked for this kit": "Picked for this kit",
-  "Needs review before selection": "Needs review before selection"
+  "Needs review before selection": "Needs review before selection",
+  "Removed {{name}} from this kit.": "Removed {{name}} from this kit."
 }

@@ -1850,5 +1850,6 @@
   "This project uses {{name}}": "Bu proje {{name}} kullanıyor",
   "Matches “{{term}}” in your description": "Açıklamandaki “{{term}}” ile eşleşiyor",
   "Picked for this kit": "Bu kit için seçildi",
-  "Needs review before selection": "Seçmeden önce incelenmeli"
+  "Needs review before selection": "Seçmeden önce incelenmeli",
+  "Removed {{name}} from this kit.": "{{name}} bu kitten çıkarıldı."
 }

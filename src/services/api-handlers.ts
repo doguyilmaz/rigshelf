@@ -235,7 +235,12 @@ const KitsHandlers = HttpApiBuilder.group(
       items: ({ query }) => kits.items(query.id).pipe(asBadRequest),
       pin: ({ payload }) =>
         kits
-          .pin(payload.id, [...(payload.add ?? [])], [...(payload.remove ?? [])])
+          .pin(
+            payload.id,
+            [...(payload.add ?? [])],
+            [...(payload.remove ?? [])],
+            [...(payload.restore ?? [])],
+          )
           .pipe(asBadRequest),
       create: ({ payload }) =>
         kits
