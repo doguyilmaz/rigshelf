@@ -105,6 +105,7 @@ function pickerEnvironment(initialPath: string): NodeJS.ProcessEnv {
     'PATH',
     'TMPDIR',
     'DISPLAY',
+    'XAUTHORITY',
     'WAYLAND_DISPLAY',
     'XDG_RUNTIME_DIR',
     'DBUS_SESSION_BUS_ADDRESS',
@@ -123,6 +124,24 @@ function pickerEnvironment(initialPath: string): NodeJS.ProcessEnv {
   return environment;
 }
 
+/** GTK and Qt can print diagnostics even when the user cancels a working dialog. */
+export function pickerCancelled(error: unknown, cancelExitCode?: number): boolean {
+  if (
+    cancelExitCode === undefined ||
+    !(error instanceof Error) ||
+    !('code' in error) ||
+    error.code !== cancelExitCode ||
+    !('stderr' in error)
+  )
+    return false;
+  const diagnostics = String(error.stderr).trim();
+  return (
+    !diagnostics ||
+    (/GtkDialog mapped without a transient parent|Detected locale .*not UTF-8/i.test(diagnostics) &&
+      !/cannot open display|failed to open display|could not connect to display/i.test(diagnostics))
+  );
+}
+
 async function nativeDirectory(initialPath: string, signal: AbortSignal): Promise<string | null> {
   const command = directoryPickerCommand(process.platform, initialPath);
   try {
@@ -138,15 +157,7 @@ async function nativeDirectory(initialPath: string, signal: AbortSignal): Promis
     return stdout.replace(/\r?\n$/, '') || null;
   } catch (error) {
     if (signal.aborted) throw new Error('Folder selection was canceled.');
-    if (
-      error instanceof Error &&
-      command.cancelExitCode !== undefined &&
-      'code' in error &&
-      error.code === command.cancelExitCode &&
-      'stderr' in error &&
-      !String(error.stderr).trim()
-    )
-      return null;
+    if (pickerCancelled(error, command.cancelExitCode)) return null;
     throw new Error('Could not open the folder picker. Enter the path manually.');
   }
 }
