@@ -1879,10 +1879,13 @@
   "Could not read its settings": "Ayarları okunamadı",
   "Add the MCP server by hand": "MCP sunucusunu elle ekleyin",
   "added outside Rigshelf": "Rigshelf dışında eklendi",
-  "Adds {{what}} through the agent’s CLI": "{{what}} agent'ın kendi CLI'ı ile eklenir",
   "Connecting…": "Bağlanıyor…",
-  "Restart the agent to load Rigshelf.": "Rigshelf'i yüklemek için agent'ı yeniden başlatın.",
   "No supported agent CLI was found.": "Desteklenen bir agent CLI'ı bulunamadı.",
   "Connected agents can search your Library and prepare kits from a session. Rigshelf adds itself through each agent’s own CLI, and rigshelf update repairs what it added here.": "Bağlı agentlar bir oturumdan Kütüphanenizde arama yapabilir ve kit hazırlayabilir. Rigshelf kendini her agent'ın kendi CLI'ı ile ekler; burada eklediklerini rigshelf update onarır.",
-  "Connected": "Bağlı"
+  "Connected": "Bağlı",
+  "Adds: {{what}}": "Ekler: {{what}}",
+  "plugin (MCP server, Skill, change reports)": "Plugin (MCP sunucusu, Skill, değişiklik raporları)",
+  "Connect {{agent}}": "Bağlan: {{agent}}",
+  "Copy the command for {{agent}}": "Kopyala: {{agent}} komutu",
+  "{{agent}} is connected. Restart it to load Rigshelf.": "{{agent}} bağlandı. Rigshelf'i yüklemek için yeniden başlatın."
 }

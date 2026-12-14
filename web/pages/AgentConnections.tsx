@@ -60,6 +60,9 @@ export function AgentConnections(): ReactNode {
                 ? ` · ${t('added outside Rigshelf')}`
                 : ''}
             </small>
+            {item.state === 'missing' && (
+              <small>{t('Adds: {{what}}', { what: t(item.provides) })}</small>
+            )}
           </span>
           <span className="rs-agent-action">
             {item.state === 'missing' && (
@@ -67,9 +70,7 @@ export function AgentConnections(): ReactNode {
                 variant="secondary"
                 onClick={() => connect.mutate(item.agent)}
                 disabled={connect.isPending}
-                aria-description={t('Adds {{what}} through the agent’s CLI', {
-                  what: item.provides,
-                })}
+                aria-label={t('Connect {{agent}}', { agent: item.label })}
               >
                 {connect.isPending && connect.variables === item.agent
                   ? t('Connecting…')
@@ -79,14 +80,21 @@ export function AgentConnections(): ReactNode {
             {(item.state === 'manual' || item.state === 'unknown') && (
               <>
                 <code>{item.command}</code>
-                <CopyButton text={item.command} />
+                <CopyButton
+                  text={item.command}
+                  aria-label={t('Copy the command for {{agent}}', { agent: item.label })}
+                />
               </>
             )}
           </span>
         </div>
       ))}
       {connect.isError && <p role="alert">{connect.error.message}</p>}
-      {connect.isSuccess && <p className="rs-muted">{t('Restart the agent to load Rigshelf.')}</p>}
+      <p className="rs-muted" role="status">
+        {connect.isSuccess
+          ? t('{{agent}} is connected. Restart it to load Rigshelf.', { agent: connect.data.label })
+          : ''}
+      </p>
     </div>
   );
 }

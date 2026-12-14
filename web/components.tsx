@@ -207,9 +207,11 @@ export function SearchBox({
 export function CopyButton({
   text,
   label = t('Copy'),
+  'aria-label': ariaLabel,
 }: {
   text: string;
   label?: string;
+  'aria-label'?: string;
 }): ReactNode {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -229,7 +231,7 @@ export function CopyButton({
   }
   return (
     <>
-      <Button variant="secondary" onClick={() => void copy()}>
+      <Button variant="secondary" onClick={() => void copy()} aria-label={ariaLabel}>
         {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? t('Copied') : label}
       </Button>
       <ModalPresence>
