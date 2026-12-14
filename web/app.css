@@ -3229,8 +3229,28 @@ body {
     block-size: auto;
   }
 }
+@keyframes rs-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.rs-update-body,
+.rs-update-nested,
+.rs-folder-list,
+.facet-refinements,
+.library-source-content:not([hidden]) {
+  animation: rs-reveal 220ms var(--ease-out);
+}
 @media (prefers-reduced-motion: reduce) {
   details::details-content {
     transition: none;
+  }
+  .rs-update-body,
+  .rs-update-nested,
+  .rs-folder-list,
+  .facet-refinements,
+  .library-source-content {
+    animation: none;
   }
 }
