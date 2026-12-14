@@ -505,9 +505,9 @@ try {
           await dialog.getByRole('checkbox', { name: 'Claude Code', exact: true }).check();
           const shared = dialog.getByRole('checkbox', { name: /^Codex, OpenCode/ });
           const sharedLabel = dialog.locator('label').filter({ hasText: 'Codex, OpenCode' });
-          for (const client of ['codex', 'opencode', 'antigravity']) {
+          for (const mark of ['openai', 'opencode', 'antigravity']) {
             await expect(
-              sharedLabel.locator(`use[href="/client-marks.svg#${client}"]`),
+              sharedLabel.locator(`use[href="/client-marks.svg#${mark}"]`),
             ).toBeVisible();
           }
           await shared.uncheck();

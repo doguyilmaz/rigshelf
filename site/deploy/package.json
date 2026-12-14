@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Deploys the built website (site/dist) to Cloudflare Workers. cf runs on Node.js only, so this folder uses npm.",
   "scripts": {
-    "deploy": "cf deploy"
+    "deploy": "cf deploy",
+    "preview": "cf previews deploy ../dist"
   },
   "devDependencies": {
     "cf": "1.1.0",
