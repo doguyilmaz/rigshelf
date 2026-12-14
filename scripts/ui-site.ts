@@ -91,6 +91,10 @@ async function fits(label: string) {
 }
 try {
   await checkLandingScreens(page, origin);
+  await page.goto(origin);
+  const codex = page.locator('#agents li').filter({ hasText: 'Codex' });
+  await expect(codex.locator('use')).toHaveAttribute('href', '/client-marks.svg#openai');
+  await expect(page.locator('.shelf use[href="/client-marks.svg#openai"]')).toBeVisible();
   checks.push('The workbench preview loads and fits before and after font loading and on resize.');
   const transitionContext = await browser.newContext({
     reducedMotion: 'no-preference',

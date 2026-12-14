@@ -11,7 +11,6 @@ const marks = new Set([
   'claude',
   'cline',
   'codebuddy',
-  'codex',
   'commandcode',
   'continue',
   'copilot',
@@ -44,12 +43,13 @@ export function ClientMark({
   provider?: boolean;
   size?: number;
 }) {
-  const key =
+  const client =
     provider && id === 'gemini'
       ? 'gemini-api'
       : id === 'agy-cli'
         ? 'antigravity'
         : id.replace(/-(?:cli|plugin)$/, '');
+  const key = client === 'codex' ? 'openai' : client;
   if (!marks.has(key)) {
     const Icon = key === 'agents' ? FolderSymlink : key === 'custom' ? Folder : Cable;
     return <Icon aria-hidden="true" className="client-mark" width={size} height={size} />;

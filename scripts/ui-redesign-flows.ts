@@ -503,7 +503,14 @@ try {
           const dialog = page.getByRole('dialog', { name: `Install ${skill.name}`, exact: true });
           await choose(dialog, 'Project', project.name);
           await dialog.getByRole('checkbox', { name: 'Claude Code', exact: true }).check();
-          await dialog.getByRole('checkbox', { name: /^Codex, OpenCode/ }).uncheck();
+          const shared = dialog.getByRole('checkbox', { name: /^Codex, OpenCode/ });
+          const sharedLabel = dialog.locator('label').filter({ hasText: 'Codex, OpenCode' });
+          for (const mark of ['openai', 'opencode', 'antigravity']) {
+            await expect(
+              sharedLabel.locator(`use[href="/client-marks.svg#${mark}"]`),
+            ).toBeVisible();
+          }
+          await shared.uncheck();
           await captureDialog(page, dialog, 'install');
 
           await dialog.getByRole('button', { name: 'Install', exact: true }).click();
