@@ -9,7 +9,12 @@ brew install doguyilmaz/tap/rigshelf
 rigshelf
 ```
 
-To try it without installing, run `bunx @doguyilmaz/rigshelf` with [Bun](https://bun.sh) 1.4.4 or newer.
+The [npm package](https://www.npmjs.com/package/@doguyilmaz/rigshelf) needs [Bun](https://bun.sh) 1.4.4 or newer on your `PATH`. Try it once with `bunx @doguyilmaz/rigshelf`, or install the command with npm.
+
+```sh
+npm install -g @doguyilmaz/rigshelf
+rigshelf
+```
 
 Prebuilt executables for macOS, Linux and Windows are attached to each [GitHub release](https://github.com/doguyilmaz/rigshelf/releases) with `checksums.txt`. The macOS binaries are signed and notarized.
 
@@ -49,7 +54,7 @@ codex plugin marketplace add doguyilmaz/rigshelf && codex plugin add rigshelf@ri
 
 `rigshelf update` checks for a new release, offers to apply pending Skill updates and repairs the agent connections made by `init`. It can restore a removed connection and refresh the Claude Code plugin. If Claude Code still lists the plugin but required files are missing, Rigshelf checks the marketplace and the remaining files before asking Claude Code to rebuild the cache. It keeps the previous folder under `plugins/.rigshelf-repair-*` in the Claude Code configuration directory and prints its location. Review local differences manually.
 
-A standalone executable replaces itself after checking the download against the release's `checksums.txt` and running it once. Homebrew, package manager and `bunx` installs print the command to run instead.
+A standalone executable replaces itself after checking the download against the release's `checksums.txt` and running it once. For a global npm installation, run `npm install -g @doguyilmaz/rigshelf@latest`. For a single run, use `bunx @doguyilmaz/rigshelf@latest`. For Homebrew, run `brew upgrade --cask doguyilmaz/tap/rigshelf`.
 
 `rigshelf doctor` checks the version, the Library folder and each agent's connection. Use `rigshelf doctor --fix` to connect missing agents. The diagnostic report uses JSON when piped or with `--json`. The `assets` count matches the default Library view, grouping copies and revisions and including discovered files. The `entries` count tracks individual active catalog entries.
 

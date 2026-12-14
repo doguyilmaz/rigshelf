@@ -11,7 +11,7 @@ export const guides = [
     source: 'docs/DISTRIBUTION.md',
     title: 'Installation',
     group: 'Start here',
-    description: 'Install Rigshelf, run it with Bun or download a binary.',
+    description: 'Install with npm or Homebrew, run with Bun or download a binary.',
   },
   {
     slug: 'library',
