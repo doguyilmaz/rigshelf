@@ -6,6 +6,7 @@ import {
   integrationScope,
   integrationState,
   integrations,
+  managesIntegration,
   manualAgents,
   onPath,
   type Run,
@@ -144,6 +145,14 @@ export async function doctorChecks(
         status: 'ok',
         title: `${integration.label}: ${integration.provides} connected`,
       });
+    else if (state === 'incomplete')
+      checks.push({
+        status: 'warn',
+        title: `${integration.label}: plugin files are missing`,
+        advice: managesIntegration(store, integration)
+          ? 'Run: rigshelf update'
+          : 'Review the external installation with claude plugin list.',
+      });
     else if (state === 'unknown')
       checks.push({
         status: 'warn',
@@ -215,6 +224,13 @@ export async function runInit(
     }
     if (state === 'connected') {
       say(`${marks.ok} ${integration.label}: already connected`);
+      continue;
+    }
+    if (state === 'incomplete') {
+      const advice = managesIntegration(store, integration)
+        ? 'Run: rigshelf update'
+        : 'Review the external installation with claude plugin list.';
+      say(`${marks.warn} ${integration.label}: plugin files are missing. ${advice}`);
       continue;
     }
     if (state === 'unknown') {
@@ -319,7 +335,8 @@ export async function runUpdate(
         await connectIntegration(store, integration, run);
         say(`${marks.ok} ${integration.label}: restored the ${integration.provides}`);
       } else {
-        await refreshIntegration(integration, run);
+        const backup = await refreshIntegration(store, integration, run);
+        if (backup) say(`${marks.info} Previous plugin files saved at ${backup}`);
         say(`${marks.ok} ${integration.label}: refreshed`);
       }
     } catch (error) {

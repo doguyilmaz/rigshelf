@@ -1881,10 +1881,11 @@
   "added outside Rigshelf": "added outside Rigshelf",
   "Connecting…": "Connecting…",
   "No supported agent CLI was found.": "No supported agent CLI was found.",
-  "Connected agents can search your Library and prepare kits from a session. Rigshelf adds itself through each agent’s own CLI, and rigshelf update repairs what it added here.": "Connected agents can search your Library and prepare kits from a session. Rigshelf adds itself through each agent’s own CLI, and rigshelf update repairs what it added here.",
+  "Connect an agent to search your Library and prepare kits from a session.": "Connect an agent to search your Library and prepare kits from a session.",
   "Connected": "Connected",
   "Adds: {{what}}": "Adds: {{what}}",
-  "plugin (MCP server, Skill, change reports)": "plugin (MCP server, Skill, change reports)",
+  "Plugin files missing": "Plugin files missing",
+  "plugin (MCP server, Skill)": "plugin (MCP server, Skill)",
   "Connect {{agent}}": "Connect {{agent}}",
   "Copy the command for {{agent}}": "Copy the command for {{agent}}",
   "{{agent}} is connected. Restart it to load Rigshelf.": "{{agent}} is connected. Restart it to load Rigshelf."

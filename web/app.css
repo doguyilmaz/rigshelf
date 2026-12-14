@@ -1898,24 +1898,69 @@ body {
   font-size: 12px;
   font-weight: 400;
 }
-.rs-agent-intro {
-  margin-bottom: 8px;
+.rs-agent-list {
+  container-type: inline-size;
+  padding-block: 4px;
 }
-.rs-agent-name {
-  display: inline-flex;
+.rs-agent-intro,
+.rs-agent-row {
+  display: grid;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
+  padding-block: 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
-.rs-agent-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
+.rs-agent-intro p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  max-width: 52ch;
 }
-.rs-agent-action code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.rs-agent-row {
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  border-top: 1px solid var(--line);
+}
+.rs-agent-details {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.rs-agent-details strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.rs-agent-details small,
+.rs-agent-details code {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.rs-agent-details small {
+  color: var(--muted);
+}
+.rs-agent-row[data-state="incomplete"] small {
+  color: var(--warn);
+}
+.rs-agent-details code {
+  white-space: pre-wrap;
+  user-select: all;
+}
+@container (max-width: 440px) {
+  .rs-agent-intro {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+  .rs-agent-row {
+    gap: 10px;
+    align-items: start;
+  }
+  .rs-agent-row:has(code) .rs-agent-details {
+    grid-column: 2 / -1;
+  }
+  .rs-agent-row:has(code) > button {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
 }
 .rs-field .select-control {
   max-width: 280px;

@@ -113,7 +113,7 @@ export const AgentIntegration = Schema.Struct({
   agent: Schema.String,
   label: Schema.String,
   provides: Schema.String,
-  state: Schema.Literals(['connected', 'missing', 'unknown', 'no-cli', 'manual']),
+  state: Schema.Literals(['connected', 'incomplete', 'missing', 'unknown', 'no-cli', 'manual']),
   managed: Schema.Boolean,
   command: Schema.String,
 });

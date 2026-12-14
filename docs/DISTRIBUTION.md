@@ -19,7 +19,7 @@ Prebuilt executables for macOS, Linux and Windows are attached to each [GitHub r
 rigshelf init
 ```
 
-`init` connects each agent it finds through that agent's own CLI and asks before each one (`--yes` skips the questions, `--agents claude,codex` picks agents). Claude Code gets the plugin, which brings the MCP server, the integration Skill and change reports. Codex, Kiro and Grok CLI get the MCP server. For OpenCode and Antigravity, `rigshelf connection --agents opencode` prints the settings to add.
+`init` connects each agent it finds through that agent's own CLI and asks before each one (`--yes` skips the questions, `--agents claude,codex` picks agents). Claude Code gets the plugin, which brings the MCP server and the integration Skill. Change reports require a plugin release with the PostToolUse hook. Codex, Kiro and Grok CLI get the MCP server. For OpenCode and Antigravity, `rigshelf connection --agents opencode` prints the settings to add.
 
 The Claude Code plugin by hand:
 
@@ -29,7 +29,9 @@ claude plugin marketplace add doguyilmaz/rigshelf && claude plugin install rigsh
 
 ## Update
 
-`rigshelf update` checks for a new release, then repairs the agent connections `init` made: it restores a removed one and refreshes the Claude Code plugin. A standalone executable replaces itself after checking the download against the release's `checksums.txt` and running it once. Homebrew, package manager and `bunx` installs print the command to run instead.
+`rigshelf update` checks for a new release, then repairs the agent connections `init` made: it restores a removed one and refreshes the Claude Code plugin. If Claude Code still lists the plugin but required files are missing, Rigshelf checks the marketplace and the remaining files before asking Claude Code to rebuild the cache. It keeps the previous folder under `plugins/.rigshelf-repair-*` in the Claude Code configuration directory and prints its location. Review local differences manually.
+
+A standalone executable replaces itself after checking the download against the release's `checksums.txt` and running it once. Homebrew, package manager and `bunx` installs print the command to run instead.
 
 `rigshelf doctor` checks the version, the Library folder and each agent's connection. It prints JSON when piped or with `--json`. The `assets` count matches the default Library view, grouping copies and revisions and including discovered files. The `entries` count tracks individual active catalog entries.
 

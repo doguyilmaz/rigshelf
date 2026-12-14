@@ -1,9 +1,9 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { chmod, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   connectAgent,
   connectIntegration,
@@ -210,6 +210,7 @@ function fakeAgent(
   connected: Set<string>,
   failing = new Set<string>(),
   marketplaces: { name: string; repo: string }[] = [],
+  installPath?: string,
 ) {
   const calls: string[][] = [];
   const run: Run = async (argv) => {
@@ -219,17 +220,32 @@ function fakeAgent(
     if (line.endsWith('plugin install rigshelf@rigshelf')) connected.add('claude');
     if (line.includes('mcp add rigshelf')) connected.add('codex');
     if (line.endsWith('marketplace list --json'))
-      return { code: 0, stdout: JSON.stringify(marketplaces) };
+      return {
+        code: 0,
+        stdout: JSON.stringify(marketplaces.map((item) => ({ ...item, source: 'github' }))),
+      };
     if (line.endsWith('plugin list --json'))
       return {
         code: 0,
-        stdout: JSON.stringify(connected.has('claude') ? [{ id: 'rigshelf@rigshelf' }] : []),
+        stdout: JSON.stringify(
+          connected.has('claude')
+            ? [{ id: 'rigshelf@rigshelf', enabled: true, scope: 'user', installPath }]
+            : [],
+        ),
       };
     if (line.endsWith('mcp list --json'))
       return {
         code: 0,
         stdout: JSON.stringify(
-          connected.has('codex') ? [{ name: 'rigshelf' }] : [{ name: 'other' }],
+          connected.has('codex')
+            ? [
+                {
+                  name: 'rigshelf',
+                  enabled: true,
+                  transport: { type: 'stdio', command: 'rigshelf', args: ['mcp'] },
+                },
+              ]
+            : [{ name: 'other' }],
         ),
       };
     return { code: 0, stdout: '' };
@@ -244,7 +260,7 @@ if (!claude || !codex) throw new Error('integrations missing');
 test('reads whether an agent already has Rigshelf', async () => {
   const present = () => '/bin/agent';
   expect(await integrationState(claude, fakeAgent(new Set(['claude'])).run, present)).toBe(
-    'connected',
+    'unknown',
   );
   expect(await integrationState(codex, fakeAgent(new Set()).run, present)).toBe('missing');
   expect(await integrationState(codex, fakeAgent(new Set()).run, () => null)).toBe('no-cli');
@@ -257,6 +273,27 @@ test('reads whether an agent already has Rigshelf', async () => {
     stdout: JSON.stringify([{ name: 'rigshelf', enabled: false }]),
   });
   expect(await integrationState(codex, disabled, present)).toBe('unknown');
+});
+
+test('an unrelated server named rigshelf or an unreadable list never authorizes a new connection', async () => {
+  const data = await fixture();
+  cleanup.push(data.cleanup);
+  for (const list of [
+    [{ name: 'rigshelf', transport: { type: 'stdio', command: 'other', args: ['mcp'] } }],
+    [{}],
+    [null],
+  ]) {
+    const calls: string[][] = [];
+    const run: Run = async (argv) => {
+      calls.push(argv);
+      return { code: 0, stdout: JSON.stringify(list) };
+    };
+    await expect(connectAgent(data.store, 'codex', run, () => 'codex')).rejects.toThrow(
+      'Could not read',
+    );
+    expect(calls.some((argv) => argv.includes('add'))).toBe(false);
+    expect(recordedIntegrations(data.store)).toEqual([]);
+  }
 });
 
 test('a connection is scoped to the config folder the agent uses', () => {
@@ -301,17 +338,103 @@ test('a failed marketplace step stops unless the Rigshelf marketplace is already
   expect(recordedIntegrations(data.store)).toEqual([]);
 });
 
+async function installedPlugin() {
+  const data = await fixture();
+  const saved = process.env.CLAUDE_CONFIG_DIR;
+  cleanup.push(async () => {
+    if (saved === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = saved;
+    await data.cleanup();
+  });
+  process.env.CLAUDE_CONFIG_DIR = data.home;
+  const cache = join(data.home, 'plugins/cache/rigshelf/rigshelf/1.0.0');
+  const source = join(data.home, 'plugins/marketplaces/rigshelf/plugin');
+  for (const file of ['plugin.json', '.mcp.json', 'skills/rigshelf/SKILL.md']) {
+    await mkdir(dirname(join(source, file)), { recursive: true });
+    await writeFile(join(source, file), file);
+  }
+  await cp(source, cache, { recursive: true });
+  await mkdir(join(cache, '.in_use'));
+  const marketplace = { name: 'rigshelf', repo: claude!.install[0]!.at(-1)! };
+  const failing = new Set<string>();
+  const agent = fakeAgent(new Set(), failing, [marketplace], cache);
+  return { ...data, cache, source, marketplace, failing, agent };
+}
+
 test('a failed refresh is reported, not shown as refreshed', async () => {
-  const agent = fakeAgent(new Set(['claude']), new Set(['plugin update']));
-  await expect(refreshIntegration(claude, agent.run)).rejects.toThrow('failed');
+  const { store, agent, failing } = await installedPlugin();
+  await connectIntegration(store, claude, agent.run);
+  failing.add('plugin update');
+  await expect(refreshIntegration(store, claude, agent.run)).rejects.toThrow('failed');
+});
+
+test('a same-version plugin update must restore both files before reporting success', async () => {
+  const { store, agent, cache, source } = await installedPlugin();
+  await connectIntegration(store, claude, agent.run);
+  const present = (command: string) => (command === 'claude' ? 'claude' : null);
+  await rm(join(cache, '.mcp.json'));
+  await rm(join(cache, 'skills/rigshelf/SKILL.md'));
+  expect((await integrationStatuses(store, agent.run, present))[0]).toMatchObject({
+    state: 'incomplete',
+    managed: true,
+    command: 'rigshelf update',
+  });
+  let attempts = 0;
+  const run: Run = async (argv) => {
+    if (argv.join(' ').includes('plugin update') && ++attempts === 2)
+      await cp(source, cache, { recursive: true, force: false, errorOnExist: true });
+    return agent.run(argv);
+  };
+  const backup = await refreshIntegration(store, claude, run);
+  expect(attempts).toBe(2);
+  expect(await readFile(join(backup!, 'plugin.json'), 'utf8')).toBe('plugin.json');
+  expect(await integrationState(claude, run, present)).toBe('connected');
+});
+
+test('a no-op rebuild restores the previous folder and refuses local changes or links', async () => {
+  const { store, agent, cache, source } = await installedPlugin();
+  await connectIntegration(store, claude, agent.run);
+  await rm(join(cache, '.mcp.json'));
+  await expect(refreshIntegration(store, claude, agent.run)).rejects.toThrow(
+    'Restored the previous',
+  );
+  expect(await readFile(join(cache, 'plugin.json'), 'utf8')).toBe('plugin.json');
+  await writeFile(join(cache, 'plugin.json'), 'local edit');
+  await expect(refreshIntegration(store, claude, agent.run)).rejects.toThrow(
+    'Review them manually',
+  );
+  expect(await readFile(join(cache, 'plugin.json'), 'utf8')).toBe('local edit');
+  await symlink(join(source, '.mcp.json'), join(cache, '.mcp.json'));
+  expect(await integrationState(claude, agent.run, () => 'claude')).toBe('unknown');
+});
+
+test('external installations and changed marketplaces cannot trigger a cache rebuild', async () => {
+  const { store, agent, cache, marketplace } = await installedPlugin();
+  await expect(refreshIntegration(store, claude, agent.run)).rejects.toThrow('not managed');
+  expect(agent.calls).toHaveLength(0);
+  await connectIntegration(store, claude, agent.run);
+  marketplace.repo = 'elsewhere/plugin';
+  await rm(join(cache, '.mcp.json'));
+  await expect(refreshIntegration(store, claude, agent.run)).rejects.toThrow(
+    'verify the Rigshelf marketplace',
+  );
+  expect(agent.calls.some((argv) => argv.includes('update'))).toBe(false);
+  for (const item of recordedIntegrations(store)) store.remove('integration', item.id);
+  const present = (cmd: string) => (cmd === 'claude' ? cmd : null);
+  expect((await integrationStatuses(store, agent.run, present))[0]).toMatchObject({
+    state: 'incomplete',
+    managed: false,
+    command: 'claude plugin list',
+  });
+  await expect(connectAgent(store, 'claude', agent.run, present)).rejects.toThrow(
+    'files are missing',
+  );
 });
 
 test('connects through the agent CLI and records only what it connected', async () => {
-  const data = await fixture();
-  cleanup.push(data.cleanup);
-  const agent = fakeAgent(new Set(), new Set(['marketplace add']), [
-    { name: 'rigshelf', repo: 'doguyilmaz/rigshelf' },
-  ]);
+  const data = await installedPlugin();
+  const { agent } = data;
+  data.failing.add('marketplace add');
   await connectIntegration(data.store, claude, agent.run);
   expect(agent.calls.map((argv) => argv.slice(-3).join(' '))).toEqual([
     'marketplace add doguyilmaz/rigshelf',

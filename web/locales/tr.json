@@ -1881,10 +1881,11 @@
   "added outside Rigshelf": "Rigshelf dışında eklendi",
   "Connecting…": "Bağlanıyor…",
   "No supported agent CLI was found.": "Desteklenen bir agent CLI'ı bulunamadı.",
-  "Connected agents can search your Library and prepare kits from a session. Rigshelf adds itself through each agent’s own CLI, and rigshelf update repairs what it added here.": "Bağlı agentlar bir oturumdan Kütüphanenizde arama yapabilir ve kit hazırlayabilir. Rigshelf kendini her agent'ın kendi CLI'ı ile ekler; burada eklediklerini rigshelf update onarır.",
+  "Connect an agent to search your Library and prepare kits from a session.": "Oturum içinden Kütüphanenizde arama yapmak ve kit hazırlamak için bir Agent bağlayın.",
   "Connected": "Bağlı",
   "Adds: {{what}}": "Ekler: {{what}}",
-  "plugin (MCP server, Skill, change reports)": "Plugin (MCP sunucusu, Skill, değişiklik raporları)",
+  "Plugin files missing": "Plugin dosyaları eksik",
+  "plugin (MCP server, Skill)": "Plugin (MCP sunucusu, Skill)",
   "Connect {{agent}}": "Bağlan: {{agent}}",
   "Copy the command for {{agent}}": "Kopyala: {{agent}} komutu",
   "{{agent}} is connected. Restart it to load Rigshelf.": "{{agent}} bağlandı. Rigshelf'i yüklemek için yeniden başlatın."

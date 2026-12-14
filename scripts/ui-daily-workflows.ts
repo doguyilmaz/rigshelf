@@ -170,7 +170,49 @@ try {
   checks.push(
     'Generate sends the exact lightweight model to the fixture driver; Preview and Use draft save nothing, and explicit Add saves one Skill without project writes.',
   );
+  let repaired = false;
+  await page.route('**/api/v2/integrations', (route) =>
+    route.fulfill({
+      json: [
+        {
+          agent: 'claude',
+          label: 'Claude Code',
+          provides: 'plugin (MCP server, Skill)',
+          state: repaired ? 'connected' : 'incomplete',
+          managed: true,
+          command: 'rigshelf update',
+        },
+        {
+          agent: 'opencode',
+          label: 'OpenCode',
+          provides: 'MCP server',
+          state: 'manual',
+          managed: false,
+          command: 'rigshelf connection --agents opencode',
+        },
+      ],
+    }),
+  );
   await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Agents', exact: true }).click();
+  const agentRow = page.locator('.rs-agent-row').filter({ hasText: 'Claude Code' });
+  const command = page.getByText('rigshelf connection --agents opencode', { exact: true });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(command).toBeVisible();
+  expect(
+    await command.evaluate(
+      (node) =>
+        node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(agentRow.getByText('Plugin files missing')).toBeVisible();
+  await expect(agentRow.getByText('rigshelf update')).toBeVisible();
+  await expect(agentRow.getByRole('button', { name: 'Connect Claude Code' })).toHaveCount(0);
+  repaired = true;
+  await page.getByRole('button', { name: 'Check again', exact: true }).click();
+  await expect(agentRow.getByText('Connected', { exact: true })).toBeVisible();
+  await expect(agentRow.getByText('rigshelf update')).toHaveCount(0);
   await page.getByRole('button', { name: 'AI providers', exact: true }).click();
   await page.getByLabel('Review provider', { exact: true }).click();
   await page.getByRole('option', { name: 'Claude Code · direct drafts', exact: true }).click();
