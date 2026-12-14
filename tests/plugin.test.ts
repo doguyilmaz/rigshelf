@@ -21,7 +21,7 @@ test('both marketplaces publish the same plugin folder and the bundled skill is 
   const claude = await read('.claude-plugin/marketplace.json');
   const codex = await read('.agents/plugins/marketplace.json');
   expect(claude.plugins).toEqual([
-    expect.objectContaining({ name: 'rigshelf', source: './plugin' }),
+    expect.objectContaining({ name: 'rigshelf', source: './plugin', version: packageJson.version }),
   ]);
   expect(codex.plugins).toEqual([
     expect.objectContaining({ name: 'rigshelf', source: { source: 'local', path: './plugin' } }),
