@@ -3235,22 +3235,17 @@ body {
     transform: translateY(-4px);
   }
 }
-.rs-update-body,
-.rs-update-nested,
-.rs-folder-list,
-.facet-refinements,
-.library-source-content:not([hidden]) {
-  animation: rs-reveal 220ms var(--ease-out);
-}
-@media (prefers-reduced-motion: reduce) {
-  details::details-content {
-    transition: none;
-  }
+@media (prefers-reduced-motion: no-preference) {
   .rs-update-body,
   .rs-update-nested,
   .rs-folder-list,
   .facet-refinements,
-  .library-source-content {
-    animation: none;
+  .library-source-content[data-revealed]:not([hidden]) {
+    animation: rs-reveal 220ms var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  details::details-content {
+    transition: none;
   }
 }

@@ -3328,7 +3328,6 @@ label {
     padding: 23px 17px;
   }
   .directive-editor .form-two-columns {
-    grid-template-columns: 1fr 1fr;
     gap: 13px;
   }
   .directive-editor .form-two-columns label {
