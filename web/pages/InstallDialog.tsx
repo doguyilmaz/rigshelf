@@ -121,8 +121,16 @@ export function InstallDialog({
                 )
               }
             />
-            <ClientMark id={agent.id === 'codex' ? 'agents' : agent.id} size={16} />
-            {agent.label}
+            {agent.id === 'codex' ? (
+              <span className="rs-shared-agent-marks">
+                <ClientMark id="codex" />
+                <ClientMark id="opencode" />
+                <ClientMark id="antigravity" />
+              </span>
+            ) : (
+              <ClientMark id={agent.id} />
+            )}
+            <span>{agent.label}</span>
           </label>
         ))}
       </fieldset>
