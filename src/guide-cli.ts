@@ -318,20 +318,16 @@ async function reportSkills(check: () => Promise<SkillCheck>, yes?: boolean): Pr
     if (result.sources && result.failed >= result.sources)
       say(`${marks.warn} Could not reach any library source. Run: rigshelf update-check`);
     else if (result.sources) {
-      say(
-        `${marks.ok} Checked ${plural(result.sources - result.failed, 'library source')}${
-          result.applied
-            ? `; applied ${plural(result.applied, 'Skill update')} by your auto policy`
-            : ''
-        }`,
-      );
-      if (result.appliedReceipt)
-        say(`  ${tint(2, `Undo: rigshelf update-undo ${result.appliedReceipt}`)}`);
+      say(`${marks.ok} Checked ${plural(result.sources - result.failed, 'library source')}`);
       if (result.failed)
         say(
           `${marks.warn} ${plural(result.failed, 'source')} could not be reached. Run: rigshelf update-check`,
         );
     }
+    if (result.applied)
+      say(`${marks.ok} Applied ${plural(result.applied, 'Skill update')} by your auto policy`);
+    if (result.appliedReceipt)
+      say(`  ${tint(2, `Undo: rigshelf update-undo ${result.appliedReceipt}`)}`);
     for (const failure of result.applyFailed) {
       say(`${marks.fail} ${failure.path}: ${failure.error}`);
       process.exitCode = 1;

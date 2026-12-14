@@ -417,6 +417,41 @@ test('update applies waiting Skill updates only with consent, and reports what f
   }
 });
 
+test('update reports auto-applied Skill updates even when no source was reachable', async () => {
+  const data = await fixture();
+  cleanup.push(data.cleanup);
+  const saved = process.env.RIGSHELF_NO_UPDATE_CHECK;
+  process.env.RIGSHELF_NO_UPDATE_CHECK = '1';
+  const written: string[] = [];
+  const write = process.stderr.write;
+  process.stderr.write = ((chunk: string) => {
+    written.push(String(chunk));
+    return true;
+  }) as typeof process.stderr.write;
+  try {
+    const skills = async () => ({
+      sources: 2,
+      failed: 2,
+      skillFailures: 0,
+      applied: 1,
+      appliedReceipt: 'receipt-auto',
+      applyFailed: [] as { path: string; error: string }[],
+      updates: 0,
+      edited: 0,
+      apply: async () => ({ updated: 0, failed: [] }),
+    });
+    await runUpdate(data.store, { skills }, fakeAgent(new Set()).run, () => null);
+  } finally {
+    process.stderr.write = write;
+    if (saved === undefined) delete process.env.RIGSHELF_NO_UPDATE_CHECK;
+    else process.env.RIGSHELF_NO_UPDATE_CHECK = saved;
+  }
+  const output = written.join('');
+  expect(output).toContain('Could not reach any library source');
+  expect(output).toContain('Applied 1 Skill update by your auto policy');
+  expect(output).toContain('rigshelf update-undo receipt-auto');
+});
+
 test('the workbench lists agents and connects one only when asked', async () => {
   const data = await fixture();
   cleanup.push(data.cleanup);
