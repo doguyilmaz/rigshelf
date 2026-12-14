@@ -29,9 +29,13 @@ export function catalogHealth(input: HealthInput): HealthIssue[] {
   );
   const issues: HealthIssue[] = [];
   const byName = new Map<string, Installation[]>();
+  const byEntry = new Map<string, Installation[]>();
   for (const item of skills) {
     const name = basename(item.path);
-    byName.set(name, [...(byName.get(name) ?? []), item]);
+    if (!byName.has(name)) byName.set(name, []);
+    if (!byEntry.has(item.entryId)) byEntry.set(item.entryId, []);
+    byName.get(name)!.push(item);
+    byEntry.get(item.entryId)!.push(item);
   }
   for (const [name, items] of byName) {
     const digest = (item: Installation) => entries.get(item.entryId)?.digest;
@@ -70,14 +74,10 @@ export function catalogHealth(input: HealthInput): HealthIssue[] {
         });
     }
   }
-  const installed = new Set(skills.map((item) => item.entryId));
   for (const entry of input.entries) {
-    if (entry.kind !== 'skill' || !installed.has(entry.id)) continue;
-    const folders = [
-      ...new Set(
-        skills.filter((item) => item.entryId === entry.id).map((item) => basename(item.path)),
-      ),
-    ];
+    const copies = byEntry.get(entry.id);
+    if (entry.kind !== 'skill' || !copies) continue;
+    const folders = [...new Set(copies.map((item) => basename(item.path)))];
     const problems = [
       folders.some((folder) => !SKILL_NAME.test(folder) || folder.length > 64) && 'folder-name',
       !entry.description.trim() && 'no-description',
@@ -96,7 +96,7 @@ export function catalogHealth(input: HealthInput): HealthIssue[] {
         name: entry.name,
         detail: `Some agents may skip this Skill: ${problems.map((problem) => wording[problem]).join('; ')}.`,
         facts: { problems },
-        paths: skills.filter((item) => item.entryId === entry.id).map((item) => item.path),
+        paths: copies.map((item) => item.path),
       });
   }
   return issues;
