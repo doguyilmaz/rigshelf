@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { Effect } from 'effect';
+import { readText } from '../core/detect';
 import { pluginPackageSource } from '../core/plugin-files';
 import { inside } from '../core/safety';
 import { groupState, type InstallStatus, type UpdateGroup } from './update-status';
@@ -19,32 +19,46 @@ export interface UpdateFolder {
   managed: boolean;
 }
 
-const instructions = (path: string) => {
-  try {
-    return readFileSync(path, 'utf8')
-      .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
-      .trim();
-  } catch {
-    return undefined;
+const MAX_SKILL_BYTES = 512 * 1024;
+type Reads = Map<string, Promise<string | undefined>>;
+
+/** SKILL.md instructions without frontmatter, BOM or line-ending differences; read once per path. */
+function instructions(path: string, reads: Reads): Promise<string | undefined> {
+  let read = reads.get(path);
+  if (!read) {
+    read = readText(path, MAX_SKILL_BYTES)
+      .catch(() => undefined)
+      .then((text) =>
+        text
+          ?.replace(/^\uFEFF/, '')
+          .replace(/\r\n?/g, '\n')
+          .replace(/^---\n[\s\S]*?\n---\n/, '')
+          .trim(),
+      );
+    reads.set(path, read);
   }
-};
+  return read;
+}
 
 /**
- * A `.rulesync/skills/<name>` source folder, or a copy `rulesync generate` wrote from one: the copy
- * sits in `<root>/<agent folder>/skills/<name>` (or anywhere under the home folder for global
- * output) and carries the source's instructions unchanged.
+ * Anything inside a `.rulesync` folder, or a copy `rulesync generate` wrote: it sits in
+ * `<root>/<agent folder>/skills/<name>` (or under the home folder for global output) and carries
+ * the instructions of `<root>/.rulesync/skills/<name>` unchanged.
  */
-function rulesyncOwned(path: string): boolean {
-  const name = basename(path);
-  if (basename(dirname(path)) !== 'skills') return false;
-  if (basename(dirname(dirname(path))) === '.rulesync') return true;
+async function rulesyncOwned(path: string, reads: Reads): Promise<boolean> {
+  const parts = path.split(/[\\/]/).map((part) => part.toLowerCase());
+  if (parts.includes('.rulesync')) return true;
+  if (parts.at(-2) !== 'skills') return false;
   const roots = new Set([dirname(dirname(dirname(path)))]);
   if (inside(homedir(), path)) roots.add(homedir());
-  const copy = instructions(join(path, 'SKILL.md'));
-  return [...roots].some((root) => {
-    const source = instructions(join(root, '.rulesync', 'skills', name, 'SKILL.md'));
-    return source !== undefined && source === copy;
-  });
+  for (const root of roots) {
+    const source = join(root, '.rulesync', 'skills', basename(path), 'SKILL.md');
+    if (!(await Bun.file(source).exists())) continue;
+    const expected = await instructions(source, reads);
+    if (expected !== undefined && expected === (await instructions(join(path, 'SKILL.md'), reads)))
+      return true;
+  }
+  return false;
 }
 
 /** Client paths are observations. Only a resolved directory identifies one write target. */
@@ -57,6 +71,7 @@ export const resolveUpdateFolders = Effect.fnUntraced(function* (copies: Observe
         : Effect.succeed(install.path),
     { concurrency: 16 },
   );
+  const reads: Reads = new Map();
   const byFolder = new Map<string, UpdateFolder>();
   const byPath = new Map<string, UpdateFolder>();
   for (const [i, copy] of copies.entries()) {
@@ -67,14 +82,16 @@ export const resolveUpdateFolders = Effect.fnUntraced(function* (copies: Observe
       conflicting: !paths[i],
       managed: false,
     };
-    if (
-      copy.group.kind === 'skill' &&
-      (Boolean(pluginPackageSource(path)) ||
+    if (copy.group.kind === 'skill' && !folder.managed) {
+      const aliases = path === copy.install.path ? [path] : [path, copy.install.path];
+      folder.managed =
+        Boolean(pluginPackageSource(path)) ||
         /\/(?:builtin|bundled)\//.test(path.replaceAll('\\', '/')) ||
-        rulesyncOwned(path) ||
-        rulesyncOwned(copy.install.path))
-    )
-      folder.managed = true;
+        (yield* Effect.promise(async () => {
+          for (const alias of aliases) if (await rulesyncOwned(alias, reads)) return true;
+          return false;
+        }));
+    }
     const first = folder.copies[0];
     if (
       first &&

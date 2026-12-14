@@ -467,3 +467,24 @@ test('a link into a rulesync source folder is never written through', async () =
   expect(applied.failed?.[0]?.error).toContain('rulesync');
   expect(await readFile(join(source, 'SKILL.md'), 'utf8')).toBe(skill('1'));
 });
+
+test('rulesync matching ignores BOM and line endings, and anything inside .rulesync stays protected', async () => {
+  const { data, runtime, outdatedPath } = await setup();
+  const source = join(data.project, '.rulesync', 'skills', 'demo-a');
+  await mkdir(source, { recursive: true });
+  await writeFile(join(source, 'SKILL.md'), `﻿${skill('1').replaceAll('\n', '\r\n')}`);
+  const generated = await runtime.runPromise(
+    Updates.use((updates) => updates.apply([outdatedPath])),
+  );
+  expect(generated.failed?.[0]?.error).toContain('rulesync');
+
+  const nested = join(data.project, '.RuleSync', 'skills', 'group', 'demo-a');
+  await mkdir(nested, { recursive: true });
+  await writeFile(join(nested, 'SKILL.md'), skill('1'));
+  await rm(source, { recursive: true });
+  await rm(outdatedPath, { recursive: true });
+  await symlink(nested, outdatedPath);
+  const linked = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
+  expect(linked.failed?.[0]?.error).toContain('rulesync');
+  expect(await readFile(join(nested, 'SKILL.md'), 'utf8')).toBe(skill('1'));
+});
