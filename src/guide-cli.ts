@@ -1,5 +1,6 @@
 import { access, constants } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
+import type { AiFileInventory } from './core/ai-files';
 import {
   connectIntegration,
   integrationScope,
@@ -13,9 +14,11 @@ import {
   runCommand,
   unreadableAdvice,
 } from './core/integrations';
+import type { Rule } from './core/model';
 import { installChannel, replaceBinary, updateCommand } from './core/self-update';
 import type { Store } from './core/store';
 import { checkVersion, newer, updateReminder, versionChecksDisabled } from './core/version-check';
+import { libraryOverview } from './services/asset-index';
 import { VERSION } from './version';
 
 type Status = 'ok' | 'warn' | 'fail' | 'info';
@@ -71,7 +74,24 @@ function printChecks(checks: Check[]): void {
   }
 }
 
-export async function doctorChecks(store: Store, run: Run = runCommand): Promise<Check[]> {
+function inventory(store: Store) {
+  return libraryOverview({
+    entries: store.entries(true),
+    projects: store.projects(),
+    rules: store.list<Rule>('rule'),
+    globalFiles: store.get<AiFileInventory>('global-ai-inventory', 'main')?.files ?? [],
+  });
+}
+
+function inventoryLabel({ assets, projects }: ReturnType<typeof inventory>) {
+  return `${assets} ${assets === 1 ? 'asset' : 'assets'} · ${projects} ${projects === 1 ? 'project' : 'projects'}`;
+}
+
+export async function doctorChecks(
+  store: Store,
+  run: Run = runCommand,
+  counts = inventory(store),
+): Promise<Check[]> {
   const checks: Check[] = [];
   const latest = await checkVersion(store.directory, { force: true });
   const channel = await installChannel();
@@ -100,11 +120,9 @@ export async function doctorChecks(store: Store, run: Run = runCommand): Promise
           advice: 'Fix the folder permissions or set RIGSHELF_DATA_DIR.',
         },
   );
-  const items = store.entries().length;
-  const projects = store.projects().length;
   checks.push(
-    items
-      ? { status: 'ok', title: `${items} items across ${projects} projects` }
+    counts.assets
+      ? { status: 'ok', title: inventoryLabel(counts) }
       : {
           status: 'warn',
           title: 'The library is empty',
@@ -150,13 +168,13 @@ export async function doctorChecks(store: Store, run: Run = runCommand): Promise
 }
 
 export async function runDoctor(store: Store, json: boolean): Promise<unknown> {
-  const checks = await doctorChecks(store);
+  const counts = inventory(store);
+  const checks = await doctorChecks(store, runCommand, counts);
   const summary = {
     version: VERSION,
     dataDirectory: store.directory,
     runtime: Bun.version,
-    entries: store.entries().length,
-    projects: store.projects().length,
+    ...counts,
     roots: store.settings().roots,
     persistence: 'plain files / format 1',
     privacy: 'Local only; no sessions or token stores collected',
@@ -224,7 +242,7 @@ export async function runInit(
     if (Bun.which(agent.command) && (!wanted || wanted.includes(agent.agent)))
       say(`${marks.info} ${agent.label}: rigshelf connection --agents ${agent.agent}`);
   say();
-  if (!store.entries().length) say('Next: rigshelf scan, then rigshelf ui');
+  if (!inventory(store).assets) say('Next: rigshelf scan, then rigshelf ui');
   else say(`Next: rigshelf ui${changed ? ' (restart connected agents to load Rigshelf)' : ''}`);
 }
 
@@ -370,12 +388,7 @@ async function reportSkills(check: () => Promise<SkillCheck>, yes?: boolean): Pr
 /** A short status before the workbench opens in a terminal; stderr only, no network wait. */
 export async function greet(store: Store): Promise<void> {
   const latest = await updateReminder(store.directory);
-  say(
-    tint(
-      2,
-      `Rigshelf ${VERSION} · ${store.entries().length} items · ${store.projects().length} projects`,
-    ),
-  );
+  say(tint(2, `Rigshelf ${VERSION} · ${inventoryLabel(inventory(store))}`));
   if (latest)
     say(
       `${marks.warn} Rigshelf ${latest} is available. Run: ${updateCommand(await installChannel())}`,

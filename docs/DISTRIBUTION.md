@@ -31,7 +31,7 @@ claude plugin marketplace add doguyilmaz/rigshelf && claude plugin install rigsh
 
 `rigshelf update` checks for a new release, then repairs the agent connections `init` made: it restores a removed one and refreshes the Claude Code plugin. A standalone executable replaces itself after checking the download against the release's `checksums.txt` and running it once. Homebrew, package manager and `bunx` installs print the command to run instead.
 
-`rigshelf doctor` lists what works and what to fix: the version, the Library folder and each agent's connection. It prints JSON when its output is not a terminal or with `--json`.
+`rigshelf doctor` checks the version, the Library folder and each agent's connection. It prints JSON when piped or with `--json`. The `assets` count matches the default Library view, grouping copies and revisions and including discovered files. The `entries` count tracks individual active catalog entries.
 
 Rigshelf asks GitHub for the latest version number at most once a day and shows a reminder when you start it in a terminal. Nothing else is sent. `RIGSHELF_NO_UPDATE_CHECK=1` turns the check off.
 

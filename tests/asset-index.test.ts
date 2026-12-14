@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { DocumentLocation, Entry, Installation } from '../src/core/model';
-import { buildAssetIndex } from '../src/services/asset-index';
+import { buildAssetIndex, libraryOverview } from '../src/services/asset-index';
 import { queryAssets } from '../src/services/asset-query';
 import { shelvesFor } from '../src/services/shelves';
 
@@ -201,16 +201,19 @@ test('Library counts named families before pagination and retains exact source, 
       provider: i % 2 ? 'gemini' : 'claude',
     });
   });
-  const index = buildAssetIndex({
+  const input = {
     entries: revisions,
     sources: [],
     projects: [],
     rules: [],
     globalFiles,
     installations: [],
-  });
+  };
+  const index = buildAssetIndex(input);
   const first = queryAssets(index, { view: 'families', limit: 1 });
   expect(first.total).toBe(2);
+  expect(libraryOverview(input)).toEqual({ assets: first.total, entries: 3, projects: 0 });
+  expect(libraryOverview({ ...input, entries: [] }).assets).toBe(1);
   expect(first.counts.kinds).toEqual({ agent: 1, skill: 1 });
   expect(first.sources?.map(({ id, count }) => [id, count])).toContainEqual(['manual', 1]);
   const agent = queryAssets(index, { view: 'families', kind: 'agent' }).items[0]!;

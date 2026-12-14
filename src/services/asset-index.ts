@@ -60,23 +60,8 @@ function searchText(summary: AssetSummary): string {
   );
 }
 
-function entryAssets(input: AssetIndexInput): IndexedAsset[] {
-  const flagged = (entry: Omit<Entry, 'body'>) =>
-    entry.findings.some((finding) => finding.level !== 'info');
-  const rank = { update: 3, edited: 2, current: 1, unknown: 0 } as const;
-  const stateByEntry = new Map<string, keyof typeof rank>();
-  for (const group of updateGroups(
-    input.entries,
-    input.sources,
-    input.installations,
-    lockEvidence(input.projects, input.installations, input.entries),
-  ))
-    for (const install of group.installs) {
-      const previous = stateByEntry.get(install.entryId);
-      if (!previous || rank[install.state] > rank[previous])
-        stateByEntry.set(install.entryId, install.state);
-    }
-  const revisions = new Map(input.entries.map((entry) => [entry.id, entry]));
+function entryFamilyNames(entries: AssetIndexInput['entries']) {
+  const revisions = new Map(entries.map((entry) => [entry.id, entry]));
   const lineageNames = new Map<string, string>();
   function familyName(entry: Omit<Entry, 'body'>): string {
     if (!entry.derivedFrom) return entry.name;
@@ -93,6 +78,26 @@ function entryAssets(input: AssetIndexInput): IndexedAsset[] {
     for (const id of seen) lineageNames.set(id, name);
     return name;
   }
+  return familyName;
+}
+
+function entryAssets(input: AssetIndexInput): IndexedAsset[] {
+  const flagged = (entry: Omit<Entry, 'body'>) =>
+    entry.findings.some((finding) => finding.level !== 'info');
+  const rank = { update: 3, edited: 2, current: 1, unknown: 0 } as const;
+  const stateByEntry = new Map<string, keyof typeof rank>();
+  for (const group of updateGroups(
+    input.entries,
+    input.sources,
+    input.installations,
+    lockEvidence(input.projects, input.installations, input.entries),
+  ))
+    for (const install of group.installs) {
+      const previous = stateByEntry.get(install.entryId);
+      if (!previous || rank[install.state] > rank[previous])
+        stateByEntry.set(install.entryId, install.state);
+    }
+  const familyName = entryFamilyNames(input.entries);
   const sources = new Map(
     input.sources.map((source) => {
       if (source.type === 'github') {
@@ -251,6 +256,36 @@ function documentName(location: DocumentLocation): string {
   const file = basename(location.relativePath || location.path);
   if (location.kind === 'instruction' || location.kind === 'config') return file;
   return file.replace(/\.(md|mdc|json|jsonc|toml|ya?ml)$/i, '') || file;
+}
+
+/** Count the default Library view without classifying content or checking installation files. */
+export function libraryOverview(
+  input: Pick<AssetIndexInput, 'entries' | 'projects' | 'globalFiles' | 'rules'>,
+) {
+  const families = new Set<string>();
+  const familyName = entryFamilyNames(input.entries);
+  let entries = 0;
+  for (const entry of input.entries) {
+    if (entry.archived) continue;
+    entries++;
+    families.add(familyId(entry.kind, familyName(entry)));
+  }
+  for (const rule of input.rules) if (rule.enabled) families.add(familyId('rule', rule.name));
+  const seen = new Set<string>();
+  const countFile = (location: DocumentLocation) => {
+    if (location.kind === 'plugin') return;
+    const key = location.canonicalPath || location.path;
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (!location.provider.endsWith('-plugin'))
+      families.add(documentFamily(location, documentName(location)));
+  };
+  for (const project of input.projects) {
+    project.documentLocations?.forEach(countFile);
+    project.aiFileLocations?.forEach(countFile);
+  }
+  input.globalFiles.forEach(countFile);
+  return { assets: families.size, entries, projects: input.projects.length };
 }
 
 function pluginSource(location: DocumentLocation) {
