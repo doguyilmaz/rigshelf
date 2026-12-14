@@ -94,7 +94,7 @@ export function libraryFilterChips(
           all: 'All locations',
           project: 'Project installations',
           global: 'Global installations',
-          unused: 'Library only',
+          unused: 'Not installed',
         }[filters.scope],
       ),
       initial: 'all',
@@ -350,7 +350,7 @@ export function LibraryFilterPanel({
                 { value: 'all', label: t('All locations') },
                 { value: 'project', label: t('Project installations') },
                 { value: 'global', label: t('Global installations') },
-                { value: 'unused', label: t('Library only') },
+                { value: 'unused', label: t('Not installed') },
               ]}
             />
           </label>

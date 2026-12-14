@@ -1,5 +1,19 @@
 # AI-assisted authoring
 
+## Assistant, providers and keys
+
+**Assistant** in the sidebar is a chat that knows your library. Each message carries the Library items that match your question, any items you attach (paperclip, or **Ask the assistant** on a Library row or file), and the selected project's stack and installed assets. It cannot run tools. To change something it writes a proposal block, shown as a card you review and confirm:
+
+- **Edit**: replaces the full text of a file, rule or custom Skill. Files keep their previous version as a backup.
+- **New Skill**: saves to the Library and, if you choose, installs into one project or globally for the agents you pick.
+- **New MCP server**: saves a canonical definition with secrets as environment references.
+
+**Improve with AI** in the file editor rewrites the open text with an optional instruction; review it before saving.
+
+Providers are listed in **Settings → AI providers**. CLI providers (Claude Code, Codex, OpenCode, Antigravity, Grok, Kiro, Gemini CLI) use your existing logins and run in an empty private folder with tools denied. API providers (Anthropic, OpenAI, Gemini via AI Studio, OpenRouter, Ollama) need a key, stored in the system keychain through `Bun.secrets` (environment variables such as `ANTHROPIC_API_KEY` also work). Model lists come from each provider (`opencode models`, `agy models`, `grok models`, `kiro-cli chat --list-models`, the API `/models` endpoints, Ollama's tags); you can always type an exact ID. Choose a default provider and model for Assistant chat and for Fix with AI. Saved Chat Completions connections from older versions appear as providers too. Conversations are stored in the private catalog (latest 50).
+
+The sections below describe the form-based drafting panels that remain available inside the Sources, Directives and Kits editors.
+
 Start with what you have: a link, an installation command, rough notes or a description. **Library → Add to library → Start with AI** prepares a source, custom Skill or canonical MCP definition. The preview shows readable fields. **Use draft** fills the editor; **Add to library** remains a separate save. Source research and snapshot import keep their existing explicit actions. Generation does not fetch a supplied URL or execute a supplied command, and never claims that it researched or verified a source.
 
 A supplied link, repository shorthand or installation command also offers **Preview source without AI**. This parses the exact reference and fills Source fields without a model, network request, catalog save or installer. **Source → Preview source** works for manually entered references too; editing the fields invalidates the preview. Saving a supported GitHub source checks it online and opens the source browser for selecting Skills. Other websites remain references/recipes; this is not an arbitrary website scraper or automatic conversion of a website into a Skill.
@@ -40,7 +54,7 @@ The base URL includes the API prefix, for example `http://127.0.0.1:1234/v1` for
 
 For authentication, enter **only** an environment variable name beginning `RIGSHELF_AI_`, such as `RIGSHELF_AI_PRIVATE_TOKEN`. Set its value in the environment of the Bun process before starting Rigshelf, and restart an already running service. No key is entered into the browser, persisted in profiles or put into portable exports. A blank reference sends no Authorization header. The server resolves only the selected reference and sends a Bearer header to that selected endpoint. Missing credentials fail before sending a request. Profiles remain private local Settings; importing a library cannot configure a destination.
 
-The response must contain bounded Chat Completions JSON with a finished string message; structured draft validation then follows the same proposal pipeline. The two-minute deadline, 1 MiB response limit, concurrency and cancellation/draining rules remain in effect. Provider error bodies and network diagnostic internals are not returned as application errors. No request runs when adding a profile, changing Provider or viewing Settings. These profiles do not expose the workbench over the network or collect agent conversations. The older free-text `ai-review` endpoint retains its documented Ollama/manual behavior; use the AI authoring panels for API profiles.
+The response must contain bounded Chat Completions JSON with a finished string message; structured draft validation then follows the same proposal pipeline. The two-minute deadline, 1 MiB response limit, concurrency and cancellation/draining rules remain in effect. Provider error bodies and network diagnostic internals are not returned as application errors. No request runs when adding a profile, changing Provider or viewing Settings. These profiles do not expose the workbench over the network or collect agent conversations.
 
 ## Choose an Ollama model
 
@@ -58,7 +72,7 @@ One request accepts up to 20,000 characters of notes and 50,000 characters of cu
 
 Requests use strict bounded schemas, known credential masking and a minimal per-runner environment. Prompts explicitly frame supplied text and recipes as data. These are controls, not proof that generated instructions are correct or safe. Typed output is validated before it can enter an editor. Unknown fields, a wrong output type, unknown snapshot IDs and credential-looking output are rejected. Content findings remain visible.
 
-The private SQLite catalog retains at most 24 recent one-shot draft records for up to 24 hours. These are explicit authoring requests and proposals, not captured conversations or restored model context. Expired records are removed on subsequent authoring. Connected-Agent requests stop accepting answers after 15 minutes or cancellation. CLI/local generation has a two-minute deadline and at most two concurrent runs. Closing the workbench aborts and drains its owned runs; leaving an authoring panel cancels its unfinished request. Old interrupted run records become retryable failures rather than blocking the workbench indefinitely.
+The private library retains at most 24 recent one-shot draft records for up to 24 hours. These are explicit authoring requests and proposals, not captured conversations or restored model context. Expired records are removed on subsequent authoring. Connected-Agent requests stop accepting answers after 15 minutes or cancellation. CLI/local generation has a two-minute deadline and at most two concurrent runs. Closing the workbench aborts and drains its owned runs; leaving an authoring panel cancels its unfinished request. Old interrupted run records become retryable failures rather than blocking the workbench indefinitely.
 
 CLI work directories live under private app data, are removed after the run and are separate from inspected repositories. Rigshelf does not read account credential stores. The native CLI still owns its normal authentication and operational state. API status responses omit prompt/input/context bodies; MCP exposes a waiting prompt only by its request ID. Portable library exports omit transient AI jobs and restore no AI execution permission. The session proposal tools can only answer a pre-existing waiting request; they cannot start a model, save authored library content, enable automation or Apply project files, including on a default read/plan MCP connection.
 

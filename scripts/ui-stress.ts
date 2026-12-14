@@ -5,6 +5,7 @@ import { saveSkill } from '../src/core/ingest';
 import { now } from '../src/core/safety';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
+import { navigateTo } from './ui-navigation';
 
 const SCENARIOS = [
   'Demo',
@@ -58,10 +59,13 @@ function seedScenario(scenario: Scenario): void {
   };
   const count = counts[scenario];
   const worst = scenario === 'Worst case';
-  data.store.db.transaction(() => {
-    data.store.db.exec(
-      "DELETE FROM files; DELETE FROM entries; DELETE FROM installations; DELETE FROM records WHERE type IN ('project','source');",
-    );
+  data.store.transaction(() => {
+    for (const entry of data.store.entries(true)) data.store.deleteEntry(entry.id);
+    for (const installation of data.store.installations())
+      data.store.removeInstallation(installation.path);
+    for (const type of ['project', 'source'])
+      for (const record of data.store.list<{ id: string }>(type))
+        data.store.remove(type, record.id);
     const source = {
       id: 'fixture-source',
       name: worst
@@ -144,7 +148,7 @@ function seedScenario(scenario: Scenario): void {
         lastSeen: now(),
       });
     }
-  })();
+  });
 }
 
 seedScenario('Demo');
@@ -184,20 +188,25 @@ await page.addInitScript((scenarios) => {
       toolbar.append(button);
     }
     document.body.append(toolbar);
+    const phone = document.createElement('style');
+    phone.textContent =
+      '@media (max-width: 600px) { [aria-label="Development fixture controls"] { display: none !important; } }';
+    document.head.append(phone);
   });
 }, SCENARIOS);
 try {
   await page.goto(server.accessUrl);
   for (const scenario of SCENARIOS) {
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await page.getByRole('button', { name: scenario, exact: true }).click();
     await page.waitForLoadState('networkidle');
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       for (const section of ['Library', 'Projects']) {
-        await page.getByRole('button', { name: section, exact: true }).first().click();
+        await navigateTo(page, section === 'Library' ? 'Sources' : section);
         await expect(
           page.getByRole('heading', {
-            name: section === 'Library' ? 'Library' : 'Your projects',
+            name: section === 'Library' ? 'Sources' : 'Your projects',
             exact: true,
           }),
         ).toBeVisible();
@@ -254,8 +263,8 @@ try {
     widths: [1440, 320],
     findings,
     errors,
-    darkMode: 'Not offered by this product',
-    rtl: 'Interface is English; non-Latin catalog data tested',
+    theme: 'Default appearance',
+    locale: 'English interface with non-Latin catalog data',
     toggle: 'Development-only browser overlay in this script; never included in the build',
   };
   await Bun.write(join(directory, 'report.json'), JSON.stringify(report, null, 2));

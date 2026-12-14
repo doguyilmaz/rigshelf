@@ -4,7 +4,7 @@ Library storage, upstream availability, content revision and project activation 
 
 ## Check an upstream Skill
 
-In the workbench: **Library → open a Skill → Fetch latest snapshot** imports a revision without changing installed projects. In the project's kit, items with multiple saved revisions offer **Snapshot for …**. Choose the exact revision, then **Review setup** to inspect file differences and **Apply** deliberately. Other choices from the same source/name remain available, including the prior pin; a newer saved date is not an upstream safety or freshness claim. Existing project selections never silently move to another revision when Library refreshes.
+In the workbench: **Library → open a Skill → Fetch latest snapshot** imports a revision without changing installed projects. In the project's kit, items with multiple saved revisions show which one is in use; **Choose another** opens **Snapshot for …**. Choose the exact revision, then **Review setup** to inspect file differences and **Apply** deliberately. Other choices from the same source/name remain available, including the prior pin; a newer saved date is not an upstream safety or freshness claim. Existing project selections never silently move to another revision when Library refreshes.
 
 ```sh
 bun run rigshelf sources
@@ -33,11 +33,21 @@ A package command such as `bunx package@latest` is not an immutable release pin.
 
 A source path can move or disappear. Keep the historical Snapshot and report the missing path. A matching name alone is not enough to attribute different upstream content to it. The source editor supports correcting relationships after review.
 
+## Check a package version
+
+Open the Overview of an MCP definition using a direct `npx` or `bunx` npm package, or an npm-backed OpenCode Plugin. **Check … on npm** sends the displayed package name to the public npm registry. The result shows the saved definition's requested version and the version currently tagged `latest`. This lookup runs on demand for unversioned packages, exact versions and the `latest` tag. A remote MCP endpoint, a local command or a private registry needs its own version evidence. See the [npm registry API](https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md).
+
+## Review and undo a Skill update
+
+Open **Inbox → Updates**. Each item with a newer version names its source, the installed and newer revision, and the clients and projects that would change. Expand it for **What changes** (affected files and the `SKILL.md` diff) and **Copies on this machine**, grouped by what happens to them: will update, edited here and kept, not confirmed and kept, or already up to date. Expand a folder count to inspect paths and links. On a closed Skill item, **Review update** opens **What changes** first; **Update** or **Update N copies** then applies the saved source revision to the unchanged older copies only. **Compare** lets you inspect an edited or unconfirmed copy, select a particular folder and decide whether to replace it. Copies that differ from their source without an available update are listed under **Differs from its source, never updated automatically**. Open **Update settings** on the source to enable automatic updates for matching revisions. When the last check could not reach a source or no longer found a Skill upstream, **Some items could not be checked (N)** above the list names each source, the Skills it could not find and the error.
+
+Before replacing files, Rigshelf compares the installed bundle with its scanned Snapshot, including executable flags. If it changed since the scan, scan again and review the local edits. The file list in the diff includes removals. Undo checks the installation, updated files and project lock before restoring a receipt. A conflicting later edit stops undo and preserves the working copy.
+
 ## Preserve your catalog
 
-Before broad maintenance, make a consistent SQLite backup including committed WAL state, or stop all workbenches before copying the catalog. Keep the backup private and outside public source. Portable library exports intentionally omit project state and rollback preimages; see [data ownership](DATA.md).
+Before broad maintenance, stop all workbenches and copy the `library` folder. Keep the backup private and outside public source. Portable library exports intentionally omit project state and rollback preimages; see [data ownership](DATA.md).
 
-Work on a separate catalog when researching large source sets. Adopt only verified evidence and immutable Snapshots through domain operations. Do not replace the live database with a working copy: other windows may have saved newer definitions, ownership or approvals in the meantime. Existing project installations are read-only inputs to this process.
+Work on a separate catalog when researching large source sets. Adopt only verified evidence and immutable Snapshots through domain operations. Do not replace the live library with a working copy: other windows may have saved newer definitions, ownership or approvals in the meantime. Existing project installations are read-only inputs to this process.
 
 ## Keep Rigshelf's own integrations current
 

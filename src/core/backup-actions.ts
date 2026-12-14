@@ -74,15 +74,13 @@ function recordStatus(
   original: BackupOperation,
   patch: Partial<BackupOperation>,
 ): BackupOperation {
-  return store.db
-    .transaction(() => {
-      const current = backupOperation(store, original.id);
-      if (current.sequence !== original.sequence) return current;
-      const next = { ...current, ...patch, sequence: current.sequence + 1, updatedAt: now() };
-      store.put('backup-operation', next);
-      return next;
-    })
-    .immediate();
+  return store.transaction(() => {
+    const current = backupOperation(store, original.id);
+    if (current.sequence !== original.sequence) return current;
+    const next = { ...current, ...patch, sequence: current.sequence + 1, updatedAt: now() };
+    store.put('backup-operation', next);
+    return next;
+  });
 }
 export async function refreshBackupOperation(
   store: Store,

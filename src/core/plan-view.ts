@@ -1,3 +1,4 @@
+import { TextDiff } from 'effect';
 import type { Plan } from './model';
 import { redact } from './safety';
 
@@ -28,6 +29,8 @@ export interface FilePreview {
   redacted: boolean;
   truncated: boolean;
   binary: boolean;
+  /** Line changes for a file that exists before and after; absent for new or removed files. */
+  hunks?: TextDiff.Hunk[];
 }
 export function planChanges(plan: Plan, offset: number, limit: number): ChangeView[] {
   return plan.changes.slice(offset, offset + limit).map((change, position) => ({
@@ -73,11 +76,21 @@ export function filePreview(plan: Plan, index: number): FilePreview {
     truncated ||= safe.length > 25000;
     return safe.slice(0, 25000);
   }
+  const before = text(change.before, 'This file does not exist yet.');
+  const after = text(change.after, 'This file will be removed.');
+  const comparable = change.before !== null && change.after !== null && !binary;
   return {
-    before: text(change.before, 'This file does not exist yet.'),
-    after: text(change.after, 'This managed file will be removed.'),
+    before,
+    after,
     redacted,
     truncated,
     binary,
+    ...(comparable
+      ? {
+          hunks: TextDiff.hunks(TextDiff.lines(before, after, { maxEdits: 4000 }), {
+            context: 3,
+          }) as TextDiff.Hunk[],
+        }
+      : {}),
   };
 }

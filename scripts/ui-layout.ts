@@ -4,13 +4,13 @@ import AxeBuilder from '@axe-core/playwright';
 import { chromium, expect } from '@playwright/test';
 import { saveSkill } from '../src/core/ingest';
 import type { Preset, Source } from '../src/core/model';
+import { preparePlan } from '../src/core/project-setup';
 import { scan } from '../src/core/scanner';
-import { route } from '../src/core/service';
 import { startServer } from '../src/server';
 import { fixture, sampleRule, sampleSkill } from '../tests/helpers';
 import tr from '../web/locales/tr.json';
 import { assertDialogFits, assertPopupFits, assertSurfaceFits } from './layout-check';
-import { navigateTo } from './ui-navigation';
+import { navigateTo, openPresetEditor } from './ui-navigation';
 
 const data = await fixture();
 const longLabel = 'InternationalMobilePlatformReleaseEngineeringAndAccessibilityWorkflows';
@@ -53,7 +53,7 @@ data.store.put('preset', preset);
 const rule = sampleRule(data.store);
 rule.name = atLimit(100);
 data.store.put('rule', rule);
-await route(data.store, 'POST', 'plans', {
+await preparePlan(data.store, {
   projectPath: data.project,
   providers: ['codex'],
   entryIds: [simple.id],
@@ -97,21 +97,37 @@ const viewports = [
   { width: 320, height: 568 },
   { width: 1024, height: 400 },
 ];
-const names = {
-  en: ['Set up a project', 'Library', 'Projects', 'Presets', 'Directives', 'Activity', 'Settings'],
-  tr: [
-    'Set up a project',
-    'Library',
-    'Projects',
-    'Presets',
-    'Directives',
-    'Activity',
-    'Settings',
-  ].map((key) => tr[key as keyof typeof tr]),
-};
-async function nav(name: string) {
-  await navigateTo(page, name);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+const routes = [
+  ['Set up a project', 'Set up a project'],
+  ['Sources', 'Sources'],
+  ['Projects', 'Your projects'],
+  ['Kits', 'Kits'],
+  ['Directives', 'Directives'],
+  ['Activity', 'Activity'],
+  ['Settings', 'Settings'],
+  ['Inbox', 'Inbox'],
+  ['Library', 'Library'],
+] as const;
+type Locale = 'en' | 'tr';
+function labelFor(locale: Locale, key: keyof typeof tr) {
+  return locale === 'tr' ? tr[key] : key;
+}
+async function nav(name: (typeof routes)[number][0], locale: Locale) {
+  await navigateTo(page, labelFor(locale, name));
+  const [, heading] = routes.find(([key]) => key === name)!;
+  await expect(
+    page.getByRole('heading', { level: 1, name: labelFor(locale, heading), exact: true }),
+  ).toBeVisible();
+  if (name === 'Kits') await expect(page.locator('.rs-kit-grid')).toBeVisible();
+}
+async function auditPage(label: string) {
+  const audit = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    .analyze();
+  expect(
+    audit.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })),
+    label,
+  ).toEqual([]);
 }
 async function closeDialog() {
   await page
@@ -125,33 +141,43 @@ try {
   await page.goto(server.accessUrl);
   for (const locale of ['en', 'tr'] as const) {
     if (locale === 'tr') {
-      await nav('Settings');
-      await page.getByLabel('Interface language', { exact: true }).click();
+      await nav('Settings', 'en');
+      await page.getByLabel('Language', { exact: true }).click();
       await page.getByRole('option', { name: 'Türkçe', exact: true }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
     }
     for (const viewport of viewports) {
       await page.setViewportSize(viewport);
-      for (const name of names[locale]) {
-        await nav(name);
+      for (const [name] of routes) {
+        await nav(name, locale);
         const label = `${locale} ${name} ${viewport.width}×${viewport.height}`;
         await checkLayout(label, () => assertSurfaceFits(page, label));
         await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
-        if (viewport.width === 1280 || viewport.width === 320) {
-          const audit = await new AxeBuilder({ page })
-            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
-            .analyze();
-          expect(
-            audit.violations.map((item) => item.id),
-            label,
-          ).toEqual([]);
-        }
+        if (viewport.width === 1280 || viewport.width === 320) await auditPage(label);
         cases.push(label);
       }
+      await openPresetEditor(page);
+      await expect(page.getByRole('heading', { name: 'Presets', exact: true })).toBeVisible();
+      const presetsLabel = `${locale} Presets ${viewport.width}×${viewport.height}`;
+      await checkLayout(presetsLabel, () => assertSurfaceFits(page, presetsLabel));
+      if (viewport.width === 1280 || viewport.width === 320) await auditPage(presetsLabel);
+      cases.push(presetsLabel);
+
+      await nav('Settings', locale);
+      await page
+        .getByRole('button', { name: labelFor(locale, 'Discovery and data'), exact: true })
+        .click();
+      await expect(
+        page.getByLabel(labelFor(locale, 'Interface language'), { exact: true }),
+      ).toBeVisible();
+      const discoveryLabel = `${locale} Discovery and data ${viewport.width}×${viewport.height}`;
+      await checkLayout(discoveryLabel, () => assertSurfaceFits(page, discoveryLabel));
+      if (viewport.width === 1280 || viewport.width === 320) await auditPage(discoveryLabel);
+      cases.push(discoveryLabel);
     }
     for (const viewport of [viewports[2]!, viewports[6]!, viewports[7]!, viewports[8]!]) {
       await page.setViewportSize(viewport);
-      await nav(names[locale][1]!);
+      await nav('Sources', locale);
       await page
         .getByRole('button', {
           name: locale === 'en' ? 'Add to library' : 'Kütüphaneye ekle',
@@ -180,7 +206,7 @@ try {
       dialog = page.getByRole('dialog', { name: source.name, exact: true });
       await assertDialogFits(page, dialog, `${locale} 500-character source ${viewport.width}`);
       await closeDialog();
-      await nav(names[locale][3]!);
+      await openPresetEditor(page);
       await page.locator('.preset-card').filter({ hasText: preset.name }).click();
       dialog = page.getByRole('dialog', { name: preset.name, exact: true });
       await assertDialogFits(page, dialog, `${locale} Preset title ${viewport.width}`);
@@ -191,12 +217,12 @@ try {
       await page.keyboard.press('Escape');
       await expect(dialog).toBeVisible();
       await closeDialog();
-      await nav(names[locale][2]!);
+      await nav('Projects', locale);
       await page.locator('.project-name').click();
       dialog = page.getByRole('dialog', { name: project.name, exact: true });
       await assertDialogFits(page, dialog, `${locale} project title ${viewport.width}`);
       await closeDialog();
-      await nav(names[locale][5]!);
+      await nav('Activity', locale);
       await page.locator('.activity-plans').getByRole('button').first().click();
       dialog = page.locator('dialog[open]').last();
       await assertDialogFits(page, dialog, `${locale} plan preview ${viewport.width}`);
@@ -205,13 +231,13 @@ try {
     }
   }
   checks.push(
-    'Seven populated pages fit nine viewport sizes in English and Turkish, including short windows and narrow layouts equivalent to a zoomed desktop.',
+    'Nine populated pages and the advanced Kits and discovery settings sections fit nine viewport sizes in English and Turkish, including short windows and narrow layouts equivalent to a zoomed desktop.',
   );
   checks.push(
     'AI intake and all manual tabs, a 500-character source title, Preset/project editors, nested selects and plan previews retain reachable close actions and unclipped bodies.',
   );
   await page.setViewportSize({ width: 1280, height: 800 });
-  await nav(names.tr[3]!);
+  await openPresetEditor(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const last = page.locator('.preset-card').last();
   await last.scrollIntoViewIfNeeded();
@@ -221,7 +247,7 @@ try {
   await closeDialog();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(before);
   await expect(last).toBeFocused();
-  await nav(names.tr[1]!);
+  await nav('Sources', 'tr');
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   checks.push(
     'Normal-motion opening/closing restores focus and the prior page scroll; navigation to another section starts at its heading instead of inheriting an unrelated offset.',
@@ -242,7 +268,7 @@ try {
       ruleName: 100,
       tag: 64,
     },
-    darkMode: 'Not offered',
+    theme: 'Default appearance',
     rtl: 'Not offered; authored international text is covered by the stress suite',
   };
   await Bun.write(join(directory, 'report.json'), JSON.stringify(report, null, 2));

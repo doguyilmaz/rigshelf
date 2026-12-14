@@ -13,6 +13,7 @@ routes.set('web/public/fonts/instrumentsans-OFL.txt', '/fonts/instrumentsans-OFL
 routes.set('web/public/fonts/newsreader-OFL.txt', '/fonts/newsreader-OFL.txt');
 for (const name of ['three', 'astro'])
   routes.set(`site/public/licenses/${name}.txt`, `/licenses/${name}.txt`);
+routes.set('web/public/client-marks-LICENSE.txt', '/licenses/client-marks.txt');
 
 function links(content: string, source: string): string {
   return content.replace(/\]\(([^)\s]+)\)/g, (match, href: string) => {
@@ -54,4 +55,8 @@ for (const name of [
   await mkdir(dirname(target), { recursive: true });
   await copyFile(join(site, 'public', name), target);
 }
+await copyFile(
+  join(repository, 'web/public/client-marks-LICENSE.txt'),
+  join(output, 'public/licenses/client-marks.txt'),
+);
 process.stdout.write(`Prepared ${guides.length} guides from canonical repository documents.\n`);

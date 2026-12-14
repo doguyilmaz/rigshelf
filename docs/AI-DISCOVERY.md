@@ -2,7 +2,7 @@
 
 Discovery reads existing installations into the private catalog. It does not install, activate, move or delete anything in a source project or global harness configuration. Gitignore rules do not control discovery: known AI locations are inspected even when ignored or untracked. Repository configuration and discovered files do not grant setup or automation permission.
 
-The same physical-file discovery applies to every selected project. Directories with only local AI configuration can be inventoried before an application manifest exists. Standalone `SKILL.md` and ordinary `skills/` collections are recognized by the Skill file; dependency directories remain excluded.
+The same physical-file discovery applies to every selected project and to single-project on-demand scans (`POST /api/v2/project-scan`, `rigshelf project-scan <path>` and `rigshelf_project_scan`). Parent workspace folders that contain stray AI configuration without a repository/application manifest still traverse into child repositories, and independent nested `.git` repositories inside a parent project keep their own project identity. Directories with only local AI configuration and no child repositories can be inventoried before an application manifest exists. Standalone `SKILL.md` and ordinary `skills/` collections are recognized by the Skill file; dependency directories remain excluded.
 
 Native Agent definitions, Commands, Config, Hooks and Plugin manifests are indexed as metadata, with type filters in Projects and MCP. Contents load only on request and remain read-only in the project editor. Config, Hook and Plugin files cannot be promoted wholesale as directives. Global native-file metadata is stored once and shared across project views.
 
@@ -15,9 +15,17 @@ Claude's project-local `.claude/agent-memory` and `.claude/agent-memory-local`, 
 | Project root and bounded nested source directories | Known instruction filenames, harness rules/steering, known memory directories, Skills and MCP configuration | Project files |
 | Claude configuration `projects/<full-path-key>/memory` | Markdown memory index and topic-file metadata for that project | Project memory outside the repository |
 | Known user harness roots | Root Markdown guidance, rules/steering, dedicated memory files, Skills, supported plugin caches and MCP configuration | Global guidance or global installations |
+| `~/.t3/userdata/providers/codex/*/shadow`, `…/antigravity/*` and its `antigravity-cli` | T3 Code's per-profile Codex homes and Antigravity/Gemini profiles, with the same known sublocations | The underlying harness, origin “T3 Code” |
 | `~/.aims/profiles/{claude,codex}/<profile>` | Only the same known AI sublocations; shared aliases retain provenance | The underlying harness and project/global scope |
 | Explicit `CLAUDE_CONFIG_DIR` or `CODEX_HOME` | The corresponding known harness sublocations | The underlying harness and project/global scope |
 | Saved custom AI configuration folders | Known native locations for the selected format, including Claude project memory where applicable | The same project/global scope rules; custom origin visible in Settings |
+| `~/.kiro` and project `.kiro` directories | Direct `agents/*.json` files and `settings/cli.json` metadata | Global or project native files |
+| `~/.grok/memory-v2/{global,workspaces/*}/MEMORY.md` and `~/.grok/bundled/{skills,agents}` | Memory metadata, Skills and Agent metadata | Global, including workspace memory |
+| `~/.gemini/{antigravity-cli,antigravity-ide}` and `~/.gemini/antigravity/global_skills` | `skills` and `global_skills`, JSON settings metadata and `mcp_config.json` | Global |
+| `~/Library/Application Support/Claude/claude_desktop_config.json` | MCP definitions under `mcpServers` | Global |
+| `~/.config/{agents,crush,goose}/skills`, `~/.config/opencode/{skills,skill}`, `~/.opencode/skill` and `~/.{codebuddy,commandcode,kilocode,qwen,zencoder,copilot}/skills` | Skills with provider provenance | Global |
+| `~/.copilot/mcp-config.json` and `~/Library/Application Support/Code/User/mcp.json` | MCP definitions under `mcpServers` and `servers`, respectively | Global |
+| `~/.cursor/cli-config.json` | CLI config metadata | Global native files |
 
 Instruction names include `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, `MEMORY.md`, `MEMORY.local.md` and supported legacy rule files. Dedicated rule directories include Claude/Codex/Agents rules, Kiro steering, Cursor rules, GitHub instructions and other enumerated harness locations. This is an allowlisted inventory, not a recursive import of every hidden file.
 

@@ -7,7 +7,7 @@ import { scan } from '../src/core/scanner';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
-import { navigateTo } from './ui-navigation';
+import { navigateTo, openPresetEditor } from './ui-navigation';
 
 const fixtureData = await fixture();
 await mkdir(join(fixtureData.project, '.git'));
@@ -97,6 +97,7 @@ async function nav(name: string): Promise<void> {
 }
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
   await audit('setup');
   await page.getByLabel('Project directory', { exact: true }).fill(fixtureData.project);
@@ -107,7 +108,7 @@ try {
     page.getByRole('checkbox', { name: /I reviewed the selected content/ }),
   ).toBeVisible();
   await page.getByLabel('Project directory', { exact: true }).fill('');
-  await nav('Library');
+  await nav('Sources');
   await page.getByRole('button', { name: 'Open field-guide', exact: true }).click();
   let detail = page.getByRole('dialog', { name: 'field-guide', exact: true });
   await detail.getByRole('button', { name: 'Content', exact: true }).click();
@@ -124,19 +125,20 @@ try {
   await expect(detail.getByLabel('File content')).toHaveValue('Original reference content.\n');
   await detail.getByLabel('File content').fill('Revised reference with retained provenance.\n');
   await detail.getByRole('button', { name: 'Save file revision' }).click();
-  await expect(detail.getByText('CONTENT REVIEW', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Where it is installed' })).toBeVisible();
   await detail.getByRole('button', { name: /^Files/ }).click();
   await detail.getByRole('button', { name: 'Add supporting file', exact: true }).click();
   await detail.getByLabel('Relative file path').fill('references/new-note.md');
   await detail.getByLabel('New file content').fill('A reusable supporting note.');
   await detail.getByRole('button', { name: 'Save new file', exact: true }).click();
-  await expect(detail.getByText('CONTENT REVIEW', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Where it is installed' })).toBeVisible();
   await detail.getByRole('button', { name: /^Files/ }).click();
   await detail.getByRole('button', { name: /references\/new-note.md/ }).click();
   await expect(detail.getByLabel('File content')).toHaveValue('A reusable supporting note.');
   await detail.getByRole('button', { name: 'Remove supporting file…', exact: true }).click();
   await detail.getByRole('button', { name: 'Remove file', exact: true }).click();
-  await expect(detail.getByText('CONTENT REVIEW', { exact: true })).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Where it is installed' })).toBeVisible();
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
   await detail
     .getByRole('button', { name: 'Approve snapshot for automation', exact: true })
     .click();
@@ -157,13 +159,21 @@ try {
   await page.getByRole('option', { name: 'Custom content', exact: true }).click();
   await page.locator('.entry-list-row').first().click();
   detail = page.getByRole('dialog').first();
-  await detail.getByRole('button', { name: 'Archive snapshot', exact: true }).click();
-  await detail.getByRole('button', { name: 'Archive snapshot', exact: true }).click();
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
+  const archive = detail.getByRole('button', { name: 'Archive snapshot', exact: true });
+  await archive.click();
+  const keep = detail.getByRole('button', { name: 'Cancel', exact: true });
+  await expect(keep).toBeFocused();
+  await keep.click();
+  await expect(archive).toBeFocused();
+  await archive.click();
+  await archive.click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByLabel('Status', { exact: true }).click();
   await page.getByRole('option', { name: 'Archived only', exact: true }).click();
   await page.locator('.entry-list-row').first().click();
   detail = page.getByRole('dialog').first();
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
   await detail.getByRole('button', { name: 'Restore snapshot' }).click();
   await close(detail);
   checks.push('Archive and restore operate without deleting project copies.');
@@ -190,7 +200,7 @@ try {
   await close(dialog);
   checks.push('Raw references can be added and source metadata can be edited.');
 
-  await nav('Presets');
+  await openPresetEditor(page);
   await page.getByRole('button', { name: 'New preset' }).click();
   dialog = page.getByRole('dialog', { name: 'A new starting point' });
   await dialog.getByLabel('Name', { exact: true }).fill('Focused Expo');
@@ -233,7 +243,7 @@ try {
   await page
     .locator('textarea.rule-textarea')
     .fill('Check the observable behavior before proposing a fix.');
-  await nav('Library');
+  await nav('Sources');
   discard = page.getByRole('dialog', { name: 'Keep your draft?', exact: true });
   await expect(discard).toBeVisible();
   await discard.getByRole('button', { name: 'Continue editing', exact: true }).click();
@@ -252,6 +262,7 @@ try {
   await nav('Projects');
   await page.getByRole('button', { name: /Inspect project/ }).click();
   dialog = page.getByRole('dialog').first();
+  await dialog.getByRole('button', { name: 'Files', exact: true }).click();
   const memorySearch = dialog.getByPlaceholder('Search AI files by name, path or provider…');
   await memorySearch.fill('feedback-evidence');
   await dialog.getByRole('button', { name: 'feedback-evidence.md', exact: true }).click();
@@ -292,6 +303,7 @@ try {
   checks.push('Memory edits use reviewed plans and promotion defaults to project scope.');
 
   await nav('Settings');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   await page.getByLabel('Connection harness', { exact: true }).click();
   await page.getByRole('option', { name: 'Codex', exact: true }).click();
   await page.getByLabel('Enable write tools', { exact: true }).check();
@@ -325,7 +337,7 @@ try {
   checks.push('Compressed export/import completes through a reviewed browser flow.');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await nav('Library');
+  await nav('Sources');
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
   await page.locator('.entry-list-row').first().click();
   await audit('mobile-inspector');

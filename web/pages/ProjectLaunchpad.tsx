@@ -1,9 +1,13 @@
-import { ArrowRight, BookOpen, FolderOpen, ScanLine } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, FolderOpen, ScanLine } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { api, shortPath } from '../api';
+import { shortPath } from '../api';
+import type { ShellProps } from '../app/CatalogPage';
+import { call } from '../app/client';
 import { Button, Notice, Spinner } from '../components';
+import { countText } from '../format';
 import { t } from '../i18n';
-import type { PageProps } from '../main';
+import { ProjectStamp } from '../ProjectIdentity';
 import { ProjectPathInput } from '../ProjectPathInput';
 import { recentProjectIds } from '../recent-projects';
 import type { SetupController } from '../useProjectSetup';
@@ -16,7 +20,7 @@ export function ProjectLaunchpad({
   navigate,
   active,
   onLearn,
-}: PageProps & { setup: SetupController; active: boolean }) {
+}: ShellProps & { setup: SetupController; active: boolean }) {
   const [query, setQuery] = useState('');
   const [scanning, setScanning] = useState(false);
   const projects = useMemo(() => {
@@ -41,7 +45,7 @@ export function ProjectLaunchpad({
   async function discover() {
     setScanning(true);
     try {
-      await api('scan', 'POST', {});
+      await call('POST /api/v2/scan');
       await refresh();
       notify(t('Finding your projects and existing tools. Nothing is installed or changed.'));
     } catch (error) {
@@ -50,13 +54,16 @@ export function ProjectLaunchpad({
       setScanning(false);
     }
   }
+  const installed = useQuery({
+    queryKey: ['project-counts'],
+    queryFn: ({ signal }) => call('GET /api/v2/project-counts', undefined, { signal }),
+    enabled: active && state.projects.length > 0,
+  });
   const changed = setup.candidatePath.trim() !== setup.path;
   return (
     <div className="project-launchpad">
       <div className="launchpad-intro">
-        <p className="launchpad-eyebrow">{t('A fresh start for every project')}</p>
         <h1>{t('Set up a project')}</h1>
-        <p>{t('The right Skills, MCP and guidance. Ready for the agents you use.')}</p>
       </div>
       {setup.recoveryDraft && (
         <section className="launchpad-recovery" aria-label={t('Unfinished project kit')}>
@@ -88,6 +95,15 @@ export function ProjectLaunchpad({
           <div>
             <h2>{t('Where are you working?')}</h2>
             <p>{t('Choose a folder or type a path for a new project.')}</p>
+            {setup.preset !== 'auto' && (
+              <p className="launchpad-kit" role="status">
+                {t('Using the {{kit}} kit', {
+                  kit:
+                    state.presets.find((preset) => preset.id === setup.preset)?.name ??
+                    setup.preset,
+                })}
+              </p>
+            )}
           </div>
         </div>
         <label className="field-label" htmlFor="project-path">
@@ -135,6 +151,7 @@ export function ProjectLaunchpad({
             <label className="launchpad-project-search">
               <span className="sr-only">{t('Search recent projects')}</span>
               <input
+                autoComplete="off"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t('Find by name, folder or stack…')}
@@ -144,6 +161,7 @@ export function ProjectLaunchpad({
           {projects.length ? (
             <div className="setup-known-projects launchpad-project-list">
               {projects.slice(0, 5).map((project) => {
+                const assetCount = installed.data?.[project.id]?.assets ?? 0;
                 const last = state.plans
                   .filter((plan) => plan.projectPath === project.path && plan.status === 'applied')
                   .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
@@ -153,15 +171,20 @@ export function ProjectLaunchpad({
                     key={project.id}
                     onClick={() => setup.chooseProject(project.path)}
                   >
-                    <span className="launchpad-project-icon">
-                      <FolderOpen size={18} />
-                    </span>
+                    <ProjectStamp stacks={project.stacks} small />
                     <span>
                       <strong>{project.name}</strong>
                       <small>{shortPath(project.path)}</small>
                     </span>
                     <span className="launchpad-project-state">
-                      {t(last ? 'Previously prepared' : 'Not prepared here')}
+                      {[
+                        last && t('Set up before'),
+                        assetCount
+                          ? countText(assetCount, 'item')
+                          : installed.data && !last && t('Nothing set up yet'),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </span>
                     <ArrowRight size={14} />
                   </button>
@@ -174,7 +197,7 @@ export function ProjectLaunchpad({
                 {t(
                   query
                     ? 'No projects match. Try a folder or stack name.'
-                    : 'Your projects will appear here as you prepare them.',
+                    : 'Projects you set up appear here.',
                 )}
               </p>
               {onLearn && (
@@ -189,11 +212,15 @@ export function ProjectLaunchpad({
         <aside className="launchpad-side">
           <div className="launchpad-import">
             <ScanLine size={21} />
-            <h2>{t('Bring what you already use')}</h2>
+            <h2>{t(state.lastScan ? 'Keep Library current' : 'Bring what you already use')}</h2>
             <p>
-              {t(
-                'Find existing Skills, MCP and Plugins in your development folders and agent settings. They stay private in Library until you choose them for a project.',
-              )}
+              {state.lastScan
+                ? t('Last scan {{date}}. Scan again after adding projects or agent tools.', {
+                    date: new Date(state.lastScan.completedAt).toLocaleDateString(),
+                  })
+                : t(
+                    'Find existing Skills, MCP and Plugins in your development folders and agent settings. They stay private in Library until you choose them for a project.',
+                  )}
             </p>
             <Button
               variant="secondary"
@@ -203,23 +230,12 @@ export function ProjectLaunchpad({
               {state.scan.state === 'running' ? (
                 <Spinner text={t('Scanning your folders…')} />
               ) : (
-                t('Find my projects & tools')
+                t(state.lastScan ? 'Scan again' : 'Find my projects & tools')
               )}
             </Button>
             <button type="button" className="inline-button" onClick={() => navigate('settings')}>
               {t('Choose folders to scan')}
             </button>
-          </div>
-          <div className="launchpad-how">
-            <BookOpen size={18} />
-            <div>
-              <strong>{t('A kit, not a global install')}</strong>
-              <p>
-                {t(
-                  'Keep everything in Library. Give each project only what it needs, in each agent’s own format.',
-                )}
-              </p>
-            </div>
           </div>
         </aside>
       </div>

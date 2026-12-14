@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { link, mkdir, rename, rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { exportLibrary, importLibrary } from '../src/core/backup';
+import { trustEntry } from '../src/core/entries';
 import { importSkillDirectory } from '../src/core/ingest';
 import { readLocalBytes, readRecord } from '../src/core/local-files';
 import { referencedEnvironment, resolveDefinition } from '../src/core/mcp-compat';
@@ -11,9 +12,9 @@ import { writeChange } from '../src/core/plan-io';
 import { createPlan, executePlan } from '../src/core/planner';
 import { readReviewResponse } from '../src/core/review-response';
 import { hash } from '../src/core/safety';
-import { route } from '../src/core/service';
+import { removeSource } from '../src/core/source-library';
 import { checkProject, watchProject } from '../src/core/watch';
-import { fixture, sampleSkill } from './helpers';
+import { definitions, fixture, sampleSkill } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
 async function setup() {
@@ -101,7 +102,7 @@ test('automation rejects edited manifests, replaced roots and revoked project ap
   const { store, project, root } = await setup();
   const base = sampleSkill(store);
   const auth = sampleSkill(store, 'better-auth');
-  await route(store, 'POST', `trust/${auth.id}`, {});
+  trustEntry(store, auth.id);
   const plan = await createPlan(store, {
     projectPath: project,
     providers: ['codex'],
@@ -146,7 +147,7 @@ test('closing a workspace watcher cancels pending additions and automatic additi
   const { store, project } = await setup();
   const base = sampleSkill(store);
   const auth = sampleSkill(store, 'better-auth');
-  await route(store, 'POST', `trust/${auth.id}`, {});
+  trustEntry(store, auth.id);
   await mkdir(join(project, 'apps/api'), { recursive: true });
   await Bun.write(
     join(project, 'apps/api/package.json'),
@@ -197,7 +198,9 @@ test('closing a workspace watcher cancels pending additions and automatic additi
   } finally {
     await resumed();
   }
-  expect(await Bun.file(join(project, '.agents/skills/better-auth/SKILL.md')).exists()).toBe(true);
+  const added = await Bun.file(join(project, '.agents/skills/better-auth/SKILL.md')).exists();
+  if (!added) expect(store.events().filter(({ action }) => action === 'watch.failed')).toEqual([]);
+  expect(added).toBe(true);
   expect(await Bun.file(join(project, 'AGENTS.md')).text()).toBe(guidance);
 }, 10000);
 
@@ -245,7 +248,7 @@ test('portable imports reject route-shaped identifiers and preserve existing loc
   const bad = structuredClone(bundle);
   bad.sources[0].id = '../presets/base';
   expect(() => importLibrary(store, bad, true)).toThrow();
-  await expect(route(store, 'DELETE', 'sources/bad%2F..%2Fpresets/base', {})).rejects.toThrow();
+  expect(() => removeSource(store, '../presets/base')).toThrow();
   expect(store.get('preset', 'base')).toBeDefined();
 });
 
@@ -328,7 +331,7 @@ test('applicable directives require content review and credentials cannot be cop
     createPlan(store, { ...request, providers: ['codex'], allowReviewed: true }),
   ).rejects.toThrow('credentials');
   await expect(
-    route(store, 'PUT', 'rules', { ...rule, content: 'token="fictional-private-value"' }),
+    definitions.putRule(store, { ...rule, content: 'token="fictional-private-value"' }),
   ).rejects.toThrow('credential');
   expect(exportLibrary(store).excluded.some((value) => value.id === rule.id)).toBe(true);
   expect(

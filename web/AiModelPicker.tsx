@@ -10,6 +10,7 @@ export function AiModelPicker({
   onValueChange,
   disabled,
   showHelp = true,
+  label = t('Model'),
 }: {
   id: string;
   runner: 'claude' | 'codex';
@@ -17,6 +18,7 @@ export function AiModelPicker({
   onValueChange: (model: string) => void;
   disabled?: boolean;
   showHelp?: boolean;
+  label?: string;
 }) {
   const [manual, setManual] = useState(false);
   const options = [
@@ -28,8 +30,9 @@ export function AiModelPicker({
     <div className="ai-model-picker">
       {manual ? (
         <input
+          autoComplete="off"
           id={id}
-          aria-label={t('Model')}
+          aria-label={label}
           value={value}
           onChange={(event) => onValueChange(event.target.value)}
           maxLength={100}
@@ -39,7 +42,7 @@ export function AiModelPicker({
       ) : (
         <Select
           id={id}
-          label={t('Model')}
+          label={label}
           value={value}
           options={options}
           onValueChange={onValueChange}

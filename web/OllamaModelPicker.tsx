@@ -1,7 +1,7 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { OllamaModel } from '../src/platform/ollama-models';
-import { api } from './api';
+import { call } from './app/client';
 import { t } from './i18n';
 import { Select } from './Select';
 
@@ -31,7 +31,9 @@ export function OllamaModelPicker({
     setLoading(true);
     setError('');
     try {
-      const items = await api<OllamaModel[]>('ai/ollama-models', 'GET', undefined, pending.signal);
+      const items = await call('GET /api/v2/ai/ollama-models', undefined, {
+        signal: pending.signal,
+      });
       if (!pending.signal.aborted) setModels(items);
     } catch (failure) {
       if (!pending.signal.aborted) setError((failure as Error).message);
@@ -54,6 +56,7 @@ export function OllamaModelPicker({
     <div className="ollama-model-picker">
       {manual ? (
         <input
+          autoComplete="off"
           id={id}
           aria-label={label}
           value={value}

@@ -2,7 +2,7 @@ import { ArrowRight, Check, Copy, GitBranch, Plus, Settings2, Trash2 } from 'luc
 import { type FormEvent, type ReactNode, useState } from 'react';
 import type { Preset } from '../../src/core/model';
 import { AiAssist } from '../AiAssist';
-import { api, apiId } from '../api';
+import { call } from '../app/client';
 import {
   Badge,
   Button,
@@ -16,6 +16,7 @@ import {
 } from '../components';
 import { definitionId } from '../definition-id';
 import { useDraftGuard } from '../drafts';
+import { countText } from '../format';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import type { PageProps } from '../main';
@@ -31,8 +32,8 @@ function chain(presets: Preset[], preset: Preset, seen = new Set<string>()): Pre
   const parent = presets.find((value) => value.id === preset.parentId);
   return [...(parent ? chain(presets, parent, seen) : []), preset];
 }
-export function Presets(props: PageProps): ReactNode {
-  const { state } = props;
+export function Presets(props: PageProps & { embedded?: boolean }): ReactNode {
+  const { state, embedded = false } = props;
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Preset>();
   const matchingPresets = state.presets.filter((preset) =>
@@ -53,17 +54,28 @@ export function Presets(props: PageProps): ReactNode {
   });
   return (
     <>
-      <PageHeader
-        eyebrow={t('GOOD DEFAULTS, ON REPEAT')}
-        title={t('Presets')}
-        description={t('Build a small foundation once. Adapt it for every kind of project.')}
-        action={
+      {embedded ? (
+        <header className="rs-embedded-head rs-embedded-row">
+          <div>
+            <h2>{t('Presets')}</h2>
+            <p>{t('Presets inherit. Your choices stay editable.')}</p>
+          </div>
           <Button onClick={() => setEditing(fresh())}>
             <Plus size={16} />
             {t('New preset')}
           </Button>
-        }
-      />
+        </header>
+      ) : (
+        <PageHeader
+          title={t('Presets')}
+          action={
+            <Button onClick={() => setEditing(fresh())}>
+              <Plus size={16} />
+              {t('New preset')}
+            </Button>
+          }
+        />
+      )}
       <div className="library-toolbar">
         <SearchBox
           value={query}
@@ -71,7 +83,9 @@ export function Presets(props: PageProps): ReactNode {
           label={t('Find a preset…')}
           placeholder={t('Find a preset…')}
         />
-        <span className="muted">{t('Presets inherit. Your choices stay editable.')}</span>
+        {!embedded && (
+          <span className="muted">{t('Presets inherit. Your choices stay editable.')}</span>
+        )}
       </div>
       <div className="preset-grid">
         {matchingPresets.map((preset) => {
@@ -111,8 +125,8 @@ export function Presets(props: PageProps): ReactNode {
               </div>
               <div className="preset-card-bottom">
                 <span>
-                  {selectors.length + parents.flatMap((value) => value.entryIds).length}
-                  {t(' selectors / explicit picks')}
+                  {countText(selectors.length, 'rule')},{' '}
+                  {countText(new Set(parents.flatMap((value) => value.entryIds)).size, 'pick')}
                 </span>
                 <Settings2 size={14} />
               </div>
@@ -205,8 +219,13 @@ function PresetEditor({
         ...editedPreset(),
         id: value.id || definitionId(value.name, state.presets),
       };
-      if (isNew) await api('presets', 'POST', next);
-      else await api(`presets/${apiId(preset.id)}`, 'PATCH', { value: next, expected: preset });
+      if (isNew) await call('POST /api/v2/presets', next);
+      else
+        await call(
+          'PATCH /api/v2/presets/:id',
+          { value: next, expected: preset },
+          { params: { id: preset.id } },
+        );
       await refresh();
       notify(t('Preset saved'));
       if (mounted.current) onClose();
@@ -220,7 +239,7 @@ function PresetEditor({
     setSaveError('');
     setBusy(true);
     try {
-      await api('presets', 'POST', {
+      await call('POST /api/v2/presets', {
         ...editedPreset(),
         id: `${value.id.slice(0, 52)}-${crypto.randomUUID().slice(0, 6)}`,
         name: `${value.name.slice(0, 90)} copy`,
@@ -238,7 +257,11 @@ function PresetEditor({
     setSaveError('');
     setBusy(true);
     try {
-      await api(`presets/${apiId(preset.id)}`, 'DELETE', { expected: preset });
+      await call(
+        'POST /api/v2/presets/:id/remove',
+        { expected: preset },
+        { params: { id: preset.id } },
+      );
       await refresh();
       if (mounted.current) onClose();
     } catch (error) {
@@ -297,6 +320,7 @@ function PresetEditor({
             <label>
               {t('Name')}
               <input
+                autoComplete="off"
                 value={value.name}
                 onChange={(event) => change('name', event.target.value)}
                 required
@@ -305,6 +329,7 @@ function PresetEditor({
             <label>
               {t('Preset ID')}
               <input
+                autoComplete="off"
                 value={value.id}
                 onChange={(event) => change('id', event.target.value)}
                 disabled={!isNew}
@@ -340,6 +365,7 @@ function PresetEditor({
             <label>
               {t('Stack tags')}
               <input
+                autoComplete="off"
                 value={stacks}
                 onChange={(event) => setStacks(event.target.value)}
                 placeholder={t('mobile, expo')}

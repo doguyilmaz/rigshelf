@@ -44,7 +44,7 @@ const directory = resolve('.local/qa/daily-workflows');
 await mkdir(directory, { recursive: true });
 const checks: string[] = [];
 // Deterministic installed-capability fixture: no native CLI or model service is invoked.
-await page.route('**/api/ai/providers', (route) =>
+await page.route('**/api/v2/ai/runners', (route) =>
   route.fulfill({
     json: [
       { id: 'claude', name: 'Claude Code', available: true },
@@ -55,7 +55,7 @@ await page.route('**/api/ai/providers', (route) =>
     ],
   }),
 );
-await page.route('**/api/ai-config-roots', (route) =>
+await page.route('**/api/v2/ai-config-roots', (route) =>
   route.fulfill({
     json: {
       roots: [
@@ -84,7 +84,7 @@ async function addDialog() {
 }
 try {
   await page.goto(server.accessUrl);
-  await navigateTo(page, 'Library');
+  await navigateTo(page, 'Sources');
   let dialog = await addDialog();
   const panel = dialog.getByRole('region', { name: 'AI assistance', exact: true });
   await expect(panel.getByLabel('Model', { exact: true })).toHaveText('Haiku · quick drafts');
@@ -170,16 +170,66 @@ try {
   checks.push(
     'Generate sends the exact lightweight model to the fixture driver; Preview and Use draft save nothing, and explicit Add saves one Skill without project writes.',
   );
+  let repaired = false;
+  await page.route('**/api/v2/integrations', (route) =>
+    route.fulfill({
+      json: [
+        {
+          agent: 'claude',
+          label: 'Claude Code',
+          provides: 'plugin (MCP server, Skill)',
+          state: repaired ? 'connected' : 'incomplete',
+          managed: true,
+          command: 'rigshelf update',
+        },
+        {
+          agent: 'opencode',
+          label: 'OpenCode',
+          provides: 'MCP server',
+          state: 'manual',
+          managed: false,
+          command: 'rigshelf connection --agents opencode',
+        },
+      ],
+    }),
+  );
   await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Agents', exact: true }).click();
+  const agentRow = page.locator('.rs-agent-row').filter({ hasText: 'Claude Code' });
+  const command = page.getByText('rigshelf connection --agents opencode', { exact: true });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(command).toBeVisible();
+  expect(
+    await command.evaluate(
+      (node) =>
+        node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(agentRow.getByText('Plugin files missing')).toBeVisible();
+  await expect(agentRow.getByText('rigshelf update')).toBeVisible();
+  await expect(agentRow.getByRole('button', { name: 'Connect Claude Code' })).toHaveCount(0);
+  repaired = true;
+  await page.getByRole('button', { name: 'Check again', exact: true }).click();
+  await expect(agentRow.getByText('Connected', { exact: true })).toBeVisible();
+  await expect(agentRow.getByText('rigshelf update')).toHaveCount(0);
+  await page.getByRole('button', { name: 'AI providers', exact: true }).click();
   await page.getByLabel('Review provider', { exact: true }).click();
-  await page.getByRole('option', { name: 'claude · direct drafts', exact: true }).click();
-  await expect(page.getByLabel('Model', { exact: true })).toHaveText('Haiku · quick drafts');
+  await page.getByRole('option', { name: 'Claude Code · direct drafts', exact: true }).click();
+  await expect(page.getByLabel('Drafting model', { exact: true })).toHaveText(
+    'Haiku · quick drafts',
+  );
   await page.getByLabel('Review provider', { exact: true }).click();
-  await page.getByRole('option', { name: 'codex · direct drafts', exact: true }).click();
-  await expect(page.getByLabel('Model', { exact: true })).toHaveText('GPT-6 Luna · quick drafts');
-  await page.getByLabel('Model', { exact: true }).click();
+  await page.getByRole('option', { name: 'Codex · direct drafts', exact: true }).click();
+  await expect(page.getByLabel('Drafting model', { exact: true })).toHaveText(
+    'GPT-6 Luna · quick drafts',
+  );
+  await page.getByLabel('Drafting model', { exact: true }).click();
   await page.getByRole('option', { name: 'Provider default', exact: true }).click();
-  await expect(page.getByLabel('Model', { exact: true })).toHaveText('Provider default');
+  await expect(page.getByLabel('Drafting model', { exact: true })).toHaveText('Provider default');
+  await page.getByRole('button', { name: 'Save drafting preferences', exact: true }).click();
+  await expect.poll(() => data.store.settings().aiRunner).toBe('codex');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   await page.locator('.ai-config-roots > summary').click();
   const custom = join(data.home, '.other-manager/claude-profile');
   await mkdir(custom, { recursive: true });
@@ -195,7 +245,7 @@ try {
   const fresh = await browser.newContext();
   const freshPage = await fresh.newPage();
   await freshPage.goto(server.accessUrl);
-  await navigateTo(freshPage, 'Library');
+  await navigateTo(freshPage, 'Sources');
   await freshPage
     .locator('.page-header')
     .getByRole('button', { name: 'Add to library', exact: true })

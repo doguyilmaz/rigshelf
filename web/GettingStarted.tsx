@@ -15,26 +15,26 @@ export function rememberOnboarding(): void {
 
 const steps = [
   {
-    title: 'Discover your existing tools',
-    text: 'Open Library and scan your configured project folders. Known AI files are inspected even when gitignored. Scanning imports Skills and MCP definitions into the private library; it never activates them or edits their originals.',
+    title: 'Find what you already have',
+    text: 'Scan this machine. Rigshelf reads the Skills, MCP servers, Plugins and agent files in your projects and agent folders and lists them in Library. Scanning only reads; it never changes or turns anything on.',
     action: 'Open Library',
     page: 'library',
   },
   {
-    title: 'Choose a focused project kit',
-    text: 'Choose a known project or use Browse to inspect its folder automatically. For a typed path, choose Build my kit. Review the suggested kit, add what you need from Library and check the selected Agents. Requirements and presets are optional; no project files are written during inspection.',
+    title: 'Pick a kit for a project',
+    text: 'Choose a project folder. Rigshelf looks at what the project is built with and suggests a kit: the Skills and MCP servers that fit it. Untick what you do not want and add anything else from Library.',
     action: 'Set up my project',
     page: 'setup',
   },
   {
-    title: 'Inspect the files before applying',
-    text: 'Review setup creates a plan without writing project files. Open the file changes, read compatibility notes and resolve conflicts. Existing authored guidance stays protected. Apply is a separate action after this review.',
+    title: 'Review the changes, then apply',
+    text: 'Review setup shows every file that would be written, before anything is written. Files you wrote yourself are kept. Nothing reaches the project until you choose Apply.',
     action: 'Set up my project',
     page: 'setup',
   },
   {
-    title: 'Verify, update and recover',
-    text: 'After applying, open your agent session and verify the kit. Keep dependency automation off until you approve both the project and exact snapshots. Activity keeps setup plans and rollback actions. Settings lets you download previous inventory checkpoints; those do not grant setup permission.',
+    title: 'Update or undo later',
+    text: 'Inbox shows when an installed item has a newer version and what would change. Activity keeps every setup, with Roll back for when you want the previous state.',
     action: 'Open Activity',
     page: 'activity',
   },
@@ -55,12 +55,12 @@ export function GettingStarted({
   return (
     <Modal
       title={t('Getting started')}
-      subtitle={t('Learn the workflow at your own pace. You can reopen this guide any time.')}
+      subtitle={t('Four steps from a scan to a project that is set up. Reopen this any time.')}
       onClose={onClose}
       wide
     >
       <fieldset className="learning-mode">
-        <legend>{t('Learning mode')}</legend>
+        <legend className="sr-only">{t('Guide or example')}</legend>
         <div className="tabs compact">
           <button
             type="button"
@@ -68,7 +68,7 @@ export function GettingStarted({
             aria-pressed={mode === 'guide'}
             onClick={() => setMode('guide')}
           >
-            {t('Workflow guide')}
+            {t('The four steps')}
           </button>
           <button
             type="button"
@@ -104,9 +104,7 @@ export function GettingStarted({
               <h2>{t(current.title)}</h2>
               <p>{t(current.text)}</p>
               <Notice>
-                {t(
-                  'Stored in Library does not mean active in a project or loaded into an agent session.',
-                )}
+                {t('An item in Library is only saved. Your agents use it once it is in a project.')}
               </Notice>
               <div className="button-row">
                 <Button

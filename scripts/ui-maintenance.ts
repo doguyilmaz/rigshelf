@@ -7,6 +7,7 @@ import { scan } from '../src/core/scanner';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const guide = '# Team instructions\n\nPreserve these bytes.\n';
@@ -48,12 +49,11 @@ async function audit(name: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  await navigateTo(page, 'Projects');
   await page.getByRole('button', { name: 'Inspect project', exact: true }).click();
   let detail = page.getByRole('dialog', { name: 'project', exact: true });
-  await detail.getByRole('button', { name: 'Project setup', exact: true }).click();
   await expect(
-    detail.getByRole('button', { name: 'Prepare this project', exact: true }),
+    detail.getByRole('button', { name: 'Set up this project', exact: true }),
   ).toBeVisible();
   await expect(detail.getByLabel('Stack tags', { exact: true })).not.toBeVisible();
   await detail.getByRole('button', { name: 'Check for tools', exact: true }).click();
@@ -72,7 +72,7 @@ try {
   detail = page.getByRole('dialog', { name: 'Beacon API', exact: true });
   await expect(detail).toBeVisible();
   await detail.getByLabel('Stack tags', { exact: true }).fill('backend, hono, temporary-unsaved');
-  await detail.getByRole('button', { name: 'Prepare this project', exact: true }).click();
+  await detail.getByRole('button', { name: 'Set up this project', exact: true }).click();
   await page.getByRole('button', { name: 'Continue editing', exact: true }).click();
   await expect(detail.getByLabel('Stack tags', { exact: true })).toHaveValue(
     'backend, hono, temporary-unsaved',
@@ -82,14 +82,14 @@ try {
     await audit(`project-${width}`);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await detail.getByRole('button', { name: 'Prepare this project', exact: true }).click();
+  await detail.getByRole('button', { name: 'Set up this project', exact: true }).click();
   await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await expect(page.locator('.detection-result strong')).toHaveText('Beacon API');
   await expect(page.getByRole('button', { name: 'Discard changes', exact: true })).toHaveCount(0);
   checks.push(
     'Saved classification updates the open project title. Canceling navigation retains edits; explicit discard reaches the selected project kit with no duplicate prompt.',
   );
-  await page.getByRole('button', { name: 'Activity', exact: true }).click();
+  await navigateTo(page, 'Activity');
   const suggestions = page.getByRole('region', { name: 'Project suggestions', exact: true });
   await expect(suggestions).toContainText('better-auth');
   await expect(

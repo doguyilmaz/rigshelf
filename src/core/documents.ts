@@ -26,7 +26,9 @@ async function document(store: Store, raw: unknown) {
         ...(project.aiFileLocations || []),
         ...(store.get<AiFileInventory>('global-ai-inventory', 'main')?.files || []),
       ].find((file) => file.id === input.documentId)
-    : undefined;
+    : [...(project.documentLocations || []), ...(project.aiFileLocations || [])].find(
+        (file) => file.scope === 'project' && file.path === input.path,
+      );
   if (input.documentId && !location)
     throw new Error('Document is not part of this project inventory');
   if (!location && !project.documents.includes(input.path!))
@@ -73,17 +75,19 @@ export async function projectDocument(store: Store, raw: unknown) {
     note: 'Loaded on request. No session history is collected.',
   };
 }
+const DocumentPlanSchema = DocumentSchema.extend({
+  content: z
+    .string()
+    .max(MAX_TEXT_BYTES)
+    .refine(
+      (content) => Buffer.byteLength(content, 'utf8') <= MAX_TEXT_BYTES,
+      'Document exceeds the UTF-8 byte limit.',
+    ),
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export type DocumentPlanInput = z.input<typeof DocumentPlanSchema>;
 export async function documentPlan(store: Store, raw: unknown) {
-  const input = DocumentSchema.extend({
-    content: z
-      .string()
-      .max(MAX_TEXT_BYTES)
-      .refine(
-        (content) => Buffer.byteLength(content, 'utf8') <= MAX_TEXT_BYTES,
-        'Document exceeds the UTF-8 byte limit.',
-      ),
-    digest: z.string().regex(/^[a-f0-9]{64}$/),
-  }).parse(raw);
+  const input = DocumentPlanSchema.parse(raw);
   const value = await document(store, input);
   if (value.readOnly)
     throw new Error(
@@ -128,3 +132,6 @@ export async function documentPlan(store: Store, raw: unknown) {
   store.event('document.planned', `${value.project.name}: ${value.path}`);
   return planView(plan);
 }
+
+export type ProjectDocumentInput = z.input<typeof DocumentSchema>;
+export type ProjectDocumentView = Awaited<ReturnType<typeof projectDocument>>;

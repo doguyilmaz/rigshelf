@@ -197,6 +197,9 @@ presets.push(
 
 export function seed(store: Store): void {
   if (store.get('meta', 'seed-v1')) return;
-  for (const preset of presets) store.put('preset', preset);
-  store.put('meta', { id: 'seed-v1', name: slug('version one') });
+  store.transaction(() => {
+    if (store.get('meta', 'seed-v1')) return;
+    for (const preset of presets) if (!store.get('preset', preset.id)) store.put('preset', preset);
+    store.put('meta', { id: 'seed-v1', name: slug('version one') });
+  });
 }

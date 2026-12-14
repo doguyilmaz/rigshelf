@@ -14,7 +14,7 @@ interface Baseline {
 }
 const MAX_BASELINE_BYTES = 128 * 1024 * 1024;
 export function captureInventoryBaseline(store: Store): string {
-  return store.db.transaction(() => {
+  return store.transaction(() => {
     const projects = store.projects();
     const installations = store.installations();
     const content = Buffer.from(
@@ -37,15 +37,20 @@ export function captureInventoryBaseline(store: Store): string {
     };
     store.put('scan-baseline', baseline);
     return baseline.id;
-  })();
+  });
 }
 
 export function inventoryHistory(store: Store) {
-  return store.db
-    .query(
-      "SELECT id, json_extract(data,'$.createdAt') AS createdAt, json_extract(data,'$.projects') AS projects, json_extract(data,'$.installations') AS installations FROM records WHERE type='scan-baseline' ORDER BY json_extract(data,'$.createdAt') DESC LIMIT 50",
-    )
-    .all();
+  return store
+    .list<Baseline>('scan-baseline')
+    .map(({ id, createdAt, projects, installations }) => ({
+      id,
+      createdAt,
+      projects,
+      installations,
+    }))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .slice(0, 50);
 }
 
 export function readInventoryBaseline(store: Store, id: string): unknown {

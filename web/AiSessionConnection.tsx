@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
+import type { ConnectionSettings } from '../src/core/connection';
 import type { Provider } from '../src/core/model';
-import { api } from './api';
+import { call } from './app/client';
+import { ClientMark } from './ClientMark';
 import { Button, CopyButton } from './components';
 import { t } from './i18n';
 import { Select } from './Select';
@@ -14,11 +16,11 @@ export function AiSessionConnection({ initialProvider }: { initialProvider?: str
     { value: 'opencode', label: 'OpenCode' },
     { value: 'antigravity', label: 'Antigravity / agy' },
     { value: 'grok', label: 'Grok' },
-  ];
+  ].map((option) => ({ ...option, icon: <ClientMark id={option.value} size={16} /> }));
   const [provider, setProvider] = useState(
     options.some((item) => item.value === initialProvider) ? initialProvider! : 'codex',
   );
-  const [result, setResult] = useState<{ file: string; content: string; note: string }>();
+  const [result, setResult] = useState<ConnectionSettings>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function prepare() {
@@ -26,7 +28,7 @@ export function AiSessionConnection({ initialProvider }: { initialProvider?: str
     setError('');
     try {
       setResult(
-        await api('connection', 'POST', { provider: provider as Provider, writable: false }),
+        await call('POST /api/v2/connection', { provider: provider as Provider, writable: false }),
       );
     } catch (failure) {
       setError((failure as Error).message);
@@ -62,10 +64,12 @@ export function AiSessionConnection({ initialProvider }: { initialProvider?: str
       {error && <p role="alert">{error}</p>}
       {result && (
         <div>
-          <p>
-            {t('Merge into ')}
-            <code>{result.file}</code>
-          </p>
+          {result.file && (
+            <p>
+              {t('Merge into ')}
+              <code>{result.file}</code>
+            </p>
+          )}
           <pre className="content-preview">{result.content}</pre>
           <CopyButton text={result.content} />
           <p className="field-help">{result.note}</p>

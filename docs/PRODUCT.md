@@ -1,6 +1,6 @@
 # Product
 
-Rigshelf is a local workbench for setting up coding agents per project. Choose a project, review a small kit, choose the agents you use, inspect the file changes, apply.
+Rigshelf is a local library of every AI asset a developer uses, kept current and installed per project. Browse by purpose, review what changed, update in one click, ask the Assistant, and set projects up from kits.
 
 ## Promise
 
@@ -19,7 +19,7 @@ Rigshelf is a local workbench for setting up coding agents per project. Choose a
 
 ## Interaction
 
-The main navigation is Prepare, Projects and Library; Presets and Directives sit under Defaults. Setting up a project is the primary action. A workspace holds the daily choices; a separate dialog reviews the file plan before anything is written. Trust labels describe evidence, not quality. Backup is available but never leads the experience.
+The sidebar leads with Inbox, Library, Kits, Projects and Assistant; Set up a project, Directives, Sources and Activity follow; Settings sits at the bottom. On phones the five main pages move to a labelled tab bar at the bottom of the screen. Inbox shows new and changed assets, agent reports and available updates. Library groups every asset kind by purpose. Kits are the Presets, grouped the same way. Project setup still reviews the file plan in a separate dialog before anything is written. Trust labels describe evidence, not quality. Backup is available but never leads the experience.
 
 ## Architecture boundaries
 
@@ -27,7 +27,7 @@ The main navigation is Prepare, Projects and Library; Presets and Directives sit
 - The private catalog lives in the OS data directory, outside every agent's discovery folders.
 - Canonical records are independent of provider paths; adapters own output formats and report what they cannot express.
 - Skills are installed as files for the agent's own progressive discovery, not appended to directives.
-- Detection and recommendations are deterministic. AI helps prepare drafts through a runner you choose; it never saves or applies on its own.
+- Detection and recommendations are deterministic. AI proposes edits and new assets through a provider you choose; nothing is saved until you confirm.
 - Install recipes are data. Importing an item never runs its recipe.
 - Backup and machine sync are user-controlled. Hosted collaboration and a public marketplace are out of scope.
 

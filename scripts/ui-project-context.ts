@@ -8,6 +8,7 @@ import { reviseSkill } from '../src/core/skill-revisions';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const other = join(data.root, 'other-project');
@@ -51,6 +52,7 @@ async function audit(name: string) {
 }
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   await page
     .locator('.setup-known-projects button')
     .filter({ has: page.getByText('project', { exact: true }) })
@@ -59,13 +61,13 @@ try {
   await expect(page.getByLabel('What are you making?', { exact: true })).toHaveValue(
     'Keep this reviewed brief.',
   );
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   const banner = page.getByRole('complementary', { name: 'Current project kit', exact: true });
   await expect(banner).toContainText('Choosing tools for project');
   await page.getByLabel('Search library', { exact: true }).fill('focused-guide');
   await page.getByRole('button', { name: 'Open focused-guide', exact: true }).click();
   let detail = page.getByRole('dialog', { name: 'focused-guide', exact: true });
-  await expect(detail.getByLabel('Snapshot version', { exact: true })).toContainText(
+  await expect(detail.getByLabel('Version', { exact: true })).toContainText(
     newer.digest.slice(0, 10),
   );
   await detail.getByRole('button', { name: 'Add to project kit', exact: true }).click();
@@ -82,10 +84,11 @@ try {
   checks.push(
     'Library shows the current kit and adds the exact inspected Snapshot version back to that draft, preserving its brief and leaving applied files untouched.',
   );
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await page.getByLabel('Search library', { exact: true }).fill('api-review');
   await page.getByRole('button', { name: 'Open api-review', exact: true }).click();
   detail = page.getByRole('dialog', { name: 'api-review', exact: true });
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
   await detail.getByLabel('Tags', { exact: true }).fill('backend, unsaved-note');
   await detail.getByRole('button', { name: 'Add to project kit', exact: true }).click();
   await page.getByRole('button', { name: 'Continue editing', exact: true }).click();
@@ -119,7 +122,7 @@ try {
   await page.locator('.setup-known-projects button').filter({ hasText: 'other-project' }).click();
   await expect(page.locator('.detection-result strong')).toHaveText('other-project');
   await expect(page.locator('.workspace-kit .kit-entry.selected')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect(banner).toContainText('Choosing tools for other-project');
   await page.getByLabel('Search library', { exact: true }).fill('focused-guide');
   await page.getByRole('button', { name: 'Open focused-guide', exact: true }).click();
@@ -127,11 +130,35 @@ try {
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await banner.getByRole('button', { name: 'Return to project kit', exact: true }).click();
   await expect(page.locator('.workspace-kit .kit-entry.selected')).toHaveCount(0);
+  await navigateTo(page, 'Inbox');
+  await expect(banner).toContainText('Choosing tools for other-project');
+  await navigateTo(page, 'Library');
+  await expect(banner).toContainText('Choosing tools for other-project');
+  await audit('library-kit-banner-320');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page
+    .getByRole('button', { name: 'Add api-review to the other-project kit', exact: true })
+    .click();
+  await expect(page.locator('.detection-result strong')).toHaveText('other-project');
+  await expect(page.locator('.workspace-kit .kit-entry.selected')).toHaveCount(1);
+  await navigateTo(page, 'Library');
+  await page
+    .locator('.rs-asset-item')
+    .filter({ hasText: 'focused-guide' })
+    .locator('.rs-asset')
+    .click();
+  await page
+    .getByRole('button', { name: 'Add focused-guide to the other-project kit', exact: true })
+    .first()
+    .click();
+  await expect(page.locator('.detection-result strong')).toHaveText('other-project');
+  await expect(page.locator('.workspace-kit .kit-entry.selected')).toHaveCount(2);
   expect(data.store.list('approval')).toEqual([]);
   expect(data.store.list('trust')).toEqual([]);
   expect(await Bun.file(join(other, '.rigshelf/kit.json')).exists()).toBe(false);
   checks.push(
     'Switching project clears the draft context; consumed Library requests never replay into the next project, and context/navigation grants no ownership or automation permission.',
+    'Inbox and Library show the kit being chosen, and a Library row adds an item to that draft in one click.',
   );
   const denied = await context.newPage();
   await denied.addInitScript(() => {
@@ -143,6 +170,7 @@ try {
     };
   });
   await denied.goto(server.accessUrl);
+  await navigateTo(denied, 'Set up a project');
   await denied
     .locator('.setup-known-projects button')
     .filter({ has: denied.getByText('project', { exact: true }) })

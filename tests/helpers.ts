@@ -1,5 +1,13 @@
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import {
+  removePreset,
+  removeRule,
+  savePreset,
+  saveRule,
+  updatePreset,
+  updateRule,
+} from '../src/core/definitions';
 import { createCustomSkill } from '../src/core/ingest';
 import type { Rule } from '../src/core/model';
 import { seed } from '../src/core/seeds';
@@ -56,3 +64,31 @@ export function sampleRule(store: Store, id = 'shared-guidance'): Rule {
   store.put('rule', rule);
   return rule;
 }
+
+/** Backdates an entry so update ordering can be tested without waiting. */
+export function setUpdatedAt(store: Store, id: string, at: string): void {
+  const entry = store.entry(id);
+  if (!entry) throw new Error(`Missing entry ${id}`);
+  store.saveEntry({ ...entry, updatedAt: at });
+}
+
+/** A port the OS just reported free, for servers whose port must be known up front. */
+export function freePort(): number {
+  const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } });
+  const { port } = probe;
+  probe.stop(true);
+  return port;
+}
+
+/** The definition operations the HTTP API exposes, as promises so tests can assert rejections. */
+export const definitions = {
+  createPreset: async (store: Store, value: unknown) =>
+    savePreset(store, value, { createOnly: true }),
+  putPreset: async (store: Store, value: unknown) => savePreset(store, value),
+  updatePreset: async (store: Store, id: string, input: unknown) => updatePreset(store, id, input),
+  removePreset: async (store: Store, id: string, input?: unknown) => removePreset(store, id, input),
+  createRule: async (store: Store, value: unknown) => saveRule(store, value, { createOnly: true }),
+  putRule: async (store: Store, value: unknown) => saveRule(store, value),
+  updateRule: async (store: Store, id: string, input: unknown) => updateRule(store, id, input),
+  removeRule: async (store: Store, id: string, input?: unknown) => removeRule(store, id, input),
+};

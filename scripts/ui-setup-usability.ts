@@ -2,13 +2,14 @@ import { mkdir, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, expect } from '@playwright/test';
+import { createMcpEntry } from '../src/core/entries';
 import type { Project } from '../src/core/model';
 import { scan } from '../src/core/scanner';
-import { route } from '../src/core/service';
 import { reviseSkill } from '../src/core/skill-revisions';
 import { startServer } from '../src/server';
 import { fixture, sampleRule, sampleSkill } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 await Bun.write(join(data.project, 'package.json'), '{"dependencies":{"expo":"56"}}');
@@ -27,7 +28,7 @@ for (let index = 0; index < 85; index++)
 const manual = sampleSkill(data.store, 'zebra-android-review');
 manual.tags = ['android', 'kotlin'];
 data.store.saveEntry(manual);
-await route(data.store, 'POST', 'mcp', {
+createMcpEntry(data.store, {
   name: 'android-device-tools',
   tags: ['android'],
   mcp: { transport: 'stdio', command: 'fictional-device-mcp' },
@@ -48,7 +49,7 @@ const checks: string[] = [];
 const planRequests: Record<string, unknown>[] = [];
 page.on('pageerror', (error) => errors.push(error.message));
 page.on('request', (request) => {
-  if (new URL(request.url()).pathname === '/api/plans' && request.method() === 'POST')
+  if (new URL(request.url()).pathname === '/api/v2/plans' && request.method() === 'POST')
     planRequests.push(request.postDataJSON());
 });
 async function audit(name: string) {
@@ -61,10 +62,23 @@ async function audit(name: string) {
   await page.screenshot({ path: join(directory, `${name}.png`), fullPage: true });
 }
 const kit = page.locator('.workspace-kit');
+// Keep the current setup in memory while refreshing fixture state without a machine scan.
+await page.route('**/api/v2/scan', (route) => route.fulfill({ json: { ok: true } }));
+async function refreshSetup() {
+  await navigateTo(page, 'Sources');
+  const refreshed = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/state/workspace' && response.ok(),
+  );
+  await page.getByRole('button', { name: 'Scan this machine', exact: true }).click();
+  await refreshed;
+  await expect(page.getByRole('button', { name: 'Scan this machine', exact: true })).toBeEnabled();
+  await navigateTo(page, 'Set up a project');
+}
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
-  await expect(page.getByLabel('Starting preset', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Kit', { exact: true })).toHaveCount(0);
   await expect(page.locator('.agent-choice')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toHaveCount(0);
   await audit('first-screen');
@@ -92,8 +106,8 @@ try {
     'true',
   );
   await page.getByLabel('What are you making?', { exact: false }).fill('A focused Expo companion');
-  await page.getByLabel('Starting preset', { exact: true }).click();
-  await page.getByLabel('Search starting preset', { exact: true }).fill('Expo');
+  await page.getByLabel('Kit', { exact: true }).click();
+  await page.getByLabel('Search kit', { exact: true }).fill('Expo');
   await page.getByRole('option', { name: 'Expo + React Native', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Kiro', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -142,11 +156,10 @@ try {
 
   // Refresh the private fixture catalog as a new source revision would; keep the user pin.
   const latest = reviseSkill(data.store, manual.id, { body: 'A newer fixture snapshot.' });
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect(page.getByRole('button', { name: 'Discard changes', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
-  await page.getByRole('button', { name: 'Set up a project', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await refreshSetup();
   await expect(page.getByLabel('Project directory', { exact: true })).toHaveValue(data.project);
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeEnabled();
   await expect(
@@ -159,9 +172,7 @@ try {
   await expect(page.getByLabel('What are you making?', { exact: false })).toHaveValue(
     'A focused Expo companion',
   );
-  await expect(page.getByLabel('Starting preset', { exact: true })).toHaveText(
-    'Expo + React Native',
-  );
+  await expect(page.getByLabel('Kit', { exact: true })).toHaveText('Expo + React Native');
   await page
     .getByLabel('What are you making?', { exact: false })
     .fill('Expo with Kotlin and zebra-android-review');
@@ -173,11 +184,15 @@ try {
   expect(planRequests.at(-1)?.entryIds).toContain(manual.id);
   expect(planRequests.at(-1)?.entryIds).not.toContain(latest.id);
   expect(planRequests.at(-1)?.providers).toContain('kiro');
+  const totals = review.getByRole('list', { name: 'Files per agent', exact: true });
+  await expect(totals).toContainText('Kiro');
+  await review.screenshot({ path: resolve('.local/qa/setup-usability/agent-totals.png') });
   await review.getByRole('button', { name: 'Close dialog', exact: true }).click();
   checks.push(
     'Navigating Library/Settings retains path, requirements, preset, Agents and the exact manually selected snapshot after catalog refresh.',
   );
 
+  await page.getByText('Choose another', { exact: true }).click();
   const snapshots = page.getByLabel('Snapshot for zebra-android-review', { exact: true });
   await snapshots.click();
   await page
@@ -192,6 +207,10 @@ try {
   expect(planRequests.at(-1)?.entryIds).toContain(latest.id);
   expect(planRequests.at(-1)?.entryIds).not.toContain(manual.id);
   await review.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(page.locator('.kit-snapshot-choice > summary')).toContainText(
+    'Newest version, saved',
+  );
+  await page.getByText('Choose another', { exact: true }).click();
   await snapshots.click();
   await page
     .getByRole('option')
@@ -207,7 +226,7 @@ try {
   });
   let planFetched = false;
   let planReleased = false;
-  await page.route('**/api/plans', async (request) => {
+  await page.route('**/api/v2/plans', async (request) => {
     const response = await request.fetch();
     planFetched = true;
     await planGate;
@@ -223,12 +242,12 @@ try {
   await expect.poll(() => planReleased).toBe(true);
   await expect(page.getByRole('dialog', { name: 'Review your setup', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeDisabled();
-  await page.unroute('**/api/plans');
+  await page.unroute('**/api/v2/plans');
   await page.getByRole('button', { name: 'Update kit', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeEnabled();
   const rule = sampleRule(data.store);
   data.store.put('rule', { ...rule, content: `${rule.content}\nA changed fixture directive.` });
-  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
+  await refreshSetup();
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Update kit', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeEnabled();
@@ -242,7 +261,7 @@ try {
     name: classified.name,
     stacks: classifiedStacks,
   });
-  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
+  await refreshSetup();
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Update kit', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Review setup', exact: true })).toBeEnabled();
@@ -256,7 +275,7 @@ try {
   await picker.getByRole('button', { name: 'Done', exact: true }).click();
   const unavailable = data.store.entries().find((entry) => entry.name === 'library-note-084')!;
   data.store.deleteEntry(unavailable.id);
-  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
+  await refreshSetup();
   await expect(
     page.getByRole('button', { name: 'Remove unavailable selections', exact: true }),
   ).toBeVisible();

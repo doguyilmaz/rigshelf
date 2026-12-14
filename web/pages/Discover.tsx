@@ -2,7 +2,8 @@ import { Plus, Search } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import type { Discovery } from '../../src/core/discovery';
 import type { Source } from '../../src/core/model';
-import { api, formatDate } from '../api';
+import { formatDate } from '../api';
+import { call } from '../app/client';
 import { Badge, Button, ExternalLink, Modal, Notice, SearchBox, Spinner } from '../components';
 import { t } from '../i18n';
 import type { PageProps } from '../main';
@@ -21,7 +22,7 @@ export function Discover({
     event.preventDefault();
     setBusy(true);
     try {
-      setResult(await api<Discovery>('discover', 'POST', { query }));
+      setResult(await call('POST /api/v2/discover', { query }));
       await refresh();
     } catch (error) {
       notify((error as Error).message, true);
@@ -32,7 +33,7 @@ export function Discover({
   async function add(input: string): Promise<void> {
     setBusy(true);
     try {
-      const source = await api<Source>('sources', 'POST', { input });
+      const source = await call('POST /api/v2/sources', { input });
       await refresh();
       onSource(source);
     } catch (error) {

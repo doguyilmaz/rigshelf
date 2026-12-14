@@ -29,6 +29,9 @@ export function matchingPreset(project: Project): string {
   ];
   return choices.find(([stack]) => project.stacks.includes(stack))?.[1] || 'base';
 }
+export const PRESERVED_REASON = 'Preserved from this project’s existing kit';
+export const MISSING_PIN_PREFIX = 'Missing pinned capability: ';
+
 export interface Recommendation {
   entry: Omit<Entry, 'body'>;
   score: number;
@@ -166,7 +169,7 @@ function scoreEntry(entry: Omit<Entry, 'body'>, context: ScoreContext): RankedRe
     }
   if (context.existing.has(entry.id)) {
     score += 300;
-    reasons.unshift('Preserved from this project’s existing kit');
+    reasons.unshift(PRESERVED_REASON);
   }
   if (entry.findings.some((finding) => finding.level === 'block'))
     return {
@@ -203,7 +206,12 @@ export function recommend(
   const existing = new Set(
     store
       .installations()
-      .filter((location) => location.projectId === project.id)
+      .filter(
+        (location) =>
+          location.projectId === project.id &&
+          location.storage !== 'plugin-cache' &&
+          !location.plugin,
+      )
       .map((location) => location.entryId),
   );
   const selectors = [...new Set(chain.flatMap((preset) => preset.selectors))];
@@ -291,7 +299,7 @@ export function recommend(
     ),
     ...[...explicit.keys()]
       .filter((id) => !store.entry(id))
-      .map((id) => `Missing pinned capability: ${id}`),
+      .map((id) => `${MISSING_PIN_PREFIX}${id}`),
   ];
   return { presetId, recommendations, missing, warnings };
 }

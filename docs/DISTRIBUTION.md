@@ -6,23 +6,42 @@ Rigshelf is a local application: one engine provides the browser workbench, the 
 
 ```sh
 brew install doguyilmaz/tap/rigshelf
-rigshelf ui
+rigshelf
 ```
 
 Without installing: `bunx @doguyilmaz/rigshelf ui` (requires [Bun](https://bun.sh) 1.4.4 or newer).
 
 Prebuilt executables for macOS, Linux and Windows are attached to each [GitHub release](https://github.com/doguyilmaz/rigshelf/releases) with `checksums.txt`. The macOS binaries are signed and notarized.
 
-To use your Library from Claude Code or Codex, add the plugin; it connects the catalog MCP server and adds the integration Skill:
+## Connect your agents
+
+```sh
+rigshelf init
+```
+
+`init` connects each agent it finds through that agent's own CLI and asks before each one (`--yes` skips the questions, `--agents claude,codex` picks agents). Claude Code gets the plugin, which brings the MCP server and the integration Skill. Change reports require a plugin release with the PostToolUse hook. Codex, Kiro and Grok CLI get the MCP server. For OpenCode and Antigravity, `rigshelf connection --agents opencode` prints the settings to add.
+
+The Claude Code plugin by hand:
 
 ```sh
 claude plugin marketplace add doguyilmaz/rigshelf && claude plugin install rigshelf@rigshelf
-codex plugin marketplace add doguyilmaz/rigshelf && codex plugin add rigshelf@rigshelf
 ```
+
+## Update
+
+`rigshelf update` checks for a new release, then repairs the agent connections `init` made: it restores a removed one and refreshes the Claude Code plugin. If Claude Code still lists the plugin but required files are missing, Rigshelf checks the marketplace and the remaining files before asking Claude Code to rebuild the cache. It keeps the previous folder under `plugins/.rigshelf-repair-*` in the Claude Code configuration directory and prints its location. Review local differences manually.
+
+A standalone executable replaces itself after checking the download against the release's `checksums.txt` and running it once. Homebrew, package manager and `bunx` installs print the command to run instead.
+
+`rigshelf doctor` checks the version, the Library folder and each agent's connection. It prints JSON when piped or with `--json`. The `assets` count matches the default Library view, grouping copies and revisions and including discovered files. The `entries` count tracks individual active catalog entries.
+
+Rigshelf asks GitHub for the latest version number at most once a day and shows a reminder when you start it in a terminal. Nothing else is sent. `RIGSHELF_NO_UPDATE_CHECK=1` turns the check off.
 
 ## Run
 
-`rigshelf ui` opens the workbench on loopback at port 47471, or the next free port; `--port` fixes it. Ctrl-C stops the server after finishing running operations. There is no option to listen beyond loopback. Use the same executable with `mcp` for an agent connection ([MCP](MCP.md)).
+`rigshelf` starts the workbench and opens your default browser in a local interactive terminal. The private link remains available in the terminal. SSH sessions, CI, redirected output and headless Linux sessions skip browser launch. Use `rigshelf --no-open` or the existing `rigshelf ui` command to start only the server. For a remote machine, use [`rigshelf ui <ssh-alias>`](REMOTE.md).
+
+The server listens only on loopback. It starts at port 47471 and tries the next available port if needed. Use `rigshelf --port 47471` for a fixed port. Ctrl-C waits for active operations before shutting down. Use `rigshelf -v` or `--version` to print the version and `rigshelf -h` or `--help` to list commands. These options exit without opening the Library. Use [`rigshelf mcp`](MCP.md) for an agent connection.
 
 Data goes to `~/.local/share/rigshelf`; `RIGSHELF_DATA_DIR` selects another folder. Replacing the application does not move your data. Before changing machines, keep a [Library backup](BACKUP-SYNC.md) or use [machine sync](REMOTE.md).
 
@@ -42,7 +61,7 @@ An archive contains the public documents, the integration Skill, the production 
 ```sh
 shasum -a 256 -c rigshelf-<version>-portable.tar.gz.sha256   # sha256sum -c on Linux
 mkdir rigshelf && tar -xzf rigshelf-<version>-portable.tar.gz -C rigshelf
-./rigshelf/bin/rigshelf ui
+./rigshelf/bin/rigshelf
 ```
 
 Keep the extracted folder together and add its `bin` folder (portable) or the executable's folder (standalone) to your `PATH`. Standalone executables don't load `.env`, `bunfig.toml`, `tsconfig.json` or `package.json` from the working directory; pass credential references through the process environment.

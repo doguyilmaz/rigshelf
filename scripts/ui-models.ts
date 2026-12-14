@@ -6,6 +6,7 @@ import type { AiRequest } from '../src/core/ai-drafts';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const requests: AiRequest[] = [];
@@ -36,7 +37,7 @@ const errors: string[] = [];
 page.on('pageerror', (error) => errors.push(error.message));
 let lists = 0;
 let mode: 'empty' | 'ready' | 'offline' = 'empty';
-await page.route('**/api/ai/ollama-models', async (request) => {
+await page.route('**/api/v2/ai/ollama-models', async (request) => {
   lists++;
   if (mode === 'offline')
     return request.fulfill({
@@ -67,7 +68,7 @@ async function audit(name: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await page
     .locator('.page-header')
     .getByRole('button', { name: 'Add to library', exact: true })

@@ -148,47 +148,45 @@ export async function prepareBackupRestore(
 ): Promise<RestoreReview> {
   RestoreMode.parse(mode);
   const remote = await remoteBundle(store, id, digest, factory, signal);
-  return store.db
-    .transaction(() => {
-      const local = exportLibrary(store);
-      const incoming = { ...remote.bundle, excluded: remote.manifest.excluded };
-      const comparison = compareBackupRecords(
-        backupRecords(incoming),
-        backupRecords(local),
-        remote.manifest.excluded,
-      );
-      const changes = comparison.changes.filter(
-        (change) =>
-          change.action !== 'removed' &&
-          (change.action === 'added' ||
-            (mode === 'definitions' && (change.kind === 'preset' || change.kind === 'directive'))),
-      );
-      const counts = {
-        added: changes.filter((value) => value.action === 'added').length,
-        changed: changes.filter((value) => value.action === 'changed').length,
-        removed: 0,
-        unchanged: comparison.counts.unchanged,
-      };
-      const review: RestoreReview = {
-        id: crypto.randomUUID(),
-        destinationId: id,
-        configuration: remote.configuration,
-        manifestDigest: digest,
-        fingerprint: remote.manifest.fingerprint,
-        localFingerprint: backupFingerprint(local),
-        createdAt: now(),
-        expiresAt: new Date(Date.now() + 30 * 60000).toISOString(),
-        mode,
-        counts,
-        changes,
-        kept: backupRecords(local).length - counts.changed,
-        excluded: remote.manifest.excluded,
-        import: definitionPreview(store, remote.bundle, mode),
-      };
-      store.put('backup-restore-review', review);
-      return review;
-    })
-    .immediate();
+  return store.transaction(() => {
+    const local = exportLibrary(store);
+    const incoming = { ...remote.bundle, excluded: remote.manifest.excluded };
+    const comparison = compareBackupRecords(
+      backupRecords(incoming),
+      backupRecords(local),
+      remote.manifest.excluded,
+    );
+    const changes = comparison.changes.filter(
+      (change) =>
+        change.action !== 'removed' &&
+        (change.action === 'added' ||
+          (mode === 'definitions' && (change.kind === 'preset' || change.kind === 'directive'))),
+    );
+    const counts = {
+      added: changes.filter((value) => value.action === 'added').length,
+      changed: changes.filter((value) => value.action === 'changed').length,
+      removed: 0,
+      unchanged: comparison.counts.unchanged,
+    };
+    const review: RestoreReview = {
+      id: crypto.randomUUID(),
+      destinationId: id,
+      configuration: remote.configuration,
+      manifestDigest: digest,
+      fingerprint: remote.manifest.fingerprint,
+      localFingerprint: backupFingerprint(local),
+      createdAt: now(),
+      expiresAt: new Date(Date.now() + 30 * 60000).toISOString(),
+      mode,
+      counts,
+      changes,
+      kept: backupRecords(local).length - counts.changed,
+      excluded: remote.manifest.excluded,
+      import: definitionPreview(store, remote.bundle, mode),
+    };
+    store.put('backup-restore-review', review);
+    return review;
+  });
 }
 export function backupRestoreReview(store: Store, id: string): RestoreReview {
   const review = store.get<RestoreReview>('backup-restore-review', z.string().uuid().parse(id));
@@ -217,31 +215,29 @@ export async function restoreBackup(
   );
   if (remote.manifest.fingerprint !== review.fingerprint)
     throw new Error('The selected backup changed after review.');
-  return store.db
-    .transaction(() => {
-      if (
-        destinationFingerprint(backupDestination(store, review.destinationId)) !==
-        review.configuration
-      )
-        throw new Error('The backup destination changed after restore review.');
-      if (backupFingerprint(exportLibrary(store)) !== review.localFingerprint)
-        throw new Error('The local library changed after restore review. Review it again.');
-      const selected = selectedRestore(store, remote.bundle, review.mode);
-      if (review.mode === 'definitions') {
-        const preview = definitionPreview(store, remote.bundle, review.mode);
-        if (preview.conflicts.length)
-          throw new Error(
-            'This backup has conflicting immutable records. Reconcile them before restoring.',
-          );
-        for (const preset of selected.presets) store.remove('preset', preset.id);
-        for (const rule of selected.rules) store.remove('rule', rule.id);
-      }
-      const result = importLibrary(store, selected, true);
-      store.remove('backup-restore-review', id);
-      store.event('backup.restored', `${review.mode}: ${review.manifestDigest.slice(0, 12)}`);
-      return result;
-    })
-    .immediate();
+  return store.transaction(() => {
+    if (
+      destinationFingerprint(backupDestination(store, review.destinationId)) !==
+      review.configuration
+    )
+      throw new Error('The backup destination changed after restore review.');
+    if (backupFingerprint(exportLibrary(store)) !== review.localFingerprint)
+      throw new Error('The local library changed after restore review. Review it again.');
+    const selected = selectedRestore(store, remote.bundle, review.mode);
+    if (review.mode === 'definitions') {
+      const preview = definitionPreview(store, remote.bundle, review.mode);
+      if (preview.conflicts.length)
+        throw new Error(
+          'This backup has conflicting immutable records. Reconcile them before restoring.',
+        );
+      for (const preset of selected.presets) store.remove('preset', preset.id);
+      for (const rule of selected.rules) store.remove('rule', rule.id);
+    }
+    const result = importLibrary(store, selected, true);
+    store.remove('backup-restore-review', id);
+    store.event('backup.restored', `${review.mode}: ${review.manifestDigest.slice(0, 12)}`);
+    return result;
+  });
 }
 function recordText(
   bundle: ReturnType<typeof exportLibrary> | z.infer<typeof BackupSchema>,

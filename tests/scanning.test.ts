@@ -1,11 +1,12 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { mkdir, rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createMcpEntry, editEntry } from '../src/core/entries';
 import { importSkillDirectory, saveSkill } from '../src/core/ingest';
 import type { Source } from '../src/core/model';
 import { createPlan, executePlan } from '../src/core/planner';
 import { scan } from '../src/core/scanner';
-import { route } from '../src/core/service';
+import { editSource } from '../src/core/source-library';
 import { Store } from '../src/core/store';
 import { fixture, sampleSkill } from './helpers';
 
@@ -19,32 +20,33 @@ afterEach(async () => {
   mock.restore();
   for (const cleanup of cleanups.splice(0)) await cleanup();
 });
-test('a re-import cannot overwrite authored metadata committed by a concurrent catalog connection', async () => {
+test('a concurrent catalog connection cannot write while a re-import holds the library', async () => {
   const data = await setup();
   const original = sampleSkill(data.store, 'shared-snapshot');
   const source = data.store.get<Source>('source', original.sourceId)!;
   const files = data.store.files(original.id);
   const other = new Store(data.store.directory);
+  other.busyTimeoutMs = 0;
   cleanups.unshift(async () => other.close());
   const readEntry = data.store.entry.bind(data.store);
-  let interleaved = false;
+  let blocked = false;
   spyOn(data.store, 'entry').mockImplementation((id) => {
     const result = readEntry(id);
-    if (!interleaved && id === original.id) {
-      interleaved = true;
+    if (!blocked && id === original.id) {
       const edited = other.entry(id)!;
-      other.saveEntry({ ...edited, tags: ['authored-classification'], archived: true });
+      try {
+        other.saveEntry({ ...edited, tags: ['authored-classification'], archived: true });
+      } catch (failure) {
+        blocked = failure instanceof Error && failure.message.includes('locked');
+      }
     }
     return result;
   });
-  expect(() =>
-    saveSkill(data.store, original.body, files, source, {
-      custom: true,
-      upstreamRef: 'new-receipt',
-    }),
-  ).toThrow();
-  expect(interleaved).toBe(true);
+  saveSkill(data.store, original.body, files, source, { custom: true, upstreamRef: 'new-receipt' });
+  expect(blocked).toBe(true);
   mock.restore();
+  const edited = other.entry(original.id)!;
+  other.saveEntry({ ...edited, tags: ['authored-classification'], archived: true });
   expect(other.entry(original.id)?.tags).toEqual(['authored-classification']);
   expect(other.entry(original.id)?.archived).toBe(true);
   expect(other.files(original.id)).toEqual(files);
@@ -118,7 +120,7 @@ test('rescanning six adapters retains canonical pins instead of importing conver
     '---\nname: portable-guide\ndescription: Use for focused project work.\nmodel: inherit\n---\n\nKeep the supporting context focused.\n',
   );
   const skill = await importSkillDirectory(store, source, home);
-  const mcp = (await route(store, 'POST', 'mcp', {
+  const mcp = createMcpEntry(store, {
     name: 'filtered-service',
     mcp: {
       transport: 'stdio',
@@ -128,7 +130,7 @@ test('rescanning six adapters retains canonical pins instead of importing conver
       headers: {},
       allowedTools: ['echo'],
     },
-  })) as { id: string };
+  });
   const plan = await createPlan(store, {
     projectPath: project,
     providers: ['claude', 'codex', 'kiro', 'opencode', 'antigravity', 'grok'],
@@ -179,11 +181,11 @@ test('rescans preserve archive visibility, custom tags and edited source relatio
   );
   await scan(store, { roots: [project], globals: false, home });
   const entry = store.entries()[0];
-  await route(store, 'PATCH', `entries/${entry.id}`, {
+  editEntry(store, entry.id, {
     tags: ['manually-reviewed'],
     archived: true,
   });
-  await route(store, 'PATCH', 'sources/local-mcp', {
+  editSource(store, 'local-mcp', {
     name: 'My server definitions',
     url: '',
     recipe: '',

@@ -2,15 +2,16 @@ import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, expect, type Page } from '@playwright/test';
-import { route } from '../src/core/service';
+import { addSource } from '../src/core/source-library';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const skill = sampleSkill(data.store, 'focused-mobile-guide');
 for (let index = 0; index < 55; index++)
-  await route(data.store, 'POST', 'sources', {
+  await addSource(data.store, {
     input: `https://github.com/example-team/collection-${index}`,
     research: false,
   });
@@ -50,6 +51,7 @@ async function assertCompactPopup(page: Page, state: string): Promise<void> {
 }
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
   const path = page.getByLabel('Project directory', { exact: true });
   await path.fill('~/Projects/a-new-project');
@@ -60,7 +62,7 @@ try {
   await path.press('Escape');
   await page.getByRole('button', { name: 'Build my kit', exact: true }).click();
   await page.locator('.detection-result strong').waitFor();
-  await expect(page.getByLabel('Starting preset', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Kit', { exact: true })).toBeVisible();
   for (const width of [1440, 1280, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const gap = await page.locator('.workspace-preset').evaluate((fields) => {
@@ -78,9 +80,9 @@ try {
     'The project workspace and Preset control retain compact spacing at six viewport widths.',
   );
   await page.setViewportSize({ width: 1280, height: 800 });
-  const preset = page.getByLabel('Starting preset', { exact: true });
+  const preset = page.getByLabel('Kit', { exact: true });
   await preset.click();
-  const presetSearch = page.getByLabel('Search starting preset', { exact: true });
+  const presetSearch = page.getByLabel('Search kit', { exact: true });
   await presetSearch.fill('hono');
   await expect(page.getByRole('option', { name: 'Bun + Hono', exact: true })).toBeVisible();
   await assertCompactPopup(page, 'preset search');
@@ -89,7 +91,7 @@ try {
   await expect(preset).toHaveText('Bun + Hono');
   checks.push('Searchable presets support filtering, arrow-key selection and Enter confirmation.');
 
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect(page.getByRole('button', { name: 'Discard changes', exact: true })).toHaveCount(0);
   await page.getByLabel('Platform & area', { exact: true }).click();
   await expect(page.locator('.select-option-count').first()).toHaveText('1');
@@ -107,9 +109,10 @@ try {
   );
   await page.locator('.entry-list-row').first().click();
   const dialog = page.getByRole('dialog').first();
-  const relationship = dialog.getByLabel('Source relationship', { exact: true });
+  await dialog.getByRole('button', { name: 'Details', exact: true }).click();
+  const relationship = dialog.getByLabel('Source', { exact: true });
   await relationship.click();
-  const search = page.getByLabel('Search source relationship', { exact: true });
+  const search = page.getByLabel('Search source', { exact: true });
   await search.fill('collection-5');
   await expect(
     page.getByRole('option', { name: 'example-team/collection-5', exact: true }),
@@ -118,7 +121,7 @@ try {
   await expect(dialog).toBeVisible();
   await expect(relationship).toBeFocused();
   await relationship.click();
-  await page.getByLabel('Search source relationship', { exact: true }).fill('not-a-real-source');
+  await page.getByLabel('Search source', { exact: true }).fill('not-a-real-source');
   await expect(page.getByText('No matching options.', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
@@ -172,7 +175,7 @@ try {
     'Long labels and open searchable popups fit six desktop/tablet/mobile widths with no Axe violations.',
   );
   await page.setViewportSize({ width: 1280, height: 600 });
-  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const settings = page.locator('.rs-sidebar').getByRole('link', { name: 'Settings', exact: true });
   const settingsBox = await settings.boundingBox();
   if (!settingsBox || settingsBox.y + settingsBox.height > 600)
     throw new Error('Sidebar settings escaped the short viewport.');
@@ -183,7 +186,7 @@ try {
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route('**/api/entries/*', async (request) => {
+  await page.route('**/api/v2/entries/*', async (request) => {
     await pending;
     await request.continue();
   });
@@ -209,7 +212,7 @@ try {
   await expect(editor).toHaveAttribute('inert', '');
   await expect(editor).toHaveCount(0);
   await expect(entry).toBeFocused();
-  await page.unroute('**/api/entries/*');
+  await page.unroute('**/api/v2/entries/*');
   checks.push(
     'Normal-motion dialogs retain their frame across delayed data and tabs, leave before unmounting, and restore focus.',
   );

@@ -9,6 +9,7 @@ const ConnectionSchema = z.object({
   writable: z.boolean().default(false),
   projectPath: z.string().max(4096).default(''),
 });
+export type ConnectionInput = z.input<typeof ConnectionSchema>;
 export async function connection(raw: unknown) {
   const input = ConnectionSchema.parse(raw);
   if (input.writable && !input.projectPath.trim())
@@ -27,3 +28,5 @@ export async function connection(raw: unknown) {
     note: spec.note,
   };
 }
+
+export type ConnectionSettings = Awaited<ReturnType<typeof connection>>;

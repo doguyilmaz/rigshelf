@@ -65,6 +65,7 @@ function SourceGroup({
   selected = [],
 }: Omit<SourceGroupsProps, 'groups' | 'filterKey'> & { group: LibrarySourceGroup }) {
   const [expanded, setExpanded] = useState(filtered || group.total === 1);
+  const [toggled, setToggled] = useState(false);
   const [page, setPage] = useState(0);
   const contentId = useId();
   const name = group.source?.name || t('Unknown source');
@@ -82,7 +83,10 @@ function SourceGroup({
           className="library-source-toggle"
           aria-expanded={expanded}
           aria-controls={contentId}
-          onClick={() => setExpanded(!expanded)}
+          onClick={() => {
+            setToggled(true);
+            setExpanded(!expanded);
+          }}
         >
           <ChevronRight className="source-chevron" size={16} aria-hidden="true" />
           <span className="source-group-name">
@@ -116,7 +120,12 @@ function SourceGroup({
           </button>
         )}
       </div>
-      <div id={contentId} hidden={!expanded} className="library-source-content">
+      <div
+        id={contentId}
+        hidden={!expanded}
+        data-revealed={toggled || undefined}
+        className="library-source-content"
+      >
         {expanded && (
           <>
             {renderItems(group.items.slice(visiblePage * PAGE_SIZE, (visiblePage + 1) * PAGE_SIZE))}

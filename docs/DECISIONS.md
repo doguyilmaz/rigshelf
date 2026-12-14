@@ -2,7 +2,7 @@
 
 ## One local engine
 
-Bun + TypeScript serves CLI, web API, and MCP. SQLite provides transactional catalog updates, indexes, and a versioned on-disk schema. React is compiled into static assets; there is no SSR server, hosted database, account service, or mandatory model call. A native Go/Rust binary could reduce runtime dependencies, but a second implementation would increase adapter drift and maintenance. Standalone packaging can reuse the same engine.
+Bun + TypeScript serves CLI, web API, and MCP. The private library is plain JSON and Markdown files with atomic writes, a cross-process lock and rollback, so it can be read, diffed, backed up or synced without a database. React is compiled into static assets; there is no SSR server, hosted database, account service, or mandatory model call. A native Go/Rust binary could reduce runtime dependencies, but a second implementation would increase adapter drift and maintenance. Standalone packaging can reuse the same engine.
 
 ## Library versus activation
 
@@ -18,7 +18,7 @@ Different harnesses use different MCP schemas, environment syntax, and invocatio
 
 ## Project writes are reviewable
 
-Plans retain exact preimages in the private database. Per-file writes use exclusive temporary files and atomic rename. A project lock serializes writes, and an operation journal supports recovery. Preconditions are checked both before the operation and before each write. Multi-file filesystem operations cannot be one database transaction; crash recovery must be explicit and documented.
+Plans retain exact preimages in the private library. Per-file writes use exclusive temporary files and atomic rename. A project lock serializes writes, and an operation journal supports recovery. Preconditions are checked both before the operation and before each write. Multi-file project operations cannot be one library transaction; crash recovery must be explicit and documented.
 
 ## Automation has a narrow job
 
@@ -40,4 +40,21 @@ Instruction and memory documents are bounded files, viewed only on request. Reus
 
 ## Open-source boundary
 
-Public source contains generic presets and the supplied public reference URLs. Local project names, paths, private GitHub metadata, imported skill content, scan output, database files, and QA artifacts stay ignored and private. No repository, domain, package, or registry has been published or registered during development.
+Public source contains generic presets and the supplied public reference URLs. Local project names, paths, private GitHub metadata, imported skill content, scan output, library files, and QA artifacts stay ignored and private. No repository, domain, package, or registry has been published or registered during development.
+
+## Redesign (2026-11)
+
+These replace earlier rules above:
+
+- Inbox and Library lead navigation; project setup is one action among others.
+- The library is plain JSON and Markdown files under `library/` with atomic writes, a cross-process lock and transaction rollback. An older `catalog.sqlite` is migrated once and kept.
+- The Assistant may edit assets and configs, but only through the same validated save and plan paths, shown before they land.
+- Updates can reach every installed copy in one action. Silent updates are opt-in, and locally edited copies always ask with a diff.
+- Updates, Skill installs, Plugin scaffolds and file edits write directly with atomic writes, link and root checks, and their own undo. Project setup still uses plans.
+- API keys may live in the OS keychain; environment references still work.
+- Agent CLIs run directly where they have a non-interactive mode, each in an empty private folder with tools denied.
+- Themed design tokens replace the neutral-only rule; neutral stays the default.
+- Services use Effect v4 behind `ManagedRuntime`, and API providers use Effect AI. The Vercel AI SDK and TanStack AI only call models and cannot track assets, so they would add a second runtime model for no gain.
+- Installed copies are tracked by content digest against the newest upstream Snapshot; `skills-lock.json` files count as installation evidence.
+- Plan review and update diffs use Effect `TextDiff`. A syntax-highlighting diff library grew the build about sevenfold for Markdown, JSON and TOML files that do not need it.
+- Catalog metadata is served whole with an ETag and gzip instead of paginated, because it serializes and parses in milliseconds.

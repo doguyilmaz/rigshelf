@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { Source } from './model';
+import { RecordIdSchema, type Source } from './model';
 import { recordPluginRecipe } from './recipes';
 import { hash, redact } from './safety';
 import type { Store } from './store';
@@ -18,6 +18,14 @@ const AddSourceSchema = z
     (value) => Boolean(value.url || value.input),
     'Provide a URL, repository, or installation command.',
   );
+export type SourceInput = z.input<typeof AddSourceSchema>;
+const EditSourceSchema = z.object({
+  name: z.string().trim().min(1).max(500),
+  url: z.string().max(4096),
+  recipe: z.string().max(4096),
+  notes: z.string().max(20000),
+});
+export type SourceEdit = z.input<typeof EditSourceSchema>;
 export function validateSourceUrl(value: string): void {
   if (!value) return;
   if (value.length > 4096) throw new Error('Source URL exceeds 4096 characters.');
@@ -115,14 +123,7 @@ export async function addSource(store: Store, raw: unknown): Promise<Source> {
 export function editSource(store: Store, id: string, raw: unknown): Source {
   const source = store.get<Source>('source', id);
   if (!source) throw new Error('Source not found');
-  const value = z
-    .object({
-      name: z.string().trim().min(1).max(500),
-      url: z.string().max(4096),
-      recipe: z.string().max(4096),
-      notes: z.string().max(20000),
-    })
-    .parse(raw);
+  const value = EditSourceSchema.parse(raw);
   validateSourceUrl(value.url);
   const changed = value.url !== source.url;
   if (changed && (source.previousUrls?.length || 0) >= 1000)
@@ -162,6 +163,26 @@ export function editSource(store: Store, id: string, raw: unknown): Source {
   if (changed) store.remove('source-index', id);
   store.event('source.edited', next.name);
   return next;
+}
+
+/** Library entries keep their source, so a source in use stays until they are reassigned. */
+export function removeSource(store: Store, id: string): { removed: true } {
+  RecordIdSchema.parse(id);
+  if (store.entries(true).some((entry) => entry.sourceId === id))
+    throw new Error('Reassign library entries before removing their source.');
+  store.remove('source', id);
+  return { removed: true };
+}
+
+export interface SourceIndex {
+  id: string;
+  ref: string;
+  skills: { path: string; name: string }[];
+  checkedAt: string;
+}
+
+export function sourceIndex(store: Store, id: string): SourceIndex | null {
+  return store.get<SourceIndex>('source-index', id) ?? null;
 }
 
 export function classifyResource(line: string): Source {

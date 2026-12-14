@@ -1,6 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { AiRequestSchema } from '../src/core/ai-drafts';
-import { route } from '../src/core/service';
 import { runAi } from '../src/platform/ai-runner';
 import { getOllamaModels } from '../src/platform/ollama-models';
 import { fixture } from './helpers';
@@ -48,16 +47,7 @@ test('local generation and document-review requests refuse redirects before forw
         signal: new AbortController().signal,
       }),
     ).rejects.toThrow();
-    data.store.put('settings', {
-      id: 'main',
-      ...data.store.settings(),
-      aiRunner: 'ollama',
-      ollamaModel: 'fixture',
-    });
-    await expect(
-      route(data.store, 'POST', 'ai-review', { text: 'Private fixture note.', task: 'rule' }),
-    ).rejects.toThrow();
-    expect(received).toBe(2);
+    expect(received).toBe(1);
     expect(forwarded).toBe(0);
     expect(data.store.list('ai-draft')).toEqual([]);
     expect(data.store.entries()).toEqual([]);
@@ -75,12 +65,9 @@ test('the shared model-list operation returns metadata without creating drafts, 
       requests++;
       return Response.json({ models: [{ name: 'local:latest', size: 123 }] });
     });
-    expect(await route(data.store, 'GET', 'ai/ollama-models', undefined)).toEqual([
+    expect(await getOllamaModels()).toEqual([
       { name: 'local:latest', sizeBytes: 123, isRemote: false },
     ]);
-    await expect(route(data.store, 'POST', 'ai/ollama-models', {})).rejects.toThrow(
-      'Unknown AI operation',
-    );
     expect(requests).toBe(1);
     for (const kind of ['ai-draft', 'plan', 'approval', 'trust'])
       expect(data.store.list(kind)).toEqual([]);

@@ -1,17 +1,21 @@
+import { useQuery } from '@tanstack/react-query';
+import { hunks, lines } from 'effect/TextDiff';
 import { Layers2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import type { Rule } from '../../src/core/model';
 import { AiAssist } from '../AiAssist';
-import { api, apiId } from '../api';
+import type { ShellProps } from '../app/CatalogPage';
+import { call } from '../app/client';
 import { Badge, Button, CopyButton, Empty, Notice, PageHeader, Spinner } from '../components';
+import { DiffHunks } from '../DiffHunks';
 import { definitionId } from '../definition-id';
 import { requestDiscard, useDraftGuard } from '../drafts';
 import { t } from '../i18n';
-import type { PageProps } from '../main';
+
 import { Select } from '../Select';
 import { useMountedRef } from '../useMountedRef';
 
-export function Directives(props: PageProps): ReactNode {
+export function Directives(props: ShellProps): ReactNode {
   const { state } = props;
   const [selected, setSelected] = useState<Rule | undefined>(state.rules[0]);
   const [newKey, setNewKey] = useState(0);
@@ -35,9 +39,10 @@ export function Directives(props: PageProps): ReactNode {
   return (
     <>
       <PageHeader
-        eyebrow={t('YOUR WAY OF WORKING')}
         title={t('Directives')}
-        description={t('Small, scoped instructions. In your voice, in the right projects.')}
+        description={t(
+          'Standing instructions for your agents. They are written into a project’s guidance files when you set it up.',
+        )}
         action={
           <Button onClick={create}>
             <Plus size={16} />
@@ -50,11 +55,11 @@ export function Directives(props: PageProps): ReactNode {
           <div className="scope-explainer">
             <Layers2 size={20} />
             <div>
-              <strong>{t('Scope, then specificity.')}</strong>
+              <strong>{t('Which ones a project gets')}</strong>
               <p>
-                {t('Global → domain → stack → project.')}
-                <br />
-                {t('Only matching guidance is generated.')}
+                {t(
+                  'Global ones go to every project. The rest go only to projects with a matching tag.',
+                )}
               </p>
             </div>
           </div>
@@ -113,7 +118,7 @@ export function RuleEditor({
   notify,
   onRemove,
   onDirtyChange,
-}: PageProps & {
+}: ShellProps & {
   rule: Rule;
   onRemove: () => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -123,6 +128,13 @@ export function RuleEditor({
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saved, setSaved] = useState(rule);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const previous = useQuery({
+    queryKey: ['rule-previous', saved.id],
+    enabled: Boolean(saved.id && historyOpen),
+    queryFn: ({ signal }) =>
+      call('GET /api/v2/rules/:id/previous', undefined, { params: { id: saved.id }, signal }),
+  });
   const [deleting, setDeleting] = useState(false);
   const [aiDirty, setAiDirty] = useState(false);
   const dirty = busy || aiDirty || JSON.stringify(value) !== JSON.stringify(saved);
@@ -167,11 +179,12 @@ export function RuleEditor({
         id: value.id || definitionId(value.name, state.rules),
       };
       const next = saved.id
-        ? await api<Rule>(`rules/${apiId(saved.id)}`, 'PATCH', {
-            value: definition,
-            expected: saved,
-          })
-        : await api<Rule>('rules', 'POST', definition);
+        ? await call(
+            'PATCH /api/v2/rules/:id',
+            { value: definition, expected: saved },
+            { params: { id: saved.id } },
+          )
+        : await call('POST /api/v2/rules', definition);
       setValue(next);
       setSaved(next);
       await refresh();
@@ -186,7 +199,11 @@ export function RuleEditor({
     setSaveError('');
     setBusy(true);
     try {
-      await api(`rules/${apiId(value.id)}`, 'DELETE', { expected: saved });
+      await call(
+        'POST /api/v2/rules/:id/remove',
+        { expected: saved },
+        { params: { id: value.id } },
+      );
       await refresh();
       if (mounted.current) onRemove();
     } catch (error) {
@@ -230,6 +247,7 @@ export function RuleEditor({
         <label>
           {t('Title')}
           <input
+            autoComplete="off"
             className="title-input"
             value={value.name}
             onChange={(event) => update('name', event.target.value)}
@@ -262,8 +280,9 @@ export function RuleEditor({
           </label>
           <label>
             {t('Priority ')}
-            <span>{t('Later values are more specific')}</span>
+            <span>{t('Lower numbers are written first')}</span>
             <input
+              autoComplete="off"
               type="number"
               min={0}
               max={1000}
@@ -296,6 +315,43 @@ export function RuleEditor({
               }));
           }}
         />
+        {saved.id && (
+          <details
+            open={historyOpen}
+            onToggle={(event) => setHistoryOpen(event.currentTarget.open)}
+          >
+            <summary>{t('Before the last Assistant edit')}</summary>
+            {historyOpen &&
+              (previous.isPending ? (
+                <Spinner />
+              ) : previous.isError ? (
+                <p role="alert">
+                  {previous.error.message}{' '}
+                  <Button onClick={() => void previous.refetch()}>{t('Try again')}</Button>
+                </p>
+              ) : previous.data.previous ? (
+                <>
+                  <DiffHunks
+                    hunks={hunks(
+                      lines(value.content, previous.data.previous.content, { maxEdits: 4000 }),
+                      { context: 3 },
+                    )}
+                  />
+                  <Button
+                    variant="secondary"
+                    disabled={
+                      previous.data.previous.content === value.content || previous.isFetching
+                    }
+                    onClick={() => update('content', previous.data.previous!.content)}
+                  >
+                    {t('Use previous text in draft')}
+                  </Button>
+                </>
+              ) : (
+                <p>{t('No Assistant edit to restore.')}</p>
+              ))}
+          </details>
+        )}
         <label htmlFor="directive-content">{t('Directive content')}</label>
         <textarea
           id="directive-content"
@@ -308,8 +364,9 @@ export function RuleEditor({
           required
         />
         <label>
-          {t('Origin / reason')}
+          {t('Why this exists')}
           <input
+            autoComplete="off"
             value={value.provenance}
             onChange={(event) => update('provenance', event.target.value)}
             placeholder={t('A user preference, a lesson, or an upstream source')}

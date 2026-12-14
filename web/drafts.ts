@@ -5,6 +5,10 @@ export interface DiscardRequest {
   labels: string[];
   proceed: () => void;
 }
+export function hasNavigationDrafts(): boolean {
+  for (const draft of drafts.values()) if (!draft.retainOnNavigate) return true;
+  return false;
+}
 export function requestDiscard(action: () => void, key?: string): void {
   const ids = [...drafts.keys()].filter((id) =>
     key === undefined ? !drafts.get(id)!.retainOnNavigate : id === key,

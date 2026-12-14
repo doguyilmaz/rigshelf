@@ -9,6 +9,7 @@ import { reviseSkill } from '../src/core/skill-revisions';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { assertDialogFits, assertSurfaceFits } from './layout-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 await Bun.write(join(data.project, 'package.json'), '{"dependencies":{"expo":"56"}}');
@@ -72,7 +73,7 @@ page.on('pageerror', (error) => errors.push(error.message));
 const collection = page.getByRole('region', { name: `Items from ${source.name}`, exact: true });
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect(page.getByRole('button', { name: 'By source', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -108,7 +109,7 @@ try {
   await expect(collection.locator('.source-group-count')).toHaveText('1 of 47 items');
   await collection.getByRole('button', { name: `Open ${original.name}`, exact: true }).click();
   let detail = page.getByRole('dialog', { name: original.name, exact: true });
-  await expect(detail.getByLabel('Snapshot version', { exact: true })).toBeVisible();
+  await expect(detail.getByLabel('Version', { exact: true })).toBeVisible();
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await page.getByLabel('Search library', { exact: true }).fill('my-custom-guide');
   await expect(
@@ -139,10 +140,11 @@ try {
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await collection.getByRole('button', { name: `Open ${original.name}`, exact: true }).click();
   detail = page.getByRole('dialog', { name: original.name, exact: true });
-  await detail.getByLabel('Source relationship', { exact: true }).click();
-  await page.getByLabel('Search source relationship', { exact: true }).fill('Custom skills');
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
+  await detail.getByLabel('Source', { exact: true }).click();
+  await page.getByLabel('Search source', { exact: true }).fill('Custom skills');
   await page.getByRole('option', { name: 'Custom skills', exact: true }).click();
-  await detail.getByRole('button', { name: 'Save relationships', exact: true }).click();
+  await detail.getByRole('button', { name: 'Save tags and source', exact: true }).click();
   await expect.poll(() => data.store.entry(revision.id)?.sourceId).toBe('custom');
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await expect(
@@ -169,7 +171,7 @@ try {
       );
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole('button', { name: 'Set up a project', exact: true }).click();
+  await navigateTo(page, 'Set up a project');
   await page.locator('.setup-known-projects button').click();
   await page.locator('.detection-result strong').waitFor();
   await page.getByRole('button', { name: 'Add from library', exact: true }).click();

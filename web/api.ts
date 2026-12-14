@@ -1,24 +1,15 @@
-import type {
-  Entry,
-  Installation,
-  Plan,
-  Preset,
-  Project,
-  Rule,
-  Settings,
-  Source,
-} from '../src/core/model';
+import type { Entry, Installation, Plan, Preset, Rule, Settings, Source } from '../src/core/model';
 import type { Adapter } from '../src/core/providers';
 import type { ScanProgress, ScanResult } from '../src/core/scanner';
+import type { ProjectSummary } from '../src/core/workbench-state';
 import { getLocale, t } from './i18n';
-
 export interface AppState {
   machine?: { remote: string };
   globalAiFiles?: import('../src/core/model').DocumentLocation[];
   globalAiWarnings?: string[];
   entries: Omit<Entry, 'body'>[];
   sources: Source[];
-  projects: Project[];
+  projects: ProjectSummary[];
   installations: Installation[];
   presets: Preset[];
   rules: Rule[];
@@ -67,6 +58,31 @@ export async function api<T>(
     );
   return data as T;
 }
+type CatalogState = Pick<AppState, 'entries' | 'installations'>;
+let catalogCache: { tag: string; value: CatalogState } | undefined;
+
+/** The large catalog part of the state; re-downloaded only when the server reports a change. */
+export async function catalogState(signal?: AbortSignal): Promise<CatalogState> {
+  const response = await fetch('/api/state/assets', {
+    signal,
+    headers: {
+      'x-rigshelf-token': accessToken(),
+      ...(catalogCache ? { 'if-none-match': catalogCache.tag } : {}),
+    },
+  });
+  if (response.status === 304 && catalogCache) return catalogCache.value;
+  const data: unknown = await response.json();
+  if (!response.ok)
+    throw new Error(
+      data && typeof data === 'object' && 'error' in data
+        ? String(data.error)
+        : `Request failed (${response.status})`,
+    );
+  const tag = response.headers.get('etag');
+  catalogCache = tag ? { tag, value: data as CatalogState } : undefined;
+  return data as CatalogState;
+}
+
 export function apiId(value: string): string {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)) throw new Error('Invalid record identifier.');
   return encodeURIComponent(value);
@@ -77,7 +93,7 @@ export function accessToken(): string {
   const incoming = parameters.get('access');
   if (incoming && /^[a-f0-9]{64}$/.test(incoming)) {
     sessionStorage.setItem('rigshelf-access', incoming);
-    history.replaceState(null, '', `${location.pathname}#setup`);
+    history.replaceState(null, '', `${location.pathname}#inbox`);
   }
   return sessionStorage.getItem('rigshelf-access') || '';
 }
@@ -90,5 +106,22 @@ export const formatDate = (date: string | undefined): string =>
         minute: '2-digit',
       })
     : t('Not checked');
+const BYTE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
+export function formatBytes(bytes: number): string {
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1000 && unit < BYTE_UNITS.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  return new Intl.NumberFormat(getLocale(), {
+    style: 'unit',
+    unit: BYTE_UNITS[unit],
+    unitDisplay: unit ? 'short' : 'long',
+    maximumFractionDigits: unit ? 1 : 0,
+  }).format(value);
+}
+export const formatDay = (date: string): string =>
+  new Date(date).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' });
 export const shortPath = (path: string): string =>
   path.replace(/^\/Users\/[^/]+|^\/home\/[^/]+/, '~');

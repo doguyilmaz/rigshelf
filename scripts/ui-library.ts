@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { chromium, expect } from '@playwright/test';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const add = (name: string, tags: string[]) => {
@@ -52,7 +53,7 @@ async function choose(label: string, option: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await page.getByRole('button', { name: 'All items', exact: true }).click();
   await expect(page.locator('.entry-list-row')).toHaveCount(40);
   await choose('Platform & area', 'Mobile');
@@ -75,8 +76,9 @@ try {
   ).toBeVisible();
   await choose('Saved views', 'Mobile authentication');
   await expect(page.locator('.entry-list-row')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await expect(page.locator('.entry-list-row')).toHaveCount(1);
   await page.reload();
   await expect(page.locator('.entry-list-row')).toHaveCount(1);
@@ -85,12 +87,14 @@ try {
   );
   await page.getByRole('button', { name: 'Open expo-login-guide', exact: true }).click();
   const detail = page.getByRole('dialog', { name: 'expo-login-guide', exact: true });
+  await detail.getByRole('button', { name: 'Details', exact: true }).click();
   await detail.locator('summary').filter({ hasText: 'Classification' }).click();
   await detail.getByLabel('Classification Platform & area', { exact: true }).click();
   await page.getByRole('button', { name: 'Clear selection', exact: true }).click();
   await page.getByRole('option', { name: 'Backend / API', exact: true }).click();
   await page.keyboard.press('Escape');
-  await detail.getByRole('button', { name: 'Save relationships', exact: true }).click();
+  await detail.getByRole('button', { name: 'Save tags and source', exact: true }).click();
+  await detail.getByRole('button', { name: 'Overview', exact: true }).click();
   await expect.poll(() => data.store.entry(expo.id)?.tags.includes('platform:backend')).toBe(true);
   const basePreset = data.store.get<{ id: string; entryIds: string[] }>('preset', 'base')!;
   data.store.put('preset', { ...basePreset, entryIds: [...basePreset.entryIds, backend.id] });
@@ -100,7 +104,7 @@ try {
   data.store.put('preset', { ...child, excludedIds: [...child.excludedIds, expo.id] });
   const pinnedInBase = () =>
     data.store.get<{ entryIds: string[] }>('preset', 'base')?.entryIds.includes(expo.id);
-  await detail.getByRole('button', { name: 'Add to every project', exact: true }).click();
+  await detail.getByRole('button', { name: 'Include in every setup', exact: true }).click();
   const fresh = await expect
     .poll(pinnedInBase, { timeout: 2000 })
     .toBe(true)
@@ -108,7 +112,7 @@ try {
     .catch(() => false);
   if (!fresh) {
     await expect(page.getByText(/This Preset changed or was removed/)).toBeVisible();
-    await detail.getByRole('button', { name: 'Add to every project', exact: true }).click();
+    await detail.getByRole('button', { name: 'Include in every setup', exact: true }).click();
   }
   await expect
     .poll(() =>
@@ -125,7 +129,7 @@ try {
   checks.push(
     'Adding to every project keeps a base Preset change made elsewhere instead of overwriting it.',
   );
-  await detail.getByRole('button', { name: 'Remove from every project', exact: true }).click();
+  await detail.getByRole('button', { name: 'Leave out of setups', exact: true }).click();
   await expect
     .poll(() =>
       data.store.get<{ entryIds: string[] }>('preset', 'base')?.entryIds.includes(expo.id),
@@ -182,7 +186,7 @@ try {
     const entry = data.store.entry(metadata.id)!;
     data.store.saveEntry({ ...entry, archived: true });
   }
-  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
+  await page.reload();
   await expect(
     page.getByRole('heading', { name: 'No items match these filters', exact: true }),
   ).toBeVisible();

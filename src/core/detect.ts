@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import { parse as parseToml } from '@iarna/toml';
 import { parse as parseYaml } from 'yaml';
 import { instructionNames } from './inventory-paths';
+import { readLocalBytes } from './local-files';
 import type { Project } from './model';
 import { hash, now, safeRelative } from './safety';
 
@@ -21,7 +22,11 @@ import { ignoredDirectories } from './inventory-paths';
 export async function exists(path: string): Promise<boolean> {
   return Bun.file(path).exists();
 }
-export async function readText(path: string, limit = 512 * 1024): Promise<string | undefined> {
+const MAX_MANIFEST_BYTES = 512 * 1024;
+export async function readText(
+  path: string,
+  limit = MAX_MANIFEST_BYTES,
+): Promise<string | undefined> {
   const file = Bun.file(path);
   if (!(await file.exists())) return;
   if (file.size > limit) throw new Error(`File exceeds ${limit} bytes: ${path}`);
@@ -43,6 +48,8 @@ const packageStacks: Record<string, string[]> = {
   nuxt: ['nuxt', 'vue', 'web'],
   svelte: ['svelte', 'web'],
   vite: ['web'],
+  electron: ['electron', 'desktop'],
+  '@tauri-apps/api': ['tauri', 'desktop'],
   hono: ['hono', 'backend'],
   express: ['backend'],
   fastify: ['backend'],
@@ -58,6 +65,37 @@ const packageStacks: Record<string, string[]> = {
 };
 function addStacks(facts: Facts, values: string[]): void {
   for (const value of values) facts.stacks.add(value);
+}
+
+async function readAppManifest(path: string, name: 'app.json' | 'pubspec.yaml', facts: Facts) {
+  try {
+    return (await readLocalBytes(join(path, name), MAX_MANIFEST_BYTES)).toString('utf8');
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT'))
+      facts.warnings.push(`Could not inspect ${name} as a regular project file.`);
+    return undefined;
+  }
+}
+
+async function applyExpoTargets(path: string, stacks: Set<string>, facts: Facts): Promise<void> {
+  const source = await readAppManifest(path, 'app.json', facts);
+  if (!source) return;
+  // The active targets of an executable config cannot be established from its static base.
+  if ((await readdir(path)).some((name) => /^app\.config\.[cm]?[jt]s$/.test(name))) return;
+  try {
+    const targets: unknown = JSON.parse(source)?.expo?.platforms;
+    if (
+      !Array.isArray(targets) ||
+      !targets.length ||
+      !targets.every((target) => ['ios', 'android', 'web'].includes(target))
+    )
+      return;
+    for (const os of ['ios', 'android']) if (!targets.includes(os)) stacks.delete(os);
+    if (!stacks.has('ios') && !stacks.has('android')) stacks.delete('mobile');
+    if (targets.includes('web')) stacks.add('web');
+  } catch {
+    facts.warnings.push('Could not parse Expo targets in app.json.');
+  }
 }
 
 async function readPackage(path: string, facts: Facts): Promise<string[]> {
@@ -76,6 +114,7 @@ async function readPackage(path: string, facts: Facts): Promise<string[]> {
     }
     if (await exists(join(path, 'tsconfig.json'))) localStacks.add('typescript');
     if (localStacks.has('react') && !localStacks.has('react-native')) localStacks.add('web');
+    if (localStacks.has('expo')) await applyExpoTargets(path, localStacks, facts);
     if ((await exists(join(path, 'bun.lock'))) || (await exists(join(path, 'bun.lockb'))))
       localStacks.add('bun');
     if (
@@ -190,6 +229,7 @@ async function readApple(path: string, names: string[], facts: Facts): Promise<v
 async function readNative(path: string, facts: Facts): Promise<void> {
   const names = await readdir(path).catch(() => [] as string[]);
   await readApple(path, names, facts);
+  if (names.includes('pubspec.yaml')) await readFlutter(path, facts);
   for (const relativePath of [
     'build.gradle.kts',
     'build.gradle',
@@ -212,6 +252,29 @@ async function readNative(path: string, facts: Facts): Promise<void> {
   if (await readUnity(path, facts)) return;
   if (names.some((name) => /\.(?:csproj|sln|fsproj)$/.test(name)))
     addStacks(facts, ['dotnet', 'backend']);
+}
+
+async function readFlutter(path: string, facts: Facts): Promise<void> {
+  const source = await readAppManifest(path, 'pubspec.yaml', facts);
+  if (!source) return;
+  try {
+    const manifest = parseYaml(source);
+    if (manifest?.dependencies?.flutter?.sdk !== 'flutter') return;
+  } catch {
+    facts.warnings.push('Could not parse pubspec.yaml.');
+    return;
+  }
+  addStacks(facts, ['dart', 'flutter']);
+  const targets: [string, string[]][] = [
+    ['android/app/src/main/AndroidManifest.xml', ['mobile', 'android']],
+    ['ios/Runner.xcodeproj/project.pbxproj', ['mobile', 'ios']],
+    ['macos/Runner.xcodeproj/project.pbxproj', ['desktop', 'macos']],
+    ['windows/runner/CMakeLists.txt', ['desktop', 'windows']],
+    ['linux/runner/CMakeLists.txt', ['desktop', 'linux']],
+    ['web/index.html', ['web']],
+  ];
+  for (const [marker, tags] of targets)
+    if (await exists(join(path, marker))) addStacks(facts, tags);
 }
 
 async function readUnity(path: string, facts: Facts): Promise<boolean> {

@@ -53,50 +53,46 @@ export function saveBackupDestination(
 ): BackupDestination {
   const value = BackupDestinationSchema.parse(raw);
   const previous = expected === undefined ? undefined : BackupDestinationSchema.parse(expected);
-  return store.db
-    .transaction(() => {
-      const current = store.get<BackupDestination>('backup-destination', value.id);
-      if (
-        previous
-          ? !current ||
-            canonicalBackup(current) !== canonicalBackup(previous) ||
-            previous.id !== value.id
-          : !!current
-      )
-        throw new DefinitionConflict(
-          'This backup destination changed or already exists. Reload it before saving.',
-        );
-      if (!current && store.list('backup-destination').length >= 12)
-        throw new Error('Keep at most twelve backup destinations.');
-      if (
-        current &&
-        destinationFingerprint(current) !== destinationFingerprint(value) &&
-        pendingBackup(store, destinationIdentity(current))
-      )
-        throw new DefinitionConflict(
-          'Finish, close or reconcile the pending backup before changing this destination.',
-        );
-      store.put('backup-destination', value);
-      store.event('backup.destination-saved', value.name);
-      return value;
-    })
-    .immediate();
+  return store.transaction(() => {
+    const current = store.get<BackupDestination>('backup-destination', value.id);
+    if (
+      previous
+        ? !current ||
+          canonicalBackup(current) !== canonicalBackup(previous) ||
+          previous.id !== value.id
+        : !!current
+    )
+      throw new DefinitionConflict(
+        'This backup destination changed or already exists. Reload it before saving.',
+      );
+    if (!current && store.list('backup-destination').length >= 12)
+      throw new Error('Keep at most twelve backup destinations.');
+    if (
+      current &&
+      destinationFingerprint(current) !== destinationFingerprint(value) &&
+      pendingBackup(store, destinationIdentity(current))
+    )
+      throw new DefinitionConflict(
+        'Finish, close or reconcile the pending backup before changing this destination.',
+      );
+    store.put('backup-destination', value);
+    store.event('backup.destination-saved', value.name);
+    return value;
+  });
 }
 export function removeBackupDestination(store: Store, id: string, expected: unknown): void {
   const previous = BackupDestinationSchema.parse(expected);
-  store.db
-    .transaction(() => {
-      const current = backupDestination(store, id);
-      if (previous.id !== id || canonicalBackup(current) !== canonicalBackup(previous))
-        throw new DefinitionConflict('This destination changed. Reload it before removing it.');
-      if (pendingBackup(store, destinationIdentity(current)))
-        throw new DefinitionConflict(
-          'Finish, close or reconcile the pending backup before removing this destination.',
-        );
-      store.remove('backup-destination', id);
-      store.event('backup.destination-removed', current.name);
-    })
-    .immediate();
+  store.transaction(() => {
+    const current = backupDestination(store, id);
+    if (previous.id !== id || canonicalBackup(current) !== canonicalBackup(previous))
+      throw new DefinitionConflict('This destination changed. Reload it before removing it.');
+    if (pendingBackup(store, destinationIdentity(current)))
+      throw new DefinitionConflict(
+        'Finish, close or reconcile the pending backup before removing this destination.',
+      );
+    store.remove('backup-destination', id);
+    store.event('backup.destination-removed', current.name);
+  });
 }
 export async function prepareRemoteBackup(
   store: Store,
@@ -108,61 +104,59 @@ export async function prepareRemoteBackup(
   const configuration = destinationFingerprint(destination);
   const remote = await factory(destination).readCurrent(signal);
   if (signal?.aborted) throw new Error('Backup review cancelled.');
-  return store.db
-    .transaction(() => {
-      if (destinationFingerprint(backupDestination(store, id)) !== configuration)
-        throw new Error('The destination changed while reading its backup. Prepare a new review.');
-      const current = exportLibrary(store);
-      const comparison = compareBackupRecords(
-        backupRecords(current),
-        remote.manifest?.records,
-        current.excluded,
-      );
-      const createdAt = now();
-      const reviewId = crypto.randomUUID();
-      const artifact = createBackupArtifact(
-        store,
-        {
-          id: reviewId,
-          createdAt,
-          fingerprint: comparison.fingerprint,
-          previous: remote.pointer?.manifestDigest || null,
-        },
-        current,
-      );
-      const review: SavedBackupReview = {
-        ...comparison,
+  return store.transaction(() => {
+    if (destinationFingerprint(backupDestination(store, id)) !== configuration)
+      throw new Error('The destination changed while reading its backup. Prepare a new review.');
+    const current = exportLibrary(store);
+    const comparison = compareBackupRecords(
+      backupRecords(current),
+      remote.manifest?.records,
+      current.excluded,
+    );
+    const createdAt = now();
+    const reviewId = crypto.randomUUID();
+    const artifact = createBackupArtifact(
+      store,
+      {
         id: reviewId,
-        destinationId: id,
-        destinationFingerprint: configuration,
-        destinationIdentity: destinationIdentity(destination),
-        destinationLabel: destinationLabel(destination),
         createdAt,
-        expiresAt: new Date(Date.now() + BACKUP_REVIEW_LIFETIME_MS).toISOString(),
-        remote: {
-          revision: remote.revision,
-          pointer: remote.pointer,
-          tree: remote.tree,
-          repositoryId: remote.repositoryId,
-        },
-        manifestDigest: artifact.pointer.manifestDigest,
-        archiveDigest: artifact.manifest.archiveDigest,
-        archiveBytes: artifact.archive.length,
-        manifestBytes: artifact.manifestBytes.length,
-      };
-      if (destination.kind === 'github' && artifact.archive.length > MAX_GITHUB_BACKUP_BYTES)
-        throw new Error(
-          'GitHub backup archives are limited to 32 MiB. Choose an S3-compatible destination for this library.',
-        );
-      const reviews = store
-        .list<SavedBackupReview>('backup-review')
-        .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
-      for (const previous of reviews.slice(11))
-        if (!store.get('backup-operation', previous.id)) store.remove('backup-review', previous.id);
-      store.put('backup-review', review);
-      return review;
-    })
-    .immediate();
+        fingerprint: comparison.fingerprint,
+        previous: remote.pointer?.manifestDigest || null,
+      },
+      current,
+    );
+    const review: SavedBackupReview = {
+      ...comparison,
+      id: reviewId,
+      destinationId: id,
+      destinationFingerprint: configuration,
+      destinationIdentity: destinationIdentity(destination),
+      destinationLabel: destinationLabel(destination),
+      createdAt,
+      expiresAt: new Date(Date.now() + BACKUP_REVIEW_LIFETIME_MS).toISOString(),
+      remote: {
+        revision: remote.revision,
+        pointer: remote.pointer,
+        tree: remote.tree,
+        repositoryId: remote.repositoryId,
+      },
+      manifestDigest: artifact.pointer.manifestDigest,
+      archiveDigest: artifact.manifest.archiveDigest,
+      archiveBytes: artifact.archive.length,
+      manifestBytes: artifact.manifestBytes.length,
+    };
+    if (destination.kind === 'github' && artifact.archive.length > MAX_GITHUB_BACKUP_BYTES)
+      throw new Error(
+        'GitHub backup archives are limited to 32 MiB. Choose an S3-compatible destination for this library.',
+      );
+    const reviews = store
+      .list<SavedBackupReview>('backup-review')
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+    for (const previous of reviews.slice(11))
+      if (!store.get('backup-operation', previous.id)) store.remove('backup-review', previous.id);
+    store.put('backup-review', review);
+    return review;
+  });
 }
 export async function testBackupDestination(
   store: Store,

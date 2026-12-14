@@ -100,11 +100,20 @@ export interface Entry {
   updatedAt: string;
   upstreamPath?: string;
   upstreamRef?: string;
+  /** This Snapshot has only been observed on disk, even if a lock names its source. */
+  observedOnly?: boolean;
   mcp?: Mcp;
   archived?: boolean;
   derivedFrom?: string;
   plugin?: PluginReference;
-  origins?: { sourceId: string; url?: string; path?: string; ref?: string }[];
+  origins?: {
+    sourceId: string;
+    url?: string;
+    path?: string;
+    ref?: string;
+    observedOnly?: boolean;
+    fetchedAt?: string;
+  }[];
 }
 export interface Source {
   id: string;
@@ -153,6 +162,8 @@ export interface DocumentLocation {
   kind: 'instruction' | 'memory' | 'rule' | 'agent' | 'command' | 'config' | 'plugin' | 'hook';
   readOnly: boolean;
   aliases?: string[];
+  pluginRoot?: string;
+  observedAs?: { path: string; provider: string; scope: DocumentLocation['scope'] }[];
 }
 export interface Project {
   id: string;
@@ -169,7 +180,7 @@ export interface Project {
   requirements: string;
   warnings?: string[];
   workspaces?: { name: string; path: string; stacks: string[] }[];
-  discovery?: 'files' | 'configuration';
+  discovery?: 'files' | 'configuration' | 'explicit';
 }
 export const PresetSchema = z.object({
   id: SafeName,
@@ -183,6 +194,7 @@ export const PresetSchema = z.object({
   providers: ProvidersSchema,
 });
 export type Preset = z.infer<typeof PresetSchema>;
+export type PresetInput = z.input<typeof PresetSchema>;
 export const RuleSchema = z.object({
   id: SafeName,
   name: z.string().min(1).max(100),
@@ -193,6 +205,7 @@ export const RuleSchema = z.object({
   provenance: z.string().max(1000).default('Custom'),
 });
 export type Rule = z.infer<typeof RuleSchema>;
+export type RuleInput = z.input<typeof RuleSchema>;
 export const SetupSchema = z.object({
   projectPath: z.string().min(1).max(4096),
   providers: ProvidersSchema,
@@ -202,6 +215,7 @@ export const SetupSchema = z.object({
   includeRules: z.boolean().default(true),
   allowReviewed: z.boolean().default(false),
   replaceExisting: z.boolean().default(false),
+  removeCopies: z.array(z.string().min(1).max(4096)).max(200).default([]),
 });
 export type SetupRequest = z.input<typeof SetupSchema>;
 export interface PackedFile {
@@ -236,6 +250,11 @@ export interface Plan {
   manifestHash?: string;
   requiresAdoption?: boolean;
   createdDirectories?: string[];
+  /** Folders of removed project copies with their modes, deepest first. */
+  removedDirectories?: { path: string; mode: number }[];
+  /** Global copies a removal relies on; checked again before apply. */
+  keptGlobals?: import('./redundant-copies').KeptGlobal[];
+  installationsBefore?: Installation[];
 }
 export const SettingsSchema = z.object({
   roots: z.array(z.string().min(1)).max(20),
@@ -290,3 +309,4 @@ export const SettingsSchema = z.object({
   discoveryQueries: z.array(z.string().min(2).max(100)).max(20).default([]),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
+export type SettingsInput = z.input<typeof SettingsSchema>;

@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { exportArchive, importArchive } from '../src/core/archive';
 import { exportLibrary, importLibrary } from '../src/core/backup';
+import { archiveEntry, createMcpEntry, editEntry, purgeEntry } from '../src/core/entries';
 import { importSkillDirectory, saveSkill, snapshotDigest } from '../src/core/ingest';
 import { hash, scanText } from '../src/core/safety';
-import { route } from '../src/core/service';
 import { reviseSkill } from '../src/core/skill-revisions';
 import { addSource, editSource } from '../src/core/source-library';
 import { fixture, sampleSkill } from './helpers';
@@ -24,10 +24,10 @@ afterEach(async () => {
 describe('library revisions and portable archives', () => {
   test('portable MCP snapshots reject opaque fields and exports report unsafe legacy bodies', async () => {
     const { store } = await setup();
-    const original = (await route(store, 'POST', 'mcp', {
+    const original = createMcpEntry(store, {
       name: 'portable-service',
       mcp: { transport: 'stdio', command: 'server' },
-    })) as { id: string };
+    });
     const bundle = exportLibrary(store);
     const imported = bundle.entries.find((value) => value.entry.id === original.id)!;
     imported.entry.body = JSON.stringify({
@@ -160,13 +160,11 @@ describe('library revisions and portable archives', () => {
       scope: 'project',
       lastSeen: new Date().toISOString(),
     });
-    await route(store, 'DELETE', `entries/${entry.id}`, undefined);
+    archiveEntry(store, entry.id);
     expect(store.entries()).toHaveLength(0);
     expect(store.installations()).toHaveLength(1);
-    await expect(route(store, 'DELETE', `entries/${entry.id}/purge`, undefined)).rejects.toThrow(
-      'unreferenced',
-    );
-    await route(store, 'PATCH', `entries/${entry.id}`, { tags: entry.tags, archived: false });
+    expect(() => purgeEntry(store, entry.id)).toThrow('unreferenced');
+    editEntry(store, entry.id, { tags: entry.tags, archived: false });
     expect(store.entries()).toHaveLength(1);
   });
 });

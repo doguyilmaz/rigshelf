@@ -22,6 +22,7 @@ const MAX_DOCUMENTS = 2048;
 const MAX_CANDIDATES = MAX_DOCUMENTS * 8;
 const MAX_DEPTH = 12;
 const MAX_AI_DEPTH = 5;
+const kiroAgentFile = /\.json$/i;
 const ruleDirectories = [
   '.claude/rules',
   '.codex/rules',
@@ -154,11 +155,13 @@ export async function projectAiContexts(root: string): Promise<ProjectAiContexts
         (current.path === root && generated.has(entry.name))
       )
         continue;
+      const childPath = join(current.path, entry.name);
+      if (await lstat(join(childPath, '.git')).catch(() => undefined)) continue;
       if (pending.length + visited >= MAX_DIRECTORIES) {
         limited = true;
         break;
       }
-      pending.push({ path: join(current.path, entry.name), depth: current.depth + 1 });
+      pending.push({ path: childPath, depth: current.depth + 1 });
     }
   }
   if (pending.length || limited)
@@ -193,16 +196,18 @@ async function describeFile(
     warnings.push(`${path}: External instruction or memory link excluded.`);
     return;
   }
+  const name = basename(canonical);
+  const kiroAgent =
+    context.kind === 'agent' && context.provider === 'kiro' && kiroAgentFile.test(path);
+  const nativeMetadata = ['config', 'plugin', 'hook'].includes(context.kind);
+  const extension = nativeMetadata
+    ? /\.(?:md|mdc|rules|jsonc?|toml|ya?ml|[cm]?[jt]s|sh|py|ps1)$/i
+    : /\.(?:md|mdc|rules|toml|ya?ml)$/i;
   if (
     excludedLocation(boundary.root, canonical) ||
-    (!instructionNames.has(basename(canonical)) &&
-      !(
-        context.kind === 'config' || context.kind === 'plugin' || context.kind === 'hook'
-          ? /\.(?:md|mdc|rules|jsonc?|toml|ya?ml|[cm]?[jt]s|sh|py|ps1)$/i
-          : /\.(?:md|mdc|rules|toml|ya?ml)$/i
-      ).test(canonical)) ||
-    /^\.?(?:auth|credentials?|tokens?|secrets?)(?:[._-]|$)/i.test(basename(canonical)) ||
-    (['config', 'plugin', 'hook'].includes(context.kind) && basename(canonical) !== basename(path))
+    (!kiroAgent && !instructionNames.has(name) && !extension.test(name)) ||
+    /^\.?(?:auth|credentials?|tokens?|secrets?|sessions?|history)(?:[._-]|$)/i.test(name) ||
+    ((kiroAgent || nativeMetadata) && name !== basename(path))
   ) {
     warnings.push(`${path}: Non-guidance or private runtime target excluded.`);
     return;
@@ -233,13 +238,52 @@ async function describeFile(
   };
 }
 
+async function directAiEntries(root: string, allowed: Boundary[], warnings: string[]) {
+  const canonical = await aiCanonicalPath(root, warnings);
+  if (!canonical) return [];
+  const boundary = allowed.find((item) => inside(item.root, canonical));
+  if (!boundary || excludedLocation(boundary.root, canonical)) {
+    warnings.push(`${root}: External or private AI document directory excluded.`);
+    return [];
+  }
+  const entries = await aiDirectoryEntries(root, warnings);
+  if (entries.length > MAX_DIRECTORIES)
+    warnings.push(`${root}: AI directory entry limit reached; inventory is partial.`);
+  return entries.slice(0, MAX_DIRECTORIES);
+}
+
 function mergeFiles(files: DocumentLocation[]): DocumentLocation[] {
   const result = new Map<string, DocumentLocation>();
   for (const file of files) {
     const previous = result.get(file.id);
     if (!previous) result.set(file.id, file);
-    else if (previous.sourcePath !== file.sourcePath)
-      previous.aliases = [...new Set([...(previous.aliases || []), file.sourcePath])];
+    else {
+      const observations = [
+        ...(previous.observedAs ?? []),
+        { path: file.sourcePath, provider: file.provider, scope: file.scope },
+        ...(file.observedAs ?? []),
+      ];
+      const distinct = new Map(
+        observations
+          .filter(
+            (item) =>
+              item.path !== previous.sourcePath ||
+              item.provider !== previous.provider ||
+              item.scope !== previous.scope,
+          )
+          .map((item) => [JSON.stringify([item.path, item.provider, item.scope]), item]),
+      );
+      if (distinct.size) {
+        previous.observedAs = [...distinct.values()];
+        previous.aliases = [
+          ...new Set(
+            previous.observedAs
+              .map((item) => item.path)
+              .filter((path) => path !== previous.sourcePath),
+          ),
+        ];
+      }
+    }
   }
   return [...result.values()];
 }
@@ -432,6 +476,14 @@ export async function globalGuidance(roots: AiConfigRoot[], home = homedir()) {
           path: join(root.path, 'memories', name),
           context: { ...context, kind: 'memory' },
         });
+    if (root.provider === 'grok') {
+      const workspaces = join(root.path, 'memory-v2/workspaces');
+      const memory: Context = { ...context, kind: 'memory' };
+      candidates.push({ path: join(root.path, 'memory-v2/global/MEMORY.md'), context: memory });
+      for (const entry of await directAiEntries(workspaces, allowed, warnings))
+        if (entry.isDirectory() || entry.isSymbolicLink())
+          candidates.push({ path: join(workspaces, entry.name, 'MEMORY.md'), context: memory });
+    }
   }
   for (const memory of custom) {
     const context: Context = {
@@ -479,7 +531,7 @@ export async function nativeAiFiles(directory: string, context: Context, roots: 
   const candidates: { path: string; context: Context }[] = [];
   const rootFiles =
     context.provider === 'project'
-      ? ['.mcp.json', 'opencode.json', 'opencode.jsonc']
+      ? ['.mcp.json', 'opencode.json', 'opencode.jsonc', 'skills-lock.json', '.skill-lock.json']
       : [
           'settings.json',
           'settings.local.json',
@@ -493,11 +545,21 @@ export async function nativeAiFiles(directory: string, context: Context, roots: 
           '.mcp.json',
           '.lsp.json',
           'hooks.json',
+          'skills-lock.json',
+          '.skill-lock.json',
           'plugins/installed_plugins.json',
           'plugins/known_marketplaces.json',
         ];
+  if (context.provider === 'kiro') rootFiles.push('settings/cli.json');
+  if (context.provider === 'cursor') rootFiles.push('cli-config.json');
   for (const name of rootFiles)
     candidates.push({ path: join(directory, name), context: { ...context, kind: 'config' } });
+  if (context.provider === 'kiro') {
+    const agents = join(directory, 'agents');
+    for (const entry of await directAiEntries(agents, allowed, warnings))
+      if ((entry.isFile() || entry.isSymbolicLink()) && kiroAgentFile.test(entry.name))
+        candidates.push({ path: join(agents, entry.name), context: { ...context, kind: 'agent' } });
+  }
   for (const name of [
     '.claude-plugin/plugin.json',
     '.claude-plugin/marketplace.json',
@@ -519,7 +581,7 @@ export async function nativeAiFiles(directory: string, context: Context, roots: 
     }
   }
   if (context.provider !== 'project') {
-    const groups = [
+    const groups: [string, Context['kind']][] = [
       ['agents', 'agent'],
       ['agent', 'agent'],
       ['commands', 'command'],
@@ -528,7 +590,9 @@ export async function nativeAiFiles(directory: string, context: Context, roots: 
       ['workflows', 'command'],
       ['output-styles', 'instruction'],
       ['hooks', 'hook'],
-    ] as const;
+    ];
+    if (context.provider === 'grok' && context.scope === 'global')
+      groups.push(['bundled/agents', 'agent']);
     for (const [name, kind] of groups)
       for (const path of await markdownFiles(
         join(directory, name),

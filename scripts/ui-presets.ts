@@ -8,7 +8,7 @@ import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { assertSelectionControlsAligned } from './layout-check';
 import { assertNeutralTheme } from './theme-check';
-import { navigateTo } from './ui-navigation';
+import { navigateTo, openPresetEditor } from './ui-navigation';
 
 const data = await fixture();
 for (let index = 0; index < 65; index++)
@@ -74,18 +74,19 @@ async function audit(name: string) {
 }
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   await page
     .locator('.setup-known-projects button')
     .filter({ has: page.getByText('project', { exact: true }) })
     .click();
-  await page.getByRole('combobox', { name: 'Starting preset', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Kit', exact: true }).click();
   await page.getByRole('option', { name: 'Focused work', exact: true }).click();
   await expect(page.getByRole('button', { name: 'OpenCode', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await page.getByRole('button', { name: 'Codex', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Starting preset', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Kit', exact: true }).click();
   await page.getByRole('option', { name: 'Native work', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Codex', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -114,8 +115,10 @@ try {
     'An explicit Preset supplies Agent defaults until a deliberate choice; changing Presets preserves that choice and offers an explicit way to adopt the new defaults.',
   );
 
-  await navigateTo(page, 'Presets');
-  await page.getByRole('textbox', { name: 'Find a preset…', exact: true }).fill('no-fixture-match');
+  await openPresetEditor(page);
+  await page
+    .getByRole('searchbox', { name: 'Find a preset…', exact: true })
+    .fill('no-fixture-match');
   await expect(
     page.getByRole('heading', { name: 'No matching Presets', exact: true }),
   ).toBeVisible();
@@ -146,7 +149,7 @@ try {
   await navigateTo(languagePage, 'Settings');
   for (const locale of ['en', 'tr']) {
     if (locale === 'tr') {
-      await languagePage.getByLabel('Interface language', { exact: true }).click();
+      await languagePage.getByLabel('Language', { exact: true }).click();
       await languagePage.getByRole('option', { name: 'Türkçe', exact: true }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
     }
@@ -191,7 +194,7 @@ try {
       await audit(`preset-picks-${locale}-${width}`);
     }
   }
-  await languagePage.getByLabel('Arayüz dili', { exact: true }).click();
+  await languagePage.getByLabel('Dil', { exact: true }).click();
   await languagePage.getByRole('option', { name: 'English', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await languagePage.close();
@@ -224,7 +227,7 @@ try {
     'Populated Include/Exclude controls align with their labels and consistent columns in English/Turkish at six widths. Full labels and keyboard Space/Tab retain independent selections without clipping long names.',
   );
   await dialog
-    .getByRole('textbox', { name: 'Find a skill or MCP snapshot…', exact: true })
+    .getByRole('searchbox', { name: 'Find a skill or MCP snapshot…', exact: true })
     .fill('no-fixture-match');
   await expect(
     dialog.getByText('No matching Skills or MCP servers.', { exact: true }),
@@ -280,7 +283,7 @@ try {
     2,
   );
   expect(data.store.get<Rule>('rule', 'focused-note')?.content).toBe('Original note.');
-  await navigateTo(page, 'Presets');
+  await openPresetEditor(page);
   const originalCard = page
     .locator('.preset-card')
     .filter({ has: page.getByRole('heading', { name: 'Focused work', exact: true }) })
@@ -293,7 +296,7 @@ try {
   const otherPage = await context.newPage();
   otherPage.on('pageerror', (error) => errors.push(error.message));
   await otherPage.goto(server.accessUrl);
-  await navigateTo(otherPage, 'Presets');
+  await openPresetEditor(otherPage);
   await otherPage
     .locator('.preset-card')
     .filter({ has: otherPage.getByRole('heading', { name: 'Focused work', exact: true }) })

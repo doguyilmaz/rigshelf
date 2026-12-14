@@ -3,8 +3,10 @@ import { ChevronDown, FolderOpen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BrowseDirectoryButton } from './DirectoryPathInput';
 import { t } from './i18n';
+import { ProjectStamp } from './ProjectIdentity';
 
 interface ProjectOption {
+  stacks?: string[];
   name: string;
   path: string;
 }
@@ -70,6 +72,7 @@ export function ProjectPathInput({
               <Autocomplete.List className="select-list">
                 {(project: ProjectOption) => (
                   <Autocomplete.Item className="select-option" key={project.path} value={project}>
+                    <ProjectStamp stacks={project.stacks ?? []} small />
                     <span className="select-option-copy">
                       <span>{project.name}</span>
                       <small>{project.path}</small>

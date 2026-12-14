@@ -1,11 +1,18 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { Effect, Layer } from 'effect';
 import { z } from 'zod';
+import skill from '../plugin/skills/rigshelf/SKILL.md' with { type: 'text' };
 import { registerBackupTools } from './backup-mcp';
 import { aiDraft, completeAiDraft, listAiDrafts } from './core/ai-assistance';
 import type { AiFileInventory } from './core/ai-files';
 import { brand } from './core/brand';
+import { connection } from './core/connection';
+import { writeDefinition } from './core/definitions';
+import { discoverSkills } from './core/discovery';
 import { documentChoices } from './core/document-index';
+import { projectDocument } from './core/documents';
+import { createCustom, entryFile, trustEntry, untrustEntry } from './core/entries';
 import { entryView } from './core/entry-view';
 import {
   type Plan,
@@ -17,9 +24,47 @@ import {
 } from './core/model';
 import { approveProject } from './core/ownership';
 import { planChanges } from './core/plan-view';
+import {
+  detectSetup,
+  planChange,
+  preparePlan,
+  recoverPlanView,
+  runPlan,
+} from './core/project-setup';
 import { checkedProject, inside, redact } from './core/safety';
-import { route } from './core/service';
+import { resolveScanProjectPath, scanSingleProject } from './core/scan-lifecycle';
+import { addSource } from './core/source-library';
 import type { Store } from './core/store';
+import { discoverSourceSkills, importUpstreamSkill } from './core/upstream';
+import { Catalog } from './services/Catalog';
+import { recordReport } from './services/reports';
+import { Secrets } from './services/Secrets';
+import { type UpdateError, type UpdateReceipt, Updates } from './services/Updates';
+import { VERSION } from './version';
+
+function runUpdates<A>(
+  store: Store,
+  task: (updates: Updates['Service']) => Effect.Effect<A, UpdateError>,
+): Promise<A> {
+  const layer = Updates.layer.pipe(
+    Layer.provideMerge(Layer.mergeAll(Catalog.layer(store), Secrets.layer)),
+  );
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const updates = yield* Updates;
+      return yield* task(updates);
+    }).pipe(
+      Effect.provide(layer),
+      Effect.mapError((error) => new Error(error.message)),
+    ),
+  );
+}
+
+/** The bundled Skill's guidance, sent to agents that connect without the Claude plugin's Skill. */
+export function mcpInstructions(environment = process.env): string | undefined {
+  if (environment.RIGSHELF_SKILL_LOADED) return undefined;
+  return skill.replace(/^---\n[\s\S]*?\n---\n+/, '').trim();
+}
 
 export async function serveMcp(
   store: Store,
@@ -27,6 +72,9 @@ export async function serveMcp(
   allowedRoots = [process.cwd()],
 ): Promise<void> {
   const roots = writable ? await Promise.all(allowedRoots.map((root) => checkedProject(root))) : [];
+  const scanRoots = (
+    await Promise.all(allowedRoots.map((root) => checkedProject(root).catch(() => undefined)))
+  ).filter((root): root is string => Boolean(root));
   const assertPlanScope = (id: string) => {
     const plan = store.get<Plan>('plan', id);
     if (!plan || !roots.some((root) => inside(root, plan.projectPath)))
@@ -34,7 +82,11 @@ export async function serveMcp(
         'Plan is outside this MCP session’s allowed project roots. Connect from the target project or explicitly configure --root.',
       );
   };
-  const server = new McpServer({ name: brand.slug, version: '0.1.0' });
+  const instructions = mcpInstructions();
+  const server = new McpServer(
+    { name: brand.slug, version: VERSION },
+    instructions ? { instructions } : undefined,
+  );
   registerBackupTools(server, store, writable);
   const output = (result: unknown) => ({
     content: [{ type: 'text' as const, text: JSON.stringify(result) }],
@@ -66,6 +118,19 @@ export async function serveMcp(
     { id: RecordIdSchema, proposal: z.unknown() },
     async ({ id, proposal }) =>
       output({ id: completeAiDraft(store, id, proposal).id, state: 'ready' }),
+  );
+  server.tool(
+    'rigshelf_report',
+    'Tell Rigshelf you added, updated or removed an AI asset (Skill, MCP server, Plugin, rule, instructions or memory file) so it shows up in the owner’s Inbox. Records the path only; the open workbench rescans that project.',
+    {
+      path: z.string().min(1).max(4096),
+      action: z.enum(['added', 'updated', 'removed', 'changed']).default('changed'),
+      kind: z.string().max(40).optional(),
+      name: z.string().max(200).optional(),
+      agent: z.string().max(60).optional(),
+      note: z.string().max(1000).optional(),
+    },
+    async (input) => output(recordReport(store, input)),
   );
   server.tool(
     'rigshelf_projects',
@@ -158,7 +223,7 @@ export async function serveMcp(
       documentId: z.string().max(100).optional(),
       path: z.string().max(4096).optional(),
     },
-    async (input) => output(await route(store, 'POST', 'document', input)),
+    async (input) => output(await projectDocument(store, input)),
   );
   server.tool(
     'rigshelf_connection',
@@ -168,7 +233,7 @@ export async function serveMcp(
       writable: z.boolean().default(false),
       projectPath: z.string().default(''),
     },
-    async (input) => output(await route(store, 'POST', 'connection', input)),
+    async (input) => output(await connection(input)),
   );
   server.tool(
     'rigshelf_catalog',
@@ -260,9 +325,7 @@ export async function serveMcp(
     'Read one bounded, masked supporting file by its snapshot index. Binary files return metadata only.',
     { id: z.string(), index: z.number().int().min(0), offset: z.number().int().min(0).default(0) },
     async ({ id, index, offset }) => {
-      const file = (await route(store, 'GET', `entries/${id}/files/${index}`, undefined)) as {
-        text: string;
-      };
+      const file = entryFile(store, id, index);
       return output({
         ...file,
         text: file.text.slice(offset, offset + 25000),
@@ -274,7 +337,7 @@ export async function serveMcp(
     'rigshelf_discover',
     'Search skills.sh with public technology terms. Sends only the explicit query; directory results are suggestions, not security verification.',
     { query: z.string().min(2).max(100) },
-    async (input) => output(await route(store, 'POST', 'discover', input)),
+    async (input) => output(await discoverSkills(store, input)),
   );
   server.tool(
     'rigshelf_sources',
@@ -326,10 +389,7 @@ export async function serveMcp(
       limit: z.number().int().min(1).max(100).default(50),
     },
     async ({ sourceId, query, offset, limit }) => {
-      const skills = (await route(store, 'GET', `sources/${sourceId}/skills`, {})) as {
-        path: string;
-        name: string;
-      }[];
+      const skills = await discoverSourceSkills(store, sourceId);
       const filtered = skills.filter((skill) =>
         `${skill.name} ${skill.path}`.toLowerCase().includes(query.toLowerCase()),
       );
@@ -354,7 +414,7 @@ export async function serveMcp(
           'Restore the privately reviewed brief and Preset for a returning project. Leave false for new explicit requirements. Returned previousSetup includes exact pins and Harness choices, never new permission.',
         ),
     },
-    async (input) => output(await route(store, 'POST', 'detect', input)),
+    async (input) => output(await detectSetup(store, input)),
   );
   server.tool(
     'rigshelf_presets',
@@ -424,12 +484,7 @@ export async function serveMcp(
     'Prepare a reviewable project setup plan. No project files are written. Inspect changes before applying.',
     SetupSchema.shape,
     async (input) => {
-      const plan = (await route(
-        store,
-        'POST',
-        'plans',
-        input,
-      )) as import('./core/plan-view').PlanView;
+      const plan = await preparePlan(store, input);
       return output({
         ...plan,
         changes: plan.changes.slice(0, 50),
@@ -457,13 +512,63 @@ export async function serveMcp(
     },
   );
   server.tool(
+    'rigshelf_project_scan',
+    'Scan one project folder inside this session’s allowed roots (or an already inventoried project) into the private library without modifying project files.',
+    { projectPath: z.string().min(1).max(4096) },
+    async ({ projectPath }) => {
+      const resolved = await resolveScanProjectPath(store, projectPath);
+      if (
+        !store.projects().some((project) => project.path === resolved) &&
+        !scanRoots.some((root) => inside(root, resolved))
+      )
+        throw new Error('Project is outside this MCP session’s allowed roots.');
+      return output(await scanSingleProject(store, resolved));
+    },
+  );
+  server.tool(
+    'rigshelf_updates',
+    'List installed Skill update status against saved upstream revisions. Does not fetch network sources or modify files.',
+    { projectId: RecordIdSchema.optional() },
+    async ({ projectId }) => output(await runUpdates(store, (updates) => updates.list(projectId))),
+  );
+  server.tool(
+    'rigshelf_update_diff',
+    'Compare one installed Skill folder with its latest saved upstream snapshot.',
+    { path: z.string().min(1).max(4096) },
+    async ({ path }) => output(await runUpdates(store, (updates) => updates.diff(path))),
+  );
+  server.tool(
     'rigshelf_plan_file',
     'Read one bounded, redacted file preview from a prepared plan. Never returns private preimages in bulk.',
     { planId: z.string().uuid(), index: z.number().int().min(0) },
-    async ({ planId, index }) =>
-      output(await route(store, 'GET', `plans/${planId}/changes/${index}`, undefined)),
+    async ({ planId, index }) => output(planChange(store, planId, index)),
   );
   if (writable) {
+    server.tool(
+      'rigshelf_update_apply',
+      'Apply saved Skill updates to folders inside this session’s allowed project roots.',
+      {
+        paths: z.array(z.string().min(1).max(4096)).min(1).max(50),
+        force: z.boolean().default(false),
+      },
+      async ({ paths, force }) => {
+        for (const path of paths)
+          if (!roots.some((root) => inside(root, path)))
+            throw new Error('Update path is outside this MCP session’s allowed roots.');
+        return output(await runUpdates(store, (updates) => updates.apply(paths, { force })));
+      },
+    );
+    server.tool(
+      'rigshelf_update_undo',
+      'Undo an applied Skill update receipt inside this session’s allowed project roots.',
+      { receiptId: RecordIdSchema },
+      async ({ receiptId }) => {
+        const receipt = store.get<UpdateReceipt>('update-receipt', receiptId);
+        if (!receipt?.items.every((item) => roots.some((root) => inside(root, item.path))))
+          throw new Error('Update receipt is outside this MCP session’s allowed roots.');
+        return output(await runUpdates(store, (updates) => updates.undo(receiptId)));
+      },
+    );
     server.tool(
       'rigshelf_snapshot_approval',
       'Approve or revoke this exact clean snapshot for automatic installation. Use only on an explicit owner request.',
@@ -475,7 +580,7 @@ export async function serveMcp(
         approved: z.boolean(),
       },
       async ({ id, approved }) =>
-        output(await route(store, approved ? 'POST' : 'DELETE', `trust/${id}`, {})),
+        output(approved ? trustEntry(store, id) : untrustEntry(store, id)),
     );
     server.tool(
       'rigshelf_project_automation',
@@ -494,7 +599,7 @@ export async function serveMcp(
       { planId: z.string().uuid() },
       async ({ planId }) => {
         assertPlanScope(planId);
-        return output(await route(store, 'POST', `plans/${planId}/recover`, {}));
+        return output(await recoverPlanView(store, planId));
       },
     );
     server.tool(
@@ -503,7 +608,7 @@ export async function serveMcp(
       { planId: z.string().uuid() },
       async ({ planId }) => {
         assertPlanScope(planId);
-        return output(await route(store, 'POST', `plans/${planId}/apply`, {}));
+        return output(await runPlan(store, planId, 'apply'));
       },
     );
     server.tool(
@@ -512,7 +617,7 @@ export async function serveMcp(
       { planId: z.string().uuid() },
       async ({ planId }) => {
         assertPlanScope(planId);
-        return output(await route(store, 'POST', `plans/${planId}/rollback`, {}));
+        return output(await runPlan(store, planId, 'rollback'));
       },
     );
     server.tool(
@@ -526,16 +631,7 @@ export async function serveMcp(
         ),
       },
       async ({ createOnly, expected, ...value }) => {
-        if (createOnly && expected)
-          throw new Error('Choose create-only or a checked update, not both.');
-        return output(
-          await route(
-            store,
-            expected ? 'PATCH' : createOnly ? 'POST' : 'PUT',
-            expected ? `rules/${value.id}` : 'rules',
-            expected ? { value, expected } : value,
-          ),
-        );
+        return output(writeDefinition(store, 'rule', value, { createOnly, expected }));
       },
     );
     server.tool(
@@ -546,7 +642,7 @@ export async function serveMcp(
         name: z.string().optional(),
         recipe: z.string().default(''),
       },
-      async (input) => output(await route(store, 'POST', 'sources', input)),
+      async (input) => output(await addSource(store, input)),
     );
     server.tool(
       'rigshelf_save_preset',
@@ -559,16 +655,7 @@ export async function serveMcp(
         ),
       },
       async ({ createOnly, expected, ...value }) => {
-        if (createOnly && expected)
-          throw new Error('Choose create-only or a checked update, not both.');
-        return output(
-          await route(
-            store,
-            expected ? 'PATCH' : createOnly ? 'POST' : 'PUT',
-            expected ? `presets/${value.id}` : 'presets',
-            expected ? { value, expected } : value,
-          ),
-        );
+        return output(writeDefinition(store, 'preset', value, { createOnly, expected }));
       },
     );
     server.tool(
@@ -580,16 +667,13 @@ export async function serveMcp(
         body: z.string().max(512 * 1024),
         tags: z.array(z.string()).default([]),
       },
-      async (input) => output(await route(store, 'POST', 'custom', input)),
+      async (input) => output(createCustom(store, input)),
     );
     server.tool(
       'rigshelf_import_skill',
       'Import a selected public GitHub SKILL.md and its supporting files into the private library. Does not activate it in projects.',
-      { sourceId: z.string(), path: z.string() },
-      async (input) =>
-        output(
-          await route(store, 'POST', `sources/${input.sourceId}/import`, { path: input.path }),
-        ),
+      { sourceId: RecordIdSchema, path: z.string() },
+      async (input) => output(await importUpstreamSkill(store, input.sourceId, input.path)),
     );
   }
   await server.connect(new StdioServerTransport());

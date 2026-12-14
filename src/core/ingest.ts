@@ -1,7 +1,8 @@
 import { lstat, readdir, realpath } from 'node:fs/promises';
-import { basename, dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { ignoredDirectories, inferTags, readText } from './detect';
+import { inferTags, readText } from './detect';
+import { skillFolderSkips } from './inventory-paths';
 import { readLocalBytes } from './local-files';
 import {
   type Entry,
@@ -12,8 +13,19 @@ import {
   type PackedFile,
   type Source,
 } from './model';
+import { pluginPackageSource } from './plugin-files';
 import { hash, inside, now, safeRelative, scanText, slug } from './safety';
 import type { Store } from './store';
+
+/** Name and description from frontmatter that is not valid YAML, read line by line as agents do. */
+export function recoverFrontmatter(yaml: string): Record<string, string> {
+  return Object.fromEntries(
+    yaml.split('\n').flatMap((line) => {
+      const field = line.match(/^(name|description):\s*(.+)$/);
+      return field ? [[field[1], field[2].trim().replace(/^["']|["']$/g, '')]] : [];
+    }),
+  );
+}
 
 export function skillMetadata(body: string): {
   name: string;
@@ -26,12 +38,7 @@ export function skillMetadata(body: string): {
   try {
     parsed = match ? parseYaml(match[1], { maxAliasCount: 10 }) : {};
   } catch {
-    parsed = Object.fromEntries(
-      (match?.[1] || '').split('\n').flatMap((line) => {
-        const field = line.match(/^(name|description):\s*(.+)$/);
-        return field ? [[field[1], field[2].replace(/^["']|["']$/g, '')]] : [];
-      }),
-    );
+    parsed = recoverFrontmatter(match?.[1] || '');
     parseFindings.push({
       code: 'invalid-yaml',
       level: 'review',
@@ -91,7 +98,7 @@ export async function packDirectory(
     if (depth > 12) throw new Error('Skill directory exceeds depth limit');
     const entries = await readdir(current, { withFileTypes: true });
     for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
-      if (ignoredDirectories.has(entry.name) || entry.name === '.DS_Store') continue;
+      if (skillFolderSkips.has(entry.name)) continue;
       const path = join(current, entry.name);
       const filePath = safeRelative(relative(root, path).split('\\').join('/'));
       if (sensitiveResource(filePath)) {
@@ -165,10 +172,15 @@ export function snapshotDigest(files: PackedFile[]): string {
 
 interface SkillImportOptions {
   custom?: boolean;
+  observedOnly?: boolean;
+  fetchedAt?: string;
   upstreamPath?: string;
   upstreamRef?: string;
   findings?: Finding[];
 }
+
+export const lockSourceNote =
+  'Origin from local skills lockfile; not independently publisher-verified.';
 
 export function saveSkill(
   store: Store,
@@ -178,7 +190,7 @@ export function saveSkill(
   extra: SkillImportOptions = {},
 ): Entry {
   // Merge authored metadata and provenance in the same transaction as the snapshot write.
-  return store.db.transaction(() => persistSkill(store, body, files, source, extra))();
+  return store.transaction(() => persistSkill(store, body, files, source, extra));
 }
 
 function persistSkill(
@@ -199,31 +211,51 @@ function persistSkill(
       ? existing.sourceId
       : source.id;
   const origins = [
-    ...new Map(
-      [
-        ...(existing?.origins ||
-          (existing
-            ? [
-                {
-                  sourceId: existing.sourceId,
-                  url: store.get<Source>('source', existing.sourceId)?.url,
-                  path: existing.upstreamPath,
-                  ref: existing.upstreamRef,
-                },
-              ]
-            : [])),
-        { sourceId: source.id, url: source.url, path: extra.upstreamPath, ref: extra.upstreamRef },
-      ].map((origin) => [
-        `${origin.sourceId}:${origin.url || ''}:${origin.path || ''}:${origin.ref || ''}`,
-        origin,
-      ]),
-    ).values(),
+    ...(existing?.origins ??
+      (existing
+        ? [
+            {
+              sourceId: existing.sourceId,
+              url: store.get<Source>('source', existing.sourceId)?.url,
+              path: existing.upstreamPath,
+              ref: existing.upstreamRef,
+              observedOnly: existing.observedOnly,
+            },
+          ]
+        : [])),
   ];
+  const incoming = {
+    sourceId: source.id,
+    url: source.url,
+    path: extra.upstreamPath,
+    ref: extra.upstreamRef,
+    observedOnly: Boolean(extra.observedOnly),
+    fetchedAt: extra.fetchedAt,
+  };
+  const prior = origins.find(
+    (origin) =>
+      origin.sourceId === incoming.sourceId &&
+      origin.url === incoming.url &&
+      origin.path === incoming.path &&
+      origin.ref === incoming.ref,
+  );
+  if (!prior) origins.push(incoming);
+  else if (!extra.observedOnly) {
+    prior.observedOnly = false;
+    if (incoming.fetchedAt) prior.fetchedAt = incoming.fetchedAt;
+  }
   if (origins.length > 1000)
     throw new Error(
       'Snapshot provenance reached its 1,000-receipt limit. Reconcile its source history before importing another receipt.',
     );
-  const primaryOrigin = origins.findLast((origin) => origin.sourceId === sourceId);
+  const primaryOrigins = origins.filter((origin) => origin.sourceId === sourceId);
+  const primaryOrigin =
+    !extra.observedOnly && sourceId === source.id
+      ? incoming
+      : (primaryOrigins
+          .filter((origin) => !origin.observedOnly)
+          .sort((a, b) => (a.fetchedAt ?? '').localeCompare(b.fetchedAt ?? ''))
+          .at(-1) ?? primaryOrigins.at(-1));
   const entry: Entry = {
     id,
     name: metadata.name || 'Unnamed skill',
@@ -236,6 +268,12 @@ function persistSkill(
     custom: extra.custom ?? existing?.custom ?? false,
     body,
     updatedAt: existing?.updatedAt || now(),
+    observedOnly:
+      (extra.observedOnly &&
+        (!existing ||
+          existing.observedOnly ||
+          store.get<Source>('source', existing.sourceId)?.type === 'local')) ||
+      undefined,
     archived: existing?.archived,
     findings: [
       ...new Map(
@@ -258,13 +296,36 @@ async function originFor(
   directory: string,
   name: string,
   home: string,
+  allowedRoots?: string[],
 ): Promise<{ source: Source; upstreamPath?: string; upstreamRef?: string }> {
   let ancestor = dirname(directory);
+  const homeParent = dirname(resolve(home));
+  const canonicalBounds = allowedRoots
+    ? (
+        await Promise.all(allowedRoots.map((root) => realpath(root).catch(() => resolve(root))))
+      ).filter(Boolean)
+    : undefined;
   for (let step = 0; step < 5; step++) {
+    const canonicalAncestor = await realpath(ancestor).catch(() => undefined);
+    if (
+      canonicalBounds &&
+      (!canonicalAncestor || !canonicalBounds.some((bound) => inside(bound, canonicalAncestor)))
+    )
+      break;
     for (const lockName of ['skills-lock.json', '.skill-lock.json']) {
-      const text = await readText(join(ancestor, lockName)).catch(() => undefined);
+      const lockPath = join(ancestor, lockName);
+      const info = await lstat(lockPath).catch(() => undefined);
+      if (!info?.isFile() || info.isSymbolicLink() || info.nlink !== 1) continue;
+      const text = await readText(lockPath).catch(() => undefined);
       if (!text) continue;
-      const lock = JSON.parse(text) as {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        continue;
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
+      const lock = parsed as {
         skills?: Record<
           string,
           {
@@ -276,42 +337,50 @@ async function originFor(
           }
         >;
       };
-      const record = lock.skills?.[name] || lock.skills?.[basename(directory)];
-      if (record?.source && /^[\w.-]+\/[\w.-]+$/.test(record.source)) {
-        const url = `https://github.com/${record.source}`;
+      if (!lock.skills || typeof lock.skills !== 'object' || Array.isArray(lock.skills)) continue;
+      const folder = basename(directory);
+      const rawRecord = Object.hasOwn(lock.skills, folder)
+        ? lock.skills[folder]
+        : Object.hasOwn(lock.skills, name)
+          ? lock.skills[name]
+          : undefined;
+      if (!rawRecord || typeof rawRecord !== 'object' || Array.isArray(rawRecord)) continue;
+      if (typeof rawRecord.source === 'string' && /^[\w.-]+\/[\w.-]+$/.test(rawRecord.source)) {
+        const url = `https://github.com/${rawRecord.source}`;
         return {
           source: {
             id: `github-${hash(url.toLowerCase()).slice(0, 20)}`,
-            name: record.source,
+            name: rawRecord.source,
             url,
             type: 'github',
-            recipe: `bunx skills add ${record.source}`,
+            recipe: `bunx skills add ${rawRecord.source}`,
             status: 'unchecked',
-            notes: 'Origin from local skills lockfile; not independently publisher-verified.',
+            notes: lockSourceNote,
           },
-          upstreamPath: record.skillPath?.replace(/\/SKILL\.md$/, ''),
-          upstreamRef: record.ref,
+          upstreamPath:
+            typeof rawRecord.skillPath === 'string'
+              ? rawRecord.skillPath.replace(/(?:^|\/)SKILL\.md$/, '')
+              : undefined,
+          upstreamRef: typeof rawRecord.ref === 'string' ? rawRecord.ref : undefined,
         };
       }
     }
     const next = dirname(ancestor);
-    if (next === ancestor || !inside(home, next)) break;
+    if (next === ancestor || next === homeParent) break;
     ancestor = next;
   }
   // Plugin caches retain publisher/repository hints, but a path is not verification.
-  const sourcePath = directory.includes('/plugins/cache/')
-    ? directory.split('/plugins/cache/')[1]?.split('/').slice(0, 2).join('/')
-    : '';
+  const packageSource = pluginPackageSource(directory);
   return {
     source: {
-      id: sourcePath ? `plugin-${hash(sourcePath).slice(0, 20)}` : 'local-imports',
-      name: sourcePath || 'Local imports',
+      id: packageSource?.id ?? 'local-imports',
+      name: packageSource?.name ?? 'Local imports',
       url: '',
       type: 'local',
       recipe: '',
       status: 'unchecked',
-      notes: sourcePath
-        ? 'Imported directly from a local plugin cache.'
+      notes: packageSource
+        ? 'Imported directly from a local Plugin package.'
         : 'Direct file discovery. Origin not established.',
     },
   };
@@ -321,19 +390,31 @@ export async function importSkillDirectory(
   store: Store,
   directory: string,
   home: string,
+  allowedRoots?: string[],
 ): Promise<Entry> {
-  const leaf = await lstat(join(directory, 'SKILL.md'));
+  let targetDirectory = directory;
+  if (allowedRoots) {
+    const canonicalDir = await realpath(directory);
+    const canonicalBounds = (
+      await Promise.all(allowedRoots.map((root) => realpath(root).catch(() => undefined)))
+    ).filter((bound): bound is string => Boolean(bound));
+    if (!canonicalBounds.some((bound) => inside(bound, canonicalDir)))
+      throw new Error('Skill directory escaped allowed roots.');
+    targetDirectory = canonicalDir;
+  }
+  const leaf = await lstat(join(targetDirectory, 'SKILL.md'));
   if (!leaf.isFile() || leaf.isSymbolicLink() || leaf.nlink !== 1)
     throw new Error('SKILL.md must be a regular file without symbolic or hard links.');
-  const packed = await packDirectory(directory);
+  const packed = await packDirectory(targetDirectory);
   const skillFile = packed.files.find((file) => file.path === 'SKILL.md');
   if (!skillFile || Buffer.byteLength(skillFile.content, 'base64') > MAX_TEXT_BYTES)
     throw new Error('SKILL.md is missing or exceeds the 512 KiB instruction limit.');
   const body = Buffer.from(skillFile.content, 'base64').toString('utf8');
   if (!body) throw new Error('SKILL.md is empty.');
   const metadata = skillMetadata(body);
-  const origin = await originFor(directory, metadata.name, home);
+  const origin = await originFor(directory, metadata.name, home, allowedRoots);
   return saveSkill(store, body, packed.files, origin.source, {
+    observedOnly: true,
     upstreamPath: origin.upstreamPath,
     upstreamRef: origin.upstreamRef,
     findings: packed.findings,

@@ -1,12 +1,14 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Entry, Finding, Project, Provider } from '../src/core/model';
 import { slug } from '../src/core/names';
 import type { PlanView } from '../src/core/plan-view';
 import type { Recommendation } from '../src/core/recommend';
-import { api } from './api';
+import { catalogQuery, type ShellProps } from './app/CatalogPage';
+import { call } from './app/client';
+import { takeKit } from './app/kit-handoff';
 import { useDraftGuard } from './drafts';
 import { t } from './i18n';
-import type { PageProps } from './main';
 import type { CurrentProject, KitEntryRequest } from './project-context';
 import { readProjectDraft, writeProjectDraft } from './project-draft';
 import { rememberProject } from './recent-projects';
@@ -28,7 +30,7 @@ interface SetupDetection {
     manifestMatches: boolean;
   };
 }
-export interface SetupProps extends PageProps {
+export interface SetupProps extends ShellProps {
   initialPath: string;
   initialRequest?: number;
   active?: boolean;
@@ -36,7 +38,9 @@ export interface SetupProps extends PageProps {
   entryRequest?: KitEntryRequest;
 }
 
-function classificationSignature(project?: Project): string {
+function classificationSignature(
+  project?: Pick<Project, 'name' | 'path' | 'stacks' | 'dependencies'>,
+): string {
   return JSON.stringify(
     project
       ? {
@@ -61,6 +65,7 @@ export function useProjectSetup({
   const [candidatePath, setCandidatePath] = useState(initialPath);
   const [requirements, updateRequirements] = useState('');
   const [preset, updatePreset] = useState('auto');
+  const pendingKit = useRef<string | undefined>(undefined);
   const [providers, setProviders] = useState<Provider[]>(state.settings.defaultProviders);
   const [selected, setSelected] = useState<string[]>([]);
   const [detected, setDetected] = useState<SetupDetection>();
@@ -71,6 +76,7 @@ export function useProjectSetup({
   const [agentsOpen, setAgentsOpen] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const [replaceExisting, setReplaceExisting] = useState(false);
+  const [removeCopies, setRemoveCopies] = useState<string[]>([]);
   const [plan, setPlan] = useState<PlanView>();
   const [edited, setEdited] = useState(false);
   const [recoveryDraft, setRecoveryDraft] = useState(readProjectDraft);
@@ -78,8 +84,9 @@ export function useProjectSetup({
   const request = useRef<{ generation: number; controller?: AbortController }>({ generation: 0 });
   const edits = useRef(new Map<string, boolean>());
   const providerEdited = useRef(false);
-  const entries = useRef(state.entries);
-  entries.current = state.entries;
+  const client = useQueryClient();
+  const catalog = useQuery({ ...catalogQuery, enabled: Boolean(detected && active) });
+  const entries = catalog.data?.entries;
   const signature = JSON.stringify({
     path,
     candidatePath,
@@ -88,6 +95,7 @@ export function useProjectSetup({
     providers,
     selected,
     replaceExisting,
+    removeCopies,
     reviewed,
   });
   const currentDraft = useRef(signature);
@@ -148,6 +156,16 @@ export function useProjectSetup({
     previousProject.current = id ? { id, classification: projectClassification } : undefined;
   }, [detected?.project.id, projectClassification, inspectedClassification, invalidate]);
 
+  const lastScanAt = state.lastScan?.completedAt;
+  const previousScanAt = useRef(lastScanAt);
+  useEffect(() => {
+    if (previousScanAt.current === lastScanAt) return;
+    previousScanAt.current = lastScanAt;
+    if (path && detected && !busy && candidatePath.trim() === path) {
+      void inspect(path, requirements, preset);
+    }
+  });
+
   async function inspect(
     projectPath = path,
     nextRequirements = requirements,
@@ -163,24 +181,25 @@ export function useProjectSetup({
     setInspectionError('');
     setReviewed(false);
     try {
-      const result = await api<SetupDetection>(
-        'detect',
-        'POST',
+      const result = await call(
+        'POST /api/v2/detect',
         {
           projectPath,
           requirements: nextRequirements,
           ...(nextPreset !== 'auto' ? { presetId: nextPreset } : {}),
           restorePrevious,
         },
-        controller.signal,
+        { signal: controller.signal },
       );
+      if (generation !== request.current.generation || controller.signal.aborted) return;
+      const { entries: available } = await client.fetchQuery(catalogQuery);
       if (generation !== request.current.generation || controller.signal.aborted) return;
       setDetected(result);
       rememberProject(result.project.id);
       setNeedsInspection(false);
       if (restoredSelection) {
         edits.current = new Map(
-          entries.current.map((entry) => [entry.id, restoredSelection.includes(entry.id)]),
+          available.map((entry) => [entry.id, restoredSelection.includes(entry.id)]),
         );
         setSelected(restoredSelection);
         return;
@@ -202,9 +221,9 @@ export function useProjectSetup({
         ...setupSelection(
           result.recommendations.filter((item) => item.selected).map((item) => item.entry.id),
           edits.current,
-          entries.current,
+          available,
         ),
-        ...current.filter((id) => !entries.current.some((entry) => entry.id === id)),
+        ...current.filter((id) => !available.some((entry) => entry.id === id)),
       ]);
       if (!result.project.stacks.length) setOptionsOpen(true);
     } catch (error) {
@@ -233,8 +252,12 @@ export function useProjectSetup({
       setPath(target);
       setCandidatePath(target);
       updateRequirements('');
-      updatePreset('auto');
-      setProviders(state.settings.defaultProviders);
+      const kit = pendingKit.current ?? 'auto';
+      pendingKit.current = undefined;
+      updatePreset(kit);
+      setProviders(
+        state.presets.find((item) => item.id === kit)?.providers ?? state.settings.defaultProviders,
+      );
       providerEdited.current = false;
       setSelected([]);
       setDetected(undefined);
@@ -242,8 +265,9 @@ export function useProjectSetup({
       setAgentsOpen(false);
       setEdited(false);
       setReplaceExisting(false);
+      setRemoveCopies([]);
       setPlan(undefined);
-      void inspect(target, '', 'auto', true);
+      void inspect(target, '', kit, true);
     };
     if (edited) {
       setCandidatePath(path);
@@ -262,8 +286,12 @@ export function useProjectSetup({
       setPath('');
       setCandidatePath('');
       updateRequirements('');
-      updatePreset('auto');
-      setProviders(state.settings.defaultProviders);
+      const kit = pendingKit.current ?? 'auto';
+      pendingKit.current = undefined;
+      updatePreset(kit);
+      setProviders(
+        state.presets.find((item) => item.id === kit)?.providers ?? state.settings.defaultProviders,
+      );
       providerEdited.current = false;
       setSelected([]);
       setDetected(undefined);
@@ -273,6 +301,7 @@ export function useProjectSetup({
       setAgentsOpen(false);
       setEdited(false);
       setReplaceExisting(false);
+      setRemoveCopies([]);
       setPlan(undefined);
     };
     if (edited) guard(proceed);
@@ -340,6 +369,20 @@ export function useProjectSetup({
     setEdited(true);
     invalidate();
   }
+  useEffect(() => {
+    if (!active) return;
+    const kit = takeKit();
+    const chosen = kit ? state.presets.find((item) => item.id === kit) : undefined;
+    if (!chosen) return;
+    if (path) {
+      changePreset(chosen.id);
+      setOptionsOpen(true);
+      return;
+    }
+    // A kit picked on the Kits page is the starting choice for the next folder, not an edit.
+    pendingKit.current = chosen.id;
+    updatePreset(chosen.id);
+  });
   function changePreset(value: string): void {
     updatePreset(value);
     if (!providerEdited.current)
@@ -367,7 +410,7 @@ export function useProjectSetup({
     setProviders([...providers]);
   }
   function toggleEntry(id: string): void {
-    const entry = state.entries.find((value) => value.id === id);
+    const entry = entries?.find((value) => value.id === id);
     setEdited(true);
     setReviewed(false);
     if (!entry) {
@@ -380,7 +423,7 @@ export function useProjectSetup({
       edits.current.set(id, enabled);
       if (!enabled) return current.filter((value) => value !== id);
       const retained = current.filter((value) => {
-        const other = state.entries.find((item) => item.id === value);
+        const other = entries?.find((item) => item.id === value);
         const conflict = other?.kind === entry.kind && slug(other?.name || '') === slug(entry.name);
         if (conflict) edits.current.set(value, false);
         return !conflict;
@@ -395,7 +438,7 @@ export function useProjectSetup({
     setSelected((current) => {
       if (current.includes(entry.id)) return current;
       const retained = current.filter((id) => {
-        const other = entries.current.find((item) => item.id === id);
+        const other = entries?.find((item) => item.id === id);
         const conflict = other?.kind === entry.kind && slug(other.name) === slug(entry.name);
         if (conflict) edits.current.set(id, false);
         return !conflict;
@@ -411,14 +454,14 @@ export function useProjectSetup({
       candidatePath.trim() !== path ||
       busy ||
       !providers.length ||
-      selected.some((id) => !state.entries.some((entry) => entry.id === id))
+      selected.some((id) => !entries?.some((entry) => entry.id === id))
     )
       return;
     const generation = request.current.generation;
     const requestedDraft = signature;
     setBusy(true);
     try {
-      const prepared = await api<PlanView>('plans', 'POST', {
+      const prepared = await call('POST /api/v2/plans', {
         projectPath: path,
         requirements,
         presetId: detected?.presetId || undefined,
@@ -427,6 +470,7 @@ export function useProjectSetup({
         includeRules: true,
         allowReviewed: reviewed,
         replaceExisting,
+        removeCopies,
       });
       if (generation === request.current.generation && requestedDraft === currentDraft.current)
         setPlan(prepared);
@@ -453,14 +497,17 @@ export function useProjectSetup({
         providers,
         selected,
         replaceExisting,
+        removeCopies: [],
         reviewed: false,
       }),
     );
     setEdited(false);
     setReviewed(false);
+    setRemoveCopies([]);
     void refresh().catch((error) => notify((error as Error).message, true));
   }
   return {
+    catalog: catalog.data,
     path,
     candidatePath,
     requirements,
@@ -482,6 +529,13 @@ export function useProjectSetup({
       setEdited(true);
       setReviewed(false);
       setReplaceExisting(value);
+    },
+    removeCopies,
+    toggleCopy: (copy: string) => {
+      setEdited(true);
+      setRemoveCopies((current) =>
+        current.includes(copy) ? current.filter((item) => item !== copy) : [...current, copy],
+      );
     },
     plan,
     setPlan,

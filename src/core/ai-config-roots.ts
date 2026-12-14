@@ -1,6 +1,6 @@
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import {
   type AiConfigRoot,
   dependencyDirectories,
@@ -9,6 +9,7 @@ import {
 } from './inventory-paths';
 import type { Settings } from './model';
 import { inside } from './safety';
+import type { Store } from './store';
 
 const MAX_PROFILES = 128;
 const PROFILE_PROVIDERS = ['claude', 'codex'] as const;
@@ -28,6 +29,8 @@ export async function userAiRoots(
       ['.config/opencode', 'opencode'],
       ['.gemini/config', 'antigravity'],
       ['.gemini/antigravity', 'antigravity'],
+      ['.gemini/antigravity-cli', 'antigravity'],
+      ['.gemini/antigravity-ide', 'antigravity'],
     ].map(([path, provider]) => ({
       path: join(home, path!),
       provider: provider!,
@@ -68,6 +71,34 @@ export async function userAiRoots(
       else skipped.push(`${path}: External AI profile directory excluded.`);
     }
   }
+  // T3 Code keeps one private home per provider profile: Codex shadows and Antigravity profiles.
+  const t3Base = join(home, '.t3/userdata/providers');
+  const canonicalT3 = await realpath(t3Base).catch(() => undefined);
+  const t3Roots: { path: string; provider: string }[] = [];
+  for (const profile of (
+    await readdir(join(t3Base, 'codex'), { withFileTypes: true }).catch(() => [])
+  ).slice(0, MAX_PROFILES))
+    if (profile.isDirectory())
+      t3Roots.push({ path: join(t3Base, 'codex', profile.name, 'shadow'), provider: 'codex' });
+  for (const profile of (
+    await readdir(join(t3Base, 'antigravity'), { withFileTypes: true }).catch(() => [])
+  ).slice(0, MAX_PROFILES))
+    if (profile.isDirectory()) {
+      t3Roots.push({ path: join(t3Base, 'antigravity', profile.name), provider: 'gemini' });
+      t3Roots.push({
+        path: join(t3Base, 'antigravity', profile.name, 'antigravity-cli'),
+        provider: 'antigravity',
+      });
+      t3Roots.push({
+        path: join(t3Base, 'antigravity', profile.name, 'config'),
+        provider: 'antigravity',
+      });
+    }
+  for (const root of t3Roots) {
+    const canonical = await realpath(root.path).catch(() => undefined);
+    if (canonical && canonicalT3 && inside(canonicalT3, canonical))
+      roots.push({ path: root.path, provider: root.provider, origin: 't3' });
+  }
   const canonicalHome = await realpath(home).catch(() => resolve(home));
   for (const root of custom) {
     const path = resolve(root.path.startsWith('~/') ? join(home, root.path.slice(2)) : root.path);
@@ -95,7 +126,11 @@ export async function userAiRoots(
     const canonical = await realpath(root.path).catch(() => undefined);
     if (
       !canonical ||
-      canonical.split(sep).some((part) => ['.ssh', '.aws', '.gnupg', '.azure'].includes(part))
+      canonical.split(sep).some((part) => ['.ssh', '.aws', '.gnupg', '.azure'].includes(part)) ||
+      (inside(canonicalHome, canonical) &&
+        relative(canonicalHome, canonical)
+          .split(sep)
+          .some((part) => privateRuntimeDirectories.has(part)))
     ) {
       skipped.push(`${root.path}: Private account or unavailable AI config target excluded.`);
       continue;
@@ -111,3 +146,11 @@ export async function userAiRoots(
   }
   return result;
 }
+
+/** The user-level roots Rigshelf reads, with a warning for each one it skipped. */
+export async function observedAiRoots(store: Store) {
+  const warnings: string[] = [];
+  const roots = await userAiRoots(homedir(), warnings, process.env, store.settings().aiConfigRoots);
+  return { roots, warnings };
+}
+export type ObservedAiRoots = Awaited<ReturnType<typeof observedAiRoots>>;

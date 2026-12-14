@@ -1,9 +1,11 @@
 import { ArrowRight, FileText } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { documentChoices } from '../../src/core/document-index';
 import type { Project, Rule } from '../../src/core/model';
 import type { PlanView } from '../../src/core/plan-view';
 import { AiAssist } from '../AiAssist';
-import { api, shortPath } from '../api';
+import { shortPath } from '../api';
+import { call } from '../app/client';
 import { Button, CopyButton, Modal, Notice, Spinner } from '../components';
 import { useDraftGuard } from '../drafts';
 import { type FilePane, FileScrollArea, FileWorkspace } from '../FileWorkspace';
@@ -12,7 +14,7 @@ import { ModalPresence } from '../ModalPresence';
 import type { PageProps } from '../main';
 import { RuleEditor } from './Directives';
 import { PlanReview } from './PlanReview';
-import { type DocumentChoice, ProjectDocuments } from './ProjectDocuments';
+import { type DocumentChoice, ProjectDocuments, type ProjectEntryChoice } from './ProjectDocuments';
 
 interface ProjectDocument {
   path: string;
@@ -35,6 +37,8 @@ export function ProjectFileBrowser({
   project: Project;
 }) {
   const [selection, setSelection] = useState<DocumentChoice>();
+  const [selectedEntry, setSelectedEntry] = useState<ProjectEntryChoice>();
+  const [entryBody, setEntryBody] = useState<string>();
   const [document, setDocument] = useState<ProjectDocument>();
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState(false);
@@ -59,6 +63,71 @@ export function ProjectFileBrowser({
     [],
   );
 
+  const previousInventory = useRef({
+    project,
+    installations: state.installations,
+    entries: state.entries,
+  });
+  useEffect(() => {
+    const prev = previousInventory.current;
+    if (
+      prev.project === project &&
+      prev.installations === state.installations &&
+      prev.entries === state.entries
+    )
+      return;
+    previousInventory.current = {
+      project,
+      installations: state.installations,
+      entries: state.entries,
+    };
+    if (dirty) return;
+    if (selection) {
+      const choices = documentChoices(project, state.globalAiFiles);
+      const next = choices.find(
+        (file) =>
+          (selection.id && file.id === selection.id) ||
+          file.sourcePath === selection.sourcePath ||
+          (selection.scope === file.scope && selection.path === file.path),
+      );
+      if (next) void openDocument(next, true);
+      else {
+        setSelection(undefined);
+        setDocument(undefined);
+        setEditing(false);
+        setError('');
+      }
+    } else if (selectedEntry) {
+      const installs = state.installations.filter(
+        (item) =>
+          item.projectId === project.id &&
+          selectedEntry.installPaths.includes(item.path.split('#')[0]!),
+      );
+      const updated = installs.length
+        ? state.entries.find(
+            (item) =>
+              item.kind === selectedEntry.kind &&
+              installs.some((install) => install.entryId === item.id),
+          )
+        : undefined;
+      if (updated) {
+        const matchedInstalls = installs.filter((item) => item.entryId === updated.id);
+        void openEntry(
+          {
+            ...updated,
+            installPaths: [...new Set(matchedInstalls.map((item) => item.path.split('#')[0]!))],
+            providers: [...new Set(matchedInstalls.map((item) => item.provider))],
+          },
+          true,
+        );
+      } else {
+        setSelectedEntry(undefined);
+        setEntryBody(undefined);
+        setError('');
+      }
+    }
+  });
+
   async function openDocument(file: DocumentChoice, reload = false): Promise<void> {
     setPane('reader');
     if (!reload && document && selection?.sourcePath === file.sourcePath) return;
@@ -67,6 +136,8 @@ export function ProjectFileBrowser({
     request.current = controller;
     const version = ++requestVersion.current;
     setSelection(file);
+    setSelectedEntry(undefined);
+    setEntryBody(undefined);
     setDocument(undefined);
     setEditing(false);
     setAiDirty(false);
@@ -74,18 +145,47 @@ export function ProjectFileBrowser({
     setLoading(true);
     setError('');
     try {
-      const value = await api<ProjectDocument>(
-        'document',
-        'POST',
+      const value = await call(
+        'POST /api/v2/project-document',
         {
           projectId: project.id,
           ...(file.id ? { documentId: file.id } : { path: file.path }),
         },
-        controller.signal,
+        { signal: controller.signal },
       );
       if (version !== requestVersion.current) return;
       setDocument(value);
       setDraft(value.content);
+    } catch (failure) {
+      if (!controller.signal.aborted && version === requestVersion.current)
+        setError(failure instanceof Error ? failure.message : t('Could not read this file.'));
+    } finally {
+      if (version === requestVersion.current) setLoading(false);
+    }
+  }
+  async function openEntry(entry: ProjectEntryChoice, reload = false): Promise<void> {
+    setPane('reader');
+    if (!reload && selectedEntry?.id === entry.id && entryBody !== undefined) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const version = ++requestVersion.current;
+    setSelectedEntry(entry);
+    setSelection(undefined);
+    setDocument(undefined);
+    setEntryBody(undefined);
+    setEditing(false);
+    setAiDirty(false);
+    setBusy(false);
+    setLoading(true);
+    setError('');
+    try {
+      const detail = await call('GET /api/v2/entries/:id', undefined, {
+        params: { id: entry.id },
+        signal: controller.signal,
+      });
+      if (version !== requestVersion.current) return;
+      setEntryBody(detail.entry.body || detail.entry.description);
     } catch (failure) {
       if (!controller.signal.aborted && version === requestVersion.current)
         setError(failure instanceof Error ? failure.message : t('Could not read this file.'));
@@ -98,7 +198,7 @@ export function ProjectFileBrowser({
     const version = requestVersion.current;
     setBusy(true);
     try {
-      const next = await api<PlanView>('document-plan', 'POST', {
+      const next = await call('POST /api/v2/document-plan', {
         projectId: project.id,
         path: document.path,
         digest: document.digest,
@@ -116,11 +216,18 @@ export function ProjectFileBrowser({
       <FileWorkspace
         pane={pane}
         onPaneChange={setPane}
-        selectionKey={selection?.id || selection?.sourcePath}
+        selectionKey={selectedEntry?.id || selection?.id || selection?.sourcePath}
         sidebar={
           <>
             <ProjectDocuments
               project={project}
+              entries={state.entries}
+              installations={state.installations}
+              selectedEntryId={selectedEntry?.id}
+              onOpenEntry={(entry) => {
+                if (selectedEntry?.id === entry.id && entryBody !== undefined) setPane('reader');
+                else guard(() => void openEntry(entry));
+              }}
               sharedFiles={state.globalAiFiles}
               sharedWarnings={state.globalAiWarnings}
               selectedKey={selection?.id || selection?.sourcePath}
@@ -137,7 +244,41 @@ export function ProjectFileBrowser({
           </>
         }
       >
-        {selection ? (
+        {selectedEntry ? (
+          <>
+            <div className="file-reader-header">
+              <div>
+                <h3 className="file-reader-heading" tabIndex={-1}>
+                  {selectedEntry.name}
+                </h3>
+                <small title={selectedEntry.installPaths[0]}>
+                  {shortPath(selectedEntry.installPaths[0] || '')}
+                </small>
+              </div>
+              {entryBody !== undefined && <CopyButton text={entryBody} />}
+            </div>
+            <FileScrollArea className="file-reader-scroll" label={t('File reading area')}>
+              {loading && <Spinner text={t('Reading document')} />}
+              {error && (
+                <div className="file-reader-error" role="alert">
+                  <p>{error}</p>
+                  <Button variant="secondary" onClick={() => void openEntry(selectedEntry)}>
+                    {t('Try again')}
+                  </Button>
+                </div>
+              )}
+              {entryBody !== undefined && (
+                <pre className="content-preview document-preview">{entryBody}</pre>
+              )}
+            </FileScrollArea>
+            <div className="file-reader-footer button-row">
+              <Button variant="secondary" onClick={() => navigate('library', project.path)}>
+                {t('View in Library')}
+                <ArrowRight size={14} />
+              </Button>
+            </div>
+          </>
+        ) : selection ? (
           <>
             <div className="file-reader-header">
               <div>

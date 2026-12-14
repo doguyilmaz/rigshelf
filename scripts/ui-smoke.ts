@@ -37,7 +37,8 @@ page.on('pageerror', (error) => errors.push(error.message));
 const directory = resolve('.local/qa');
 await mkdir(directory, { recursive: true });
 try {
-  await page.goto(server.accessUrl);
+  await page.goto(server.browserLaunchUrl());
+  await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
   await assertNeutralTheme(page, 'initial setup');
   await page.screenshot({ path: join(directory, 'setup-desktop.png'), fullPage: true });
@@ -56,17 +57,21 @@ try {
   const agents = await Bun.file(join(data.project, 'AGENTS.md')).text();
   if (!agents.includes('Preserve this team guidance.') || !agents.includes('Active kit'))
     throw new Error('Setup failed to preserve/add guidance.');
+  await page.getByRole('button', { name: 'Refresh workbench', exact: true }).click();
+  await page.getByText('Workbench refreshed', { exact: true }).waitFor();
   const accessibility: Record<string, unknown> = {};
-  for (const [nav, hash] of [
-    ['Library', 'library'],
-    ['Projects', 'projects'],
-    ['Presets', 'presets'],
-    ['Directives', 'directives'],
-    ['Activity', 'activity'],
-    ['Settings', 'settings'],
+  for (const [nav, hash, heading] of [
+    ['Library', 'library', 'Library'],
+    ['Projects', 'projects', 'Your projects'],
+    ['Kits', 'presets', 'Kits'],
+    ['Directives', 'directives', 'Directives'],
+    ['Activity', 'activity', 'Activity'],
+    ['Settings', 'settings', 'Settings'],
+    ['Sources', 'sources', 'Sources'],
   ] as const) {
     await navigateTo(page, nav);
     await page.waitForURL(`**/#${hash}`);
+    await page.getByRole('heading', { name: heading, level: 1, exact: true }).waitFor();
     await assertNeutralTheme(page, hash);
     await page.screenshot({ path: join(directory, `${hash}-desktop.png`), fullPage: true });
     const result = await new AxeBuilder({ page })
@@ -79,13 +84,23 @@ try {
       nodes: violation.nodes.map((node) => ({ target: node.target, summary: node.failureSummary })),
     }));
   }
-  await page.getByRole('button', { name: 'Set up a project', exact: true }).first().click();
+  await navigateTo(page, 'Set up a project');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: join(directory, 'setup-mobile.png'), fullPage: true });
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
   );
   if (overflow) throw new Error('Mobile layout overflows horizontally.');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const bar = page.locator('.rs-sidebar');
+    const setup = await bar
+      .getByRole('link', { name: 'Set up a project', exact: true })
+      .boundingBox();
+    const settings = await bar.getByRole('link', { name: 'Settings', exact: true }).boundingBox();
+    if (!setup || !settings || settings.x + settings.width > width)
+      throw new Error(`Compact navigation hides setup or settings at ${width}px.`);
+  }
   await Bun.write(
     join(directory, 'ui-report.json'),
     JSON.stringify({ errors, accessibility, overflow }, null, 2),

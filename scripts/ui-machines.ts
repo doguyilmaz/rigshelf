@@ -6,7 +6,9 @@ import type { MachineInventory } from '../src/core/machine-inventory';
 import type { RemoteRunner } from '../src/core/machine-ssh';
 import { createPlan, executePlan } from '../src/core/planner';
 import { startServer } from '../src/server';
+import { VERSION } from '../src/version';
 import { fixture, sampleSkill } from '../tests/helpers';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 await Bun.write(join(data.home, '.ssh/config'), 'Host build-box\n  HostName 192.0.2.10\n');
@@ -36,7 +38,7 @@ const localPlanId = '2d8f3e3a-4b6c-4eaf-9c73-8f4a5b6c7d8e';
 const guidancePlanId = '3e9a4f4b-5c7d-4fb0-ad84-9a5b6c7d8e9f';
 const remote: MachineInventory = {
   version: 1,
-  rigshelf: '0.1.0',
+  rigshelf: VERSION,
   global: [],
   projects: [
     {
@@ -115,14 +117,14 @@ async function audit(name: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Machines', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Other machines', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Machines', exact: true })).toBeVisible();
   await expect(page.getByText('build-box', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(
     page.getByText(
-      'Rigshelf 0.1.0 here and 0.0.9 on build-box. Install the same version on both machines.',
+      `Rigshelf ${VERSION} here and 0.0.9 on build-box. Install the same version on both machines.`,
     ),
   ).toBeVisible();
   const project = page.locator('.machine-card').filter({ hasText: 'github.com/owner/app' });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { backupOperationView } from '../src/core/backup-actions';
-import { formatDate } from './api';
+import { formatBytes, formatDate } from './api';
 import { Badge, Button, ExternalLink, Notice, Spinner } from './components';
 import { t } from './i18n';
 
@@ -55,7 +55,7 @@ export function BackupOperationCard({
       <p className="backup-receipt">
         <span>{t('Snapshot')}</span>
         <code title={operation.manifestDigest}>{operation.manifestDigest.slice(0, 16)}</code>
-        <span>{(operation.archiveBytes / 1024).toFixed(1)} KiB</span>
+        <span>{formatBytes(operation.archiveBytes)}</span>
       </p>
       {operation.pullRequest && (
         <p>

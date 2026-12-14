@@ -1,8 +1,13 @@
 import { afterEach, expect, test } from 'bun:test';
 
 import type { MachineInventory } from '../src/core/machine-inventory';
-import { sshHostAliases } from '../src/core/machine-routes';
-import { route } from '../src/core/service';
+import {
+  applyOnMachine,
+  compareMachine,
+  sshHostAliases,
+  syncMachine,
+} from '../src/core/machine-routes';
+import { VERSION } from '../src/version';
 import { fixture } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -27,7 +32,7 @@ test('machine routes compare, prepare and apply through the injected runner', as
   const data = await fixture();
   cleanups.push(data.cleanup);
   data.store.put('settings', { id: 'main', ...data.store.settings(), roots: [data.project] });
-  const remote: MachineInventory = { version: 1, rigshelf: '0.1.0', global: [], projects: [] };
+  const remote: MachineInventory = { version: 1, rigshelf: VERSION, global: [], projects: [] };
   const calls: string[] = [];
   const machineRunner = async (args: string[], input?: string) => {
     const command = args.at(-1)!;
@@ -36,7 +41,7 @@ test('machine routes compare, prepare and apply through the injected runner', as
       return {
         code: 0,
         stdout: JSON.stringify({
-          here: { rigshelf: '0.1.0', platform: 'linux-x64', harnesses: { claude: true } },
+          here: { rigshelf: VERSION, platform: 'linux-x64', harnesses: { claude: true } },
         }),
         stderr: '',
       };
@@ -57,46 +62,19 @@ test('machine routes compare, prepare and apply through the injected runner', as
     }
     return { code: 0, stdout: JSON.stringify({ status: 'applied', fileCount: 2 }), stderr: '' };
   };
-  const compared = (await route(
-    data.store,
-    'POST',
-    'machines/compare',
-    { alias: 'build-box' },
-    { machineRunner, machineHome: data.home },
-  )) as {
-    doctor: { there: { platform: string }; sameVersion: boolean };
-    report: { global: unknown };
-  };
+  const access = { run: machineRunner, home: data.home };
+  const compared = await compareMachine(data.store, { alias: 'build-box' }, access);
   expect(compared.doctor).toMatchObject({ there: { platform: 'linux-x64' }, sameVersion: true });
   expect(compared.report.global).toBeDefined();
-  const prepared = (await route(
-    data.store,
-    'POST',
-    'machines/sync',
-    { alias: 'build-box' },
-    { machineRunner, machineHome: data.home },
-  )) as {
-    prepared: { projects: unknown[] };
-  };
+  const prepared = await syncMachine(data.store, { alias: 'build-box' }, access);
   expect(prepared.prepared.projects).toEqual([]);
-  const applied = await route(
-    data.store,
-    'POST',
-    'machines/apply',
+  const applied = await applyOnMachine(
     { alias: 'build-box', planIds: ['0b6d1c1e-2f4a-4c8e-9a51-6d2f3e4a5b6c'] },
-    { machineRunner, machineHome: data.home },
+    access,
   );
   expect(applied).toEqual({
     results: [{ planId: '0b6d1c1e-2f4a-4c8e-9a51-6d2f3e4a5b6c', status: 'applied', fileCount: 2 }],
   });
   expect(calls.some((command) => command.includes('rigshelf apply 0b6d1c1e'))).toBe(true);
-  await expect(
-    route(
-      data.store,
-      'POST',
-      'machines/compare',
-      { alias: 'bad alias' },
-      { machineRunner, machineHome: data.home },
-    ),
-  ).rejects.toThrow();
+  await expect(compareMachine(data.store, { alias: 'bad alias' }, access)).rejects.toThrow();
 });

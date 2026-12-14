@@ -39,7 +39,7 @@ Relative bridge definitions are found in the working directory or its parents so
 
 Project-local aliases between the same skill location can share a canonical file. Links to global or external directories are protected; copy them into the project before a managed replacement. Distinct revisions with the same portable name cannot be selected together. Both OpenCode JSON and JSONC existing at once require choosing one active configuration.
 
-Detection covers JavaScript/TypeScript, Expo/React Native, Swift/Objective-C Apple projects, Kotlin/Android/JVM, Go, Rust, Python and .NET signals, including bounded common workspace layouts. Requirements and manual classification resolve ambiguous layouts. Detection does not scaffold application code or install application dependencies.
+Detection covers JavaScript/TypeScript, Expo/React Native, Flutter, Swift/Objective-C Apple projects, Kotlin/Android/JVM, Go, Rust, Python and .NET signals, including bounded common workspace layouts. Expo projects with a static platform list in `app.json` use those targets. Flutter detection reads the SDK declaration and looks for each platform's application files. Electron and Tauri dependencies identify desktop projects. Projects with several platforms appear in each applicable directory filter. Requirements and manual classification resolve ambiguous layouts. Detection does not scaffold application code or install application dependencies.
 
 macOS is the primary development/test platform. The CI workflow targets Linux. Native Windows paths and every live vendor CLI/version have not been manually certified. Generated formats and conversions are tested with local fixtures, and compatibility notes remain visible in each plan.
 

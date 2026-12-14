@@ -7,6 +7,7 @@ import { Store } from '../src/core/store';
 import { startServer } from '../src/server';
 import { fixture, sampleSkill } from '../tests/helpers';
 import { shortPath } from '../web/api';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const catalog = new Store(join(data.root, 'rigshelf'));
@@ -27,7 +28,8 @@ const errors: string[] = [];
 page.on('pageerror', (error) => errors.push(error.message));
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Discovery and data', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Library storage', exact: true })).toBeVisible();
   await expect(page.getByText(shortPath(catalog.directory), { exact: true })).toBeVisible();
   await page.getByLabel('Connection harness', { exact: true }).click();
@@ -60,8 +62,8 @@ try {
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(remote.accessUrl);
-      const badge = page.locator(width > 800 ? '.experience-remote' : '.experience-remote-line');
-      await expect(badge).toHaveText('Remote: build-box');
+      const badge = page.locator('.rs-brand small');
+      await expect(badge).toHaveText('build-box');
       await expect(badge).toBeVisible();
       const box = await badge.boundingBox();
       expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
@@ -72,7 +74,7 @@ try {
   expect(errors).toEqual([]);
   const report = {
     checks: [
-      'A workbench opened through ui <alias> names its machine in the header at desktop and phone widths.',
+      'A workbench opened through ui <alias> names its machine in the sidebar brand at desktop and phone widths.',
       'Library storage shows its actual path in English and Turkish.',
       'New connection snippets use Rigshelf in native Codex configuration; existing content and resources remain unchanged.',
       'Storage and connection preview fit three desktop/mobile widths without page errors or automated accessibility violations.',

@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { randomInt } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { exportLibrary } from '../src/core/backup';
 import { S3BackupSchema } from '../src/core/backup-destinations';
@@ -8,7 +7,7 @@ import { prepareRemoteBackup, saveBackupDestination } from '../src/core/backup-m
 import { s3BackupTransport } from '../src/core/backup-s3';
 import { startServer } from '../src/server';
 import { MemoryS3 } from './fixtures/backup-s3';
-import { fixture, sampleSkill } from './helpers';
+import { fixture, freePort, sampleSkill } from './helpers';
 
 test('private HTTP backup routes reject unauthorized requests and drain a cancelled Sync before shutdown', async () => {
   const data = await fixture();
@@ -44,26 +43,26 @@ test('private HTTP backup routes reject unauthorized requests and drain a cancel
       throw new Error('Fixture read was cancelled');
     },
   });
-  const port = randomInt(48000, 59000);
+  const port = freePort();
   const server = startServer(data.store, port, { backupTransport: factory });
   const base = `http://127.0.0.1:${port}`;
   const token = new URLSearchParams(new URL(server.accessUrl).hash.slice(1)).get('access')!;
   const headers = { 'x-rigshelf-token': token, 'content-type': 'application/json' };
   try {
-    const unauthorized = await fetch(`${base}/api/backup-reviews/${review.id}/sync`, {
+    const unauthorized = await fetch(`${base}/api/v2/backup-reviews/${review.id}/sync`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: '{}',
     });
     expect(unauthorized.status).toBe(403);
-    const foreign = await fetch(`${base}/api/backup-reviews/${review.id}/sync`, {
+    const foreign = await fetch(`${base}/api/v2/backup-reviews/${review.id}/sync`, {
       method: 'POST',
       headers: { ...headers, origin: 'https://untrusted.invalid' },
       body: '{}',
     });
     expect(foreign.status).toBe(403);
     expect(data.store.list('backup-operation')).toHaveLength(0);
-    const response = await fetch(`${base}/api/backup-reviews/${review.id}/sync`, {
+    const response = await fetch(`${base}/api/v2/backup-reviews/${review.id}/sync`, {
       method: 'POST',
       headers,
       body: '{}',
@@ -73,12 +72,12 @@ test('private HTTP backup routes reject unauthorized requests and drain a cancel
     expect(operation).not.toHaveProperty('ownerPid');
     expect(operation).not.toHaveProperty('ownerSession');
     await began;
-    const listing = await (await fetch(`${base}/api/backup-destinations`, { headers })).text();
+    const listing = await (await fetch(`${base}/api/v2/backup-destinations`, { headers })).text();
     expect(listing).not.toContain('fixture-secret');
     expect(listing).not.toContain('ownerPid');
     expect(JSON.stringify(exportLibrary(data.store))).not.toContain(destination.endpoint);
     data.store.put('backup-destination', { ...destination, name: 'Newer private fixture label' });
-    const stale = await fetch(`${base}/api/backup-destinations`, {
+    const stale = await fetch(`${base}/api/v2/backup-destinations`, {
       method: 'POST',
       headers,
       body: JSON.stringify({

@@ -76,7 +76,7 @@ async function browserServer(executable: string, assets: StaticAsset[]): Promise
   const port = reservation.port;
   await reservation.stop(true);
   const log = join(fixture, `ui-${crypto.randomUUID()}.log`);
-  const child = Bun.spawn([executable, 'ui', '--port', String(port)], {
+  const child = Bun.spawn([executable, '--port', String(port)], {
     cwd,
     env: environment,
     stdout: Bun.file(log),
@@ -227,6 +227,9 @@ async function check(archive: string): Promise<void> {
   const executable = join(destination, portable ? 'bin/rigshelf' : 'rigshelf');
   const version = (await command(executable, ['--version'])).trim();
   assert(version === `Rigshelf ${VERSION}`, `Package version mismatch: ${version.slice(0, 120)}`);
+  for (const flag of ['-v', 'version']) {
+    assert((await command(executable, [flag])).trim() === version, 'Version alias failed.');
+  }
   const links = join(fixture, `linked launchers-${crypto.randomUUID()}`);
   await mkdir(links);
   const linkedExecutable = join(links, 'rigshelf');
@@ -235,12 +238,14 @@ async function check(archive: string): Promise<void> {
     (await command(linkedExecutable, ['--version'])).trim() === `Rigshelf ${VERSION}`,
     'Linked primary launcher failed.',
   );
+  for (const flag of ['--help', '-h', 'help']) {
+    assert(
+      (await command(executable, [flag])).includes('rigshelf setup'),
+      'Packaged help missing.',
+    );
+  }
   assert(
-    (await command(executable, ['--help'])).includes('rigshelf setup'),
-    'Packaged help missing.',
-  );
-  assert(
-    !(await Bun.file(join(environment.RIGSHELF_DATA_DIR, 'catalog.sqlite')).exists()),
+    !(await Bun.file(join(environment.RIGSHELF_DATA_DIR, 'library', 'manifest.json')).exists()),
     'Version/help created catalog state.',
   );
   const doctor = JSON.parse(await command(executable, ['doctor']));

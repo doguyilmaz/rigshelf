@@ -1,168 +1,113 @@
-import { ArrowRight, ArrowUpRight, FolderOpen, Plus, Zap } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { ArrowRight, Plus, RefreshCw, Zap } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { Project } from '../../src/core/model';
-import { api, apiId, formatDate, shortPath } from '../api';
-import { Badge, Button, Empty, Modal, Notice, PageHeader, SearchBox } from '../components';
+import { formatDate, shortPath } from '../api';
+import type { ShellProps } from '../app/CatalogPage';
+import { call } from '../app/client';
+import { Button, Modal, Notice, Spinner } from '../components';
 import { requestDiscard, useDraftGuard } from '../drafts';
-import { countText, PAGE_SIZE } from '../format';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import type { PageProps } from '../main';
-import { Select } from '../Select';
+import { ProjectStamp } from '../ProjectIdentity';
+import { ProjectDirectory } from './ProjectDirectory';
 import { ProjectFileBrowser } from './ProjectFileBrowser';
 import { ProjectMaintenance } from './ProjectMaintenance';
 
-export function Projects(props: PageProps): ReactNode {
+export function Projects(props: ShellProps): ReactNode {
   const { state, navigate } = props;
-  const [query, setQuery] = useState('');
-  const [stack, setStack] = useState('all');
-  const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string>();
   const selected = state.projects.find((project) => project.id === selectedId);
-  const projects = state.projects.filter(
-    (project) =>
-      `${project.name} ${project.path} ${project.stacks.join(' ')}`
-        .toLowerCase()
-        .includes(query.toLowerCase()) &&
-      (stack === 'all' || project.stacks.includes(stack)),
-  );
-  const stacks = [...new Set(state.projects.flatMap((project) => project.stacks))].sort();
+  const counts = useQuery({
+    queryKey: ['project-counts'],
+    queryFn: ({ signal }) => call('GET /api/v2/project-counts', undefined, { signal }),
+    enabled: state.projects.length > 0,
+  });
+  const inventory = useQuery({
+    queryKey: ['project-inventory', selectedId],
+    queryFn: ({ signal }) =>
+      call('GET /api/v2/projects/:id/inventory', undefined, {
+        params: { id: selectedId! },
+        signal,
+      }),
+    enabled: Boolean(selected),
+  });
+  const scan = useMutation({
+    mutationFn: () => call('POST /api/v2/scan'),
+    onSuccess: ({ started }) => {
+      if (started) props.notify(t('Scan started'));
+      return props.refresh();
+    },
+    onError: (error) => props.notify(error.message, true),
+  });
+  const scanning = scan.isPending || state.scan.state === 'running';
   return (
     <>
-      <PageHeader
-        eyebrow={t('A HOME FOR EVERY KIT')}
-        title={t('Your projects')}
-        description={t('Different stacks. Different agents. The right setup for each one.')}
-        action={
+      <header className="project-page-head">
+        <h1>{t('Your projects')}</h1>
+        <div className="project-page-actions">
+          {!!state.projects.length && (
+            <Button
+              variant="ghost"
+              className="project-scan"
+              aria-label={scanning ? t('Scanning your folders…') : t('Scan this machine')}
+              title={t('Scan this machine')}
+              disabled={scanning}
+              onClick={() => scan.mutate()}
+            >
+              <RefreshCw size={15} aria-hidden="true" />
+              <span>{t('Scan')}</span>
+            </Button>
+          )}
           <Button onClick={() => navigate('setup', '')}>
             <Plus size={16} />
             {t('Set up a project')}
           </Button>
-        }
+        </div>
+      </header>
+      {counts.isError && (
+        <Notice>
+          <p role="alert">{counts.error.message}</p>
+          <Button onClick={() => void counts.refetch()}>{t('Try again')}</Button>
+        </Notice>
+      )}
+      <ProjectDirectory
+        projects={state.projects}
+        counts={counts.data}
+        approved={new Set(state.approvals?.filter((item) => item.enabled).map((item) => item.id))}
+        onInspect={setSelectedId}
+        onBrowseAssets={(path) => navigate('library', path)}
+        onSetup={(path) => navigate('setup', path)}
+        onScan={() => scan.mutate()}
+        scanning={scanning}
       />
-      <div className="library-toolbar">
-        <SearchBox
-          value={query}
-          onChange={(value) => {
-            setQuery(value);
-            setPage(0);
-          }}
-          placeholder={t('Find a project…')}
-        />
-        <Select
-          value={stack}
-          onValueChange={(value) => {
-            setStack(value);
-            setPage(0);
-          }}
-          label={t('Filter project stack')}
-          searchable
-          options={[
-            { value: 'all', label: t('All stacks') },
-            ...stacks.map((value) => ({ value, label: value })),
-          ]}
-        />
-        <span className="muted">{countText(projects.length, 'project')}</span>
-      </div>
-      {projects.length ? (
-        <div className="project-grid">
-          {projects.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((project) => {
-            const count = new Set(
-              state.installations
-                .filter((location) => location.projectId === project.id)
-                .map((location) => location.entryId),
-            ).size;
-            const approved = state.approvals?.find((value) => value.id === project.id)?.enabled;
-            return (
-              <article className="project-card" key={project.id}>
-                <div className="project-card-top">
-                  <span className="project-folder">
-                    <FolderOpen size={21} strokeWidth={1.5} />
-                  </span>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={t('Inspect {{name}}', { name: project.name })}
-                    onClick={() => setSelectedId(project.id)}
-                  >
-                    <ArrowUpRight size={18} />
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  className="project-name"
-                  onClick={() => setSelectedId(project.id)}
-                >
-                  {project.name}
-                </button>
-                <code title={project.path}>{shortPath(project.path)}</code>
-                <div className="project-tags">
-                  {project.stacks.slice(0, 4).map((value) => (
-                    <Badge key={value}>{value}</Badge>
-                  ))}
-                  {!project.stacks.length && <Badge>{t('Stack unclassified')}</Badge>}
-                </div>
-                <div className="project-card-bottom">
-                  <span>
-                    {countText(count, 'capability', 'capabilities')}
-                    {approved && (
-                      <span className="auto-label">
-                        <Zap size={12} />
-                        {t('Auto-add approved')}
-                      </span>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    className="inline-button"
-                    onClick={() => navigate('setup', project.path)}
-                  >
-                    {t('Set up ')}
-                    <ArrowRight size={14} />
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <Empty
-          title={t('Meet your next project.')}
-          text={t(
-            'Scan your development folders to find existing projects, or set up a new directory.',
-          )}
-        >
-          <Button onClick={() => navigate('library')}>
-            {t('Scan this machine ')}
-            <ArrowRight size={15} />
-          </Button>
-        </Empty>
-      )}
-      {projects.length > PAGE_SIZE && (
-        <div className="list-footer">
-          <span>{countText(projects.length, 'project')}</span>
-          <div className="button-row">
-            <Button
-              variant="ghost"
-              disabled={page === 0}
-              onClick={() => setPage((value) => value - 1)}
-            >
-              {t('Previous')}
-            </Button>
-            <span>{page + 1}</span>
-            <Button
-              variant="ghost"
-              disabled={(page + 1) * PAGE_SIZE >= projects.length}
-              onClick={() => setPage((value) => value + 1)}
-            >
-              {t('Next')}
-            </Button>
-          </div>
-        </div>
-      )}
       <ModalPresence>
         {selected && (
-          <ProjectDetail {...props} project={selected} onClose={() => setSelectedId(undefined)} />
+          <Modal
+            title={selected.name}
+            leading={<ProjectStamp stacks={selected.stacks} small />}
+            subtitle={shortPath(selected.path)}
+            onClose={() => requestDiscard(() => setSelectedId(undefined))}
+            wide
+            className="project-inspector"
+          >
+            {inventory.data ? (
+              <ProjectDetail
+                key={selected.id}
+                {...props}
+                state={{ ...state, ...inventory.data }}
+                project={inventory.data.project}
+              />
+            ) : inventory.isError ? (
+              <>
+                <p role="alert">{inventory.error.message}</p>
+                <Button onClick={() => void inventory.refetch()}>{t('Try again')}</Button>
+              </>
+            ) : (
+              <Spinner text={t('Loading…')} />
+            )}
+          </Modal>
         )}
       </ModalPresence>
     </>
@@ -172,12 +117,11 @@ export function Projects(props: PageProps): ReactNode {
 function ProjectDetail({
   state,
   project,
-  onClose,
   navigate,
   notify,
   refresh,
-}: PageProps & { project: Project; onClose: () => void }): ReactNode {
-  const [view, setView] = useState<'files' | 'setup'>('files');
+}: PageProps & { project: Project }): ReactNode {
+  const [view, setView] = useState<'overview' | 'files'>('overview');
   const [automationBusy, setAutomationBusy] = useState(false);
   const [name, setName] = useState(project.name);
   const [stacks, setStacks] = useState(project.stacks.join(', '));
@@ -185,37 +129,57 @@ function ProjectDetail({
     name: project.name,
     stacks: project.stacks.join(', '),
   });
-  useDraftGuard(
-    name !== savedClassification.name || stacks !== savedClassification.stacks,
-    t('Project details'),
-  );
+  const classificationChanged =
+    name !== savedClassification.name || stacks !== savedClassification.stacks;
+  useDraftGuard(classificationChanged, t('Project details'));
   const approved = state.approvals?.find((value) => value.id === project.id)?.enabled || false;
-  async function save(): Promise<void> {
-    try {
-      await api(`projects/${apiId(project.id)}`, 'PATCH', {
-        name,
-        stacks: stacks
-          .split(',')
-          .map((value) => value.trim())
-          .filter(Boolean),
-      });
+  const scanProject = useMutation({
+    mutationFn: () => call('POST /api/v2/project-scan', { projectPath: project.path }),
+    onSuccess: async (result) => {
       await refresh();
-      setSavedClassification({ name, stacks });
+      notify(
+        t('Scanned {{name}} · {{skills}} Skills, {{mcps}} MCPs', {
+          name: project.name,
+          skills: result.skills,
+          mcps: result.mcps,
+        }),
+      );
+    },
+    onError: (error) => notify(error.message, true),
+  });
+  const scanningProject = scanProject.isPending || state.scan.state === 'running';
+  const saveClassification = useMutation({
+    mutationFn: (value: { name: string; stacks: string }) =>
+      call(
+        'PATCH /api/v2/projects/:id',
+        {
+          name: value.name,
+          stacks: value.stacks
+            .split(',')
+            .map((tag) => tag.trim())
+            .filter(Boolean),
+        },
+        { params: { id: project.id } },
+      ),
+    onSuccess: async (_, value) => {
+      await refresh();
+      setSavedClassification(value);
       notify(t('Project classification saved'));
-    } catch (error) {
-      notify((error as Error).message, true);
-    }
-  }
+    },
+    onError: (error) => notify(error.message, true),
+  });
   return (
-    <Modal
-      title={project.name}
-      subtitle={shortPath(project.path)}
-      onClose={() => requestDiscard(onClose)}
-      wide
-      className="project-inspector"
-    >
+    <>
       <div className="project-inspector-nav">
         <nav className="tabs compact" aria-label={t('Project details')}>
+          <button
+            type="button"
+            aria-pressed={view === 'overview'}
+            className={view === 'overview' ? 'active' : ''}
+            onClick={() => setView('overview')}
+          >
+            {t('Overview')}
+          </button>
           <button
             type="button"
             aria-pressed={view === 'files'}
@@ -224,26 +188,24 @@ function ProjectDetail({
           >
             {t('Files')}
           </button>
-          <button
-            type="button"
-            aria-pressed={view === 'setup'}
-            className={view === 'setup' ? 'active' : ''}
-            onClick={() => setView('setup')}
-          >
-            {t('Project setup')}
-          </button>
         </nav>
-        {view === 'files' && (
-          <Button variant="secondary" onClick={() => navigate('setup', project.path)}>
-            {t('Prepare this project')}
-            <ArrowRight size={14} />
+        <div className="button-row">
+          <Button variant="ghost" disabled={scanningProject} onClick={() => scanProject.mutate()}>
+            <RefreshCw size={14} className={scanProject.isPending ? 'rs-spin' : undefined} />
+            {t(scanProject.isPending ? 'Scanning…' : 'Scan project')}
           </Button>
-        )}
+          {view === 'files' && (
+            <Button variant="secondary" onClick={() => navigate('setup', project.path)}>
+              {t('Set up this project')}
+              <ArrowRight size={14} />
+            </Button>
+          )}
+        </div>
       </div>
       <div className="project-inspector-files" hidden={view !== 'files'}>
         <ProjectFileBrowser {...{ state, project, refresh, notify, navigate }} />
       </div>
-      <div className="project-inspector-overview" hidden={view !== 'setup'}>
+      <div className="project-inspector-overview" hidden={view !== 'overview'}>
         <ProjectMaintenance
           {...{ project, state, refresh, notify }}
           onPrepare={() => navigate('setup', project.path)}
@@ -257,19 +219,40 @@ function ProjectDetail({
               )}
             </Notice>
           )}
-          <div className="editor-form">
+          <form
+            className="editor-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveClassification.mutate({ name, stacks });
+            }}
+          >
             <label>
               {t('Display name')}
-              <input value={name} onChange={(event) => setName(event.target.value)} />
+              <input
+                name="name"
+                autoComplete="off"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
             </label>
             <label>
               {t('Stack tags')}
-              <input value={stacks} onChange={(event) => setStacks(event.target.value)} />
+              <input
+                name="stacks"
+                autoComplete="off"
+                spellCheck={false}
+                value={stacks}
+                onChange={(event) => setStacks(event.target.value)}
+              />
             </label>
-            <Button variant="secondary" onClick={() => void save()}>
-              {t('Save classification')}
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={!classificationChanged || saveClassification.isPending}
+            >
+              {t(saveClassification.isPending ? 'Saving…' : 'Save classification')}
             </Button>
-          </div>
+          </form>
           {!!project.workspaces?.length && (
             <div className="workspace-list">
               <p className="eyebrow">{t('WORKSPACES')}</p>
@@ -284,7 +267,7 @@ function ProjectDetail({
         </details>
         <div className="automation-box">
           <Zap size={20} />
-          <h3>{t('Stay ready as you build')}</h3>
+          <h3>{t('Automatic additions')}</h3>
           <p>
             {t(
               'When dependencies change, add only snapshots you have explicitly approved. The project needs an applied kit first.',
@@ -297,9 +280,11 @@ function ProjectDetail({
               checked={approved}
               onChange={(event) => {
                 setAutomationBusy(true);
-                void api(`automation/${apiId(project.id)}`, 'PUT', {
-                  enabled: event.target.checked,
-                })
+                void call(
+                  'PUT /api/v2/automation/:id',
+                  { enabled: event.target.checked },
+                  { params: { id: project.id } },
+                )
                   .then(refresh)
                   .then(() => notify(t('Project automation preference saved')))
                   .catch((error) => notify(error.message, true))
@@ -317,6 +302,6 @@ function ProjectDetail({
           {formatDate(project.detectedAt)}
         </p>
       </div>
-    </Modal>
+    </>
   );
 }

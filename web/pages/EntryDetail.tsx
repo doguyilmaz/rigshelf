@@ -1,17 +1,33 @@
-import { Check, Copy, FileText, FolderOpen, RefreshCw, Save, Trash2 } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import {
+  Check,
+  Copy,
+  Download,
+  FileText,
+  FolderOpen,
+  RefreshCw,
+  Save,
+  Shapes,
+  Trash2,
+} from 'lucide-react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Entry } from '../../src/core/model';
+import type { NpmReference } from '../../src/core/npm-release';
 import { pluginEvidenceLabels } from '../../src/core/plugin-evidence';
 import { isClassificationTag } from '../../src/core/taxonomy';
 import { AiAssist } from '../AiAssist';
-import { api, apiId, formatDate, shortPath } from '../api';
+import { formatBytes, formatDate, shortPath } from '../api';
+import { call } from '../app/client';
 import { ClassificationEditor } from '../ClassificationEditor';
+import { ClientMark } from '../ClientMark';
+import { clientLabel } from '../client-label';
 import {
   Badge,
   Button,
   CopyButton,
   Empty,
   ExternalLink,
+  focusOnMount,
   Modal,
   Notice,
   SearchBox,
@@ -19,15 +35,42 @@ import {
 } from '../components';
 import { useDraftGuard } from '../drafts';
 import { type FilePane, FileScrollArea, FileWorkspace } from '../FileWorkspace';
-import { PAGE_SIZE } from '../format';
+import { copiesText, PAGE_SIZE } from '../format';
 import { t } from '../i18n';
+import { McpTest } from '../McpTest';
 import type { PageProps } from '../main';
 import { Select } from '../Select';
+import { kindNames } from './AssetRow';
 
 interface Detail {
+  npm?: NpmReference;
   entry: Entry;
   files: { path: string; bytes: number; executable: boolean }[];
 }
+function PackageVersion({ id, reference }: { id: string; reference: NpmReference }): ReactNode {
+  const check = useMutation({
+    mutationFn: () =>
+      call('POST /api/v2/entries/:id/npm-version', { name: reference.name }, { params: { id } }),
+  });
+  return (
+    <div>
+      <Button variant="secondary" onClick={() => check.mutate()} disabled={check.isPending}>
+        {check.isPending ? <Spinner /> : <RefreshCw size={14} />}
+        {t('Check {{name}} on npm', { name: reference.name })}
+      </Button>
+      {check.data && (
+        <p role="status">
+          {t('Definition requests {{requested}}. npm latest is {{latest}}.', {
+            requested: reference.requested,
+            latest: check.data.latest,
+          })}
+        </p>
+      )}
+      {check.isError && <p role="alert">{check.error.message}</p>}
+    </div>
+  );
+}
+
 interface FileContent {
   path: string;
   text: string;
@@ -37,7 +80,22 @@ interface FileContent {
   redacted: boolean;
   truncated: boolean;
 }
-type Props = PageProps & { id: string; onClose: () => void };
+type Props = PageProps & {
+  id: string;
+  onClose: () => void;
+  /** Opens the install dialog for the Snapshot on screen. */
+  onInstall?: (entryId: string, flagged: boolean) => void;
+  /** Opens the kit picker for the Snapshot on screen. */
+  onAddToKit?: (entryId: string) => void;
+};
+const COPIES_PREVIEW = 4;
+const tabNames = {
+  overview: 'Overview',
+  content: 'Content',
+  files: 'Files',
+  locations: 'Copies',
+  details: 'Details',
+} as const;
 
 /** Pinning in the root Preset adds this exact Snapshot to every project kit, which machine sync then carries per project. */
 function EveryProjectAction({
@@ -69,10 +127,11 @@ function EveryProjectAction({
       const entryIds = pinned
         ? base.entryIds.filter((id) => id !== entryId)
         : [...base.entryIds.filter((id) => !revisionIds.includes(id)), entryId];
-      await api(`presets/${apiId(base.id)}`, 'PATCH', {
-        value: { ...base, entryIds },
-        expected: base,
-      });
+      await call(
+        'PATCH /api/v2/presets/:id',
+        { value: { ...base, entryIds }, expected: base },
+        { params: { id: base.id } },
+      );
       notify(
         t(
           pinned
@@ -90,14 +149,12 @@ function EveryProjectAction({
   return (
     <div className="entry-kit-action">
       <div>
-        <strong>{t('Use in every project')}</strong>
-        <small>
-          {t(
-            'Pins this exact Snapshot in the base Preset. Each project still gets its own copy, and machine sync carries it.',
-          )}
-        </small>
+        <strong>{t('Include in every setup')}</strong>
+        <small>{t('Every project you set up gets its own copy of this version.')}</small>
         {otherRevision && (
-          <small>{t('Another revision is pinned; adding this one replaces it.')}</small>
+          <small>
+            {t('Another version is already used in every project; adding this one replaces it.')}
+          </small>
         )}
         {excludedBy.length > 0 && (
           <small>
@@ -108,17 +165,12 @@ function EveryProjectAction({
         )}
         {gated && (
           <small>
-            {t('This Snapshot has findings, so setups leave it out until it is reviewed.')}
+            {t('This version has review findings, so setups leave it out until it is reviewed.')}
           </small>
         )}
       </div>
-      <Button
-        variant="secondary"
-        disabled={busy}
-        aria-pressed={pinned}
-        onClick={() => void toggle()}
-      >
-        {t(pinned ? 'Remove from every project' : 'Add to every project')}
+      <Button variant="secondary" disabled={busy} onClick={() => void toggle()}>
+        {t(pinned ? 'Leave out of setups' : 'Include in every setup')}
       </Button>
     </div>
   );
@@ -138,19 +190,26 @@ export function EntryDetail(props: Props): ReactNode {
         entry.name === metadata.name,
     )
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  const source = props.state.sources.find((value) => value.id === metadata.sourceId);
+  const kind = t(kindNames[metadata.kind]);
+  const usable = ['skill', 'mcp'].includes(metadata.kind);
   return (
     <Modal
       title={metadata.name}
-      subtitle={t('Immutable snapshots. Project changes always go through a plan.')}
+      subtitle={
+        source && source.type !== 'local'
+          ? t('{{kind}} from {{source}}', { kind, source: source.name })
+          : t('{{kind}} found on this machine', { kind })
+      }
       onClose={() => guard(props.onClose)}
       wide
     >
-      {props.currentProject && props.addToKit && ['skill', 'mcp'].includes(metadata.kind) && (
+      {props.currentProject && props.addToKit && usable && (
         <div className="entry-kit-action">
           <div>
             <strong>{t('Use in {{project}}', { project: props.currentProject.name })}</strong>
             <small>
-              {t('Select this exact Snapshot. Review project changes before applying.')}
+              {t('Adds this version to the kit. You review the changes before applying.')}
             </small>
           </div>
           <Button
@@ -165,26 +224,24 @@ export function EntryDetail(props: Props): ReactNode {
           </Button>
         </div>
       )}
-      {['skill', 'mcp'].includes(metadata.kind) && (
-        <EveryProjectAction
-          {...props}
-          entryId={selected}
-          revisionIds={versions.map((version) => version.id).filter((id) => id !== selected)}
-        />
-      )}
       {versions.length > 1 && (
         <label className="version-picker" htmlFor="snapshot-version">
-          {t('Snapshot version')}
+          {t('Version')}
           <Select
-            label={t('Snapshot version')}
+            label={t('Version')}
             id="snapshot-version"
             value={selected}
             onValueChange={(value) => {
               guard(() => setSelected(value));
             }}
-            options={versions.map((version) => ({
+            options={versions.map((version, index) => ({
               value: version.id,
-              label: `${version.digest.slice(0, 10)} · ${formatDate(version.updatedAt)}${version.archived ? ' · Archived' : ''}`,
+              label: [
+                ...(index === 0 ? [t('Newest')] : []),
+                formatDate(version.updatedAt),
+                version.digest.slice(0, 10),
+                ...(version.archived ? [t('Archived')] : []),
+              ].join(' · '),
             }))}
           />
         </label>
@@ -196,6 +253,45 @@ export function EntryDetail(props: Props): ReactNode {
         onRevision={setSelected}
         onDirtyChange={setDirty}
         guard={guard}
+        actions={
+          usable && (
+            <>
+              {(props.onInstall || props.onAddToKit) && (
+                <div className="button-row entry-actions">
+                  {props.onInstall && metadata.kind === 'skill' && (
+                    <Button
+                      onClick={() =>
+                        guard(() =>
+                          props.onInstall?.(
+                            selected,
+                            metadata.findings.some((finding) => finding.level !== 'info'),
+                          ),
+                        )
+                      }
+                    >
+                      <Download size={14} />
+                      {t('Install in a project…')}
+                    </Button>
+                  )}
+                  {props.onAddToKit && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => guard(() => props.onAddToKit?.(selected))}
+                    >
+                      <Shapes size={14} />
+                      {t('Add to a kit…')}
+                    </Button>
+                  )}
+                </div>
+              )}
+              <EveryProjectAction
+                {...props}
+                entryId={selected}
+                revisionIds={versions.map((version) => version.id).filter((id) => id !== selected)}
+              />
+            </>
+          )
+        }
       />
     </Modal>
   );
@@ -210,19 +306,31 @@ function EntryInspector({
   onRevision,
   onDirtyChange,
   guard,
+  actions,
 }: Props & {
   onRevision: (id: string) => void;
   onDirtyChange: (dirty: boolean) => void;
   guard: (action: () => void) => void;
+  actions: ReactNode;
 }): ReactNode {
   const entry = state.entries.find((value) => value.id === id)!;
   const [detail, setDetail] = useState<Detail>();
   const [error, setError] = useState('');
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState<keyof typeof tabNames>('overview');
   const [tags, setTags] = useState(entry.tags.join(', '));
   const [source, setSource] = useState(entry.sourceId);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const returnFocus = useRef(false);
+  const focusAfterCancel = (node: HTMLButtonElement | null) => {
+    if (!node || !returnFocus.current) return;
+    returnFocus.current = false;
+    node.focus();
+  };
+  const cancelConfirm = () => {
+    returnFocus.current = true;
+    setConfirm(false);
+  };
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [name, setName] = useState(entry.custom ? entry.name : `${entry.name.slice(0, 56)}-custom`);
@@ -255,7 +363,7 @@ function EntryInspector({
   const trusted = state.trust?.some((value) => value.id === id && value.digest === entry.digest);
   useEffect(() => {
     let live = true;
-    void api<Detail>(`entries/${apiId(id)}`)
+    void call('GET /api/v2/entries/:id', undefined, { params: { id } })
       .then((value) => {
         if (live) setDetail(value);
       })
@@ -282,12 +390,12 @@ function EntryInspector({
     await act(async () => {
       const next =
         entry.kind === 'mcp'
-          ? await api<Entry>('mcp', 'POST', {
+          ? await call('POST /api/v2/mcp', {
               name,
               mcp: JSON.parse(draft),
               tags: tagValues,
             })
-          : await api<Entry>('fork', 'POST', {
+          : await call('POST /api/v2/fork', {
               fromId: id,
               name,
               ...(editing ? { body: draft, description, tags: tagValues } : {}),
@@ -300,39 +408,99 @@ function EntryInspector({
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean);
+  const reviewable = entry.findings.filter((finding) => finding.level !== 'info');
+  const findings = entry.findings.map((finding) => (
+    <div className={`finding ${finding.level}`} key={`${finding.code}:${finding.file}`}>
+      <Badge
+        tone={finding.level === 'block' ? 'red' : finding.level === 'review' ? 'amber' : 'neutral'}
+      >
+        {finding.level}
+      </Badge>
+      <p>{finding.message}</p>
+      <small>{finding.file}</small>
+    </div>
+  ));
   return (
     <>
       <div className="detail-badges">
-        <Badge>{entry.kind}</Badge>
         {entry.custom && <Badge tone="green">{t('Custom')}</Badge>}
         {entry.archived && <Badge tone="amber">{t('Archived')}</Badge>}
-        <Badge>
-          {t('Snapshot ')}
-          {entry.digest.slice(0, 10)}
-        </Badge>
-        <span className="muted">
-          {t('Imported ')}
-          {formatDate(entry.updatedAt)}
-        </span>
+        <span className="muted">{t('Saved {{date}}', { date: formatDate(entry.updatedAt) })}</span>
       </div>
       <div className="tabs compact">
-        {['overview', 'content', 'files', 'locations'].map((value) => (
+        {(['overview', 'content', 'files', 'locations', 'details'] as const).map((value) => (
           <button
             type="button"
             key={value}
+            aria-pressed={tab === value}
             className={tab === value ? 'active' : ''}
             onClick={() => (fileDirty || aiDirty ? guard(() => setTab(value)) : setTab(value))}
           >
-            {t(value.charAt(0).toUpperCase() + value.slice(1))}
+            {t(tabNames[value])}
             {value === 'files' && detail && ` (${detail.files.length})`}
             {value === 'locations' && ` (${locations.length})`}
           </button>
         ))}
       </div>
-      {error && <Notice tone="warning">{error}</Notice>}
+      {error && (
+        <div role="alert">
+          <Notice tone="warning">{error}</Notice>
+        </div>
+      )}
       {tab === 'overview' && (
+        <div className="entry-about">
+          {entry.description && entry.description !== entry.name && (
+            <p className="entry-summary">{entry.description}</p>
+          )}
+          {actions}
+          {reviewable.length > 0 && (
+            <div className="entry-flags">
+              <Notice tone="warning">
+                {t(
+                  'Read these review findings before you use this. They are heuristic flags, not a security verdict.',
+                )}
+              </Notice>
+              {findings}
+            </div>
+          )}
+          <section className="entry-where" aria-labelledby="entry-where-title">
+            <h3 id="entry-where-title">{t('Where it is installed')}</h3>
+            {locations.length ? (
+              <>
+                <ul>
+                  {locations.slice(0, COPIES_PREVIEW).map((location) => (
+                    <li key={location.path + location.provider}>
+                      <ClientMark id={location.provider} size={16} />
+                      <strong translate="no">
+                        {state.projects.find((project) => project.id === location.projectId)
+                          ?.name ?? t('Global')}
+                      </strong>
+                      <span>{clientLabel(location.provider)}</span>
+                    </li>
+                  ))}
+                </ul>
+                {locations.length > COPIES_PREVIEW && (
+                  <button
+                    type="button"
+                    className="inline-button"
+                    onClick={() => setTab('locations')}
+                  >
+                    {t('See all: {{copies}}', { copies: copiesText(locations.length) })}
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="muted">
+                {t('Not installed yet. It stays in your Library until you add it to a project.')}
+              </p>
+            )}
+          </section>
+        </div>
+      )}
+      {tab === 'details' && (
         <div className="detail-overview">
           <div className="editor-form">
+            {detail?.npm && <PackageVersion key={id} id={id} reference={detail.npm} />}
             {entry.plugin && (
               <Notice>
                 {t(
@@ -343,6 +511,7 @@ function EntryInspector({
             <label>
               {t('Tags')}
               <input
+                autoComplete="off"
                 value={tags
                   .split(',')
                   .map((value) => value.trim())
@@ -364,9 +533,9 @@ function EntryInspector({
               onChange={(values) => setTags(values.join(', '))}
             />
             <label htmlFor="entry-source">
-              {t('Source relationship')}
+              {t('Source')}
               <Select
-                label={t('Source relationship')}
+                label={t('Source')}
                 id="entry-source"
                 value={source}
                 onValueChange={setSource}
@@ -379,12 +548,17 @@ function EntryInspector({
               disabled={busy}
               onClick={() =>
                 void act(
-                  () => api(`entries/${apiId(id)}`, 'PATCH', { tags: tagValues, sourceId: source }),
-                  'Relationships saved.',
+                  () =>
+                    call(
+                      'PATCH /api/v2/entries/:id',
+                      { tags: tagValues, sourceId: source },
+                      { params: { id } },
+                    ),
+                  'Tags and source saved.',
                 )
               }
             >
-              {t('Save relationships')}
+              {t('Save tags and source')}
             </Button>
             {entry.derivedFrom && (
               <p className="muted">
@@ -394,7 +568,7 @@ function EntryInspector({
             )}
             {entry.origins?.length ? (
               <div>
-                <p className="eyebrow">{t('PROVENANCE RECEIPTS')}</p>
+                <p className="eyebrow">{t('Where it came from')}</p>
                 {entry.origins.map((origin) => (
                   <div
                     className="provenance-receipt"
@@ -411,28 +585,18 @@ function EntryInspector({
             ) : null}
           </div>
           <div>
-            <p className="eyebrow">{t('CONTENT REVIEW')}</p>
+            <p className="eyebrow">{t('Content review')}</p>
             {entry.findings.length ? (
-              entry.findings.map((finding) => (
-                <div className={`finding ${finding.level}`} key={`${finding.code}:${finding.file}`}>
-                  <Badge
-                    tone={
-                      finding.level === 'block'
-                        ? 'red'
-                        : finding.level === 'review'
-                          ? 'amber'
-                          : 'neutral'
-                    }
-                  >
-                    {finding.level}
-                  </Badge>
-                  <p>{finding.message}</p>
-                  <small>{finding.file}</small>
-                </div>
-              ))
+              findings
             ) : (
               <Notice>{t('No heuristic flags. This is not a security guarantee.')}</Notice>
             )}
+            <p className="muted entry-snapshot">
+              {t('Snapshot')} <code>{entry.digest.slice(0, 10)}</code>
+            </p>
+            <p className="muted">
+              {t('Approving lets automatic setup add this exact version to projects you approved.')}
+            </p>
             <div className="button-row detail-actions">
               <Button
                 variant="secondary"
@@ -444,7 +608,10 @@ function EntryInspector({
                 }
                 onClick={() =>
                   void act(
-                    () => api(`trust/${apiId(id)}`, trusted ? 'DELETE' : 'POST', {}),
+                    () =>
+                      trusted
+                        ? call('DELETE /api/v2/trust/:id', undefined, { params: { id } })
+                        : call('POST /api/v2/trust/:id', undefined, { params: { id } }),
                     trusted
                       ? 'Snapshot approval revoked.'
                       : 'This exact snapshot is approved for trusted automation.',
@@ -472,15 +639,17 @@ function EntryInspector({
                         sourceId =
                           known?.id ||
                           (
-                            await api<{ id: string }>('sources', 'POST', {
+                            await call('POST /api/v2/sources', {
                               url: origin.url,
                               research: false,
                             })
                           ).id;
                       }
-                      const next = await api<Entry>(`sources/${apiId(sourceId)}/import`, 'POST', {
-                        path: `${entry.upstreamPath ? `${entry.upstreamPath}/` : ''}SKILL.md`,
-                      });
+                      const next = await call(
+                        'POST /api/v2/sources/:id/import',
+                        { path: `${entry.upstreamPath ? `${entry.upstreamPath}/` : ''}SKILL.md` },
+                        { params: { id: sourceId } },
+                      );
                       await refresh();
                       onRevision(next.id);
                     }, 'Latest snapshot fetched. Installed projects keep their pinned versions.')
@@ -542,6 +711,7 @@ function EntryInspector({
                 <label>
                   {entry.kind === 'skill' ? t('Skill name') : t('Name')}
                   <input
+                    autoComplete="off"
                     value={name}
                     maxLength={64}
                     onChange={(event) => setName(event.target.value)}
@@ -623,9 +793,10 @@ function EntryInspector({
                 )}
               </div>
             )}
+            {entry.kind === 'mcp' && !editing && <McpTest id={detail.entry.id} />}
           </>
         ) : (
-          <Spinner text={t('Loading content')} />
+          <Spinner text={t('Loading content…')} />
         ))}
       {tab === 'files' &&
         (detail ? (
@@ -634,7 +805,7 @@ function EntryInspector({
             onDirtyChange={setFileDirty}
           />
         ) : (
-          <Spinner text={t('Loading files')} />
+          <Spinner text={t('Loading files…')} />
         ))}
       {tab === 'locations' && (
         <div className="location-list">
@@ -656,7 +827,7 @@ function EntryInspector({
                     )}
                   </code>
                   <span>
-                    {location.provider} ·{' '}
+                    {clientLabel(location.provider)} ·{' '}
                     {location.plugin
                       ? t(pluginEvidenceLabels[location.plugin.evidence])
                       : location.storage || location.scope}
@@ -678,76 +849,94 @@ function EntryInspector({
           )}
         </div>
       )}
-      <div className="detail-danger">
-        {entry.archived ? (
-          <>
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() =>
-                void act(
-                  () => api(`entries/${apiId(id)}`, 'PATCH', { tags: entry.tags, archived: false }),
-                  'Snapshot restored to the library.',
-                )
-              }
-            >
-              {t('Restore snapshot')}
-            </Button>
-            {confirm ? (
-              <>
-                <span>
-                  {t('Permanently delete this snapshot? Referenced snapshots are protected.')}
-                </span>
-                <Button
-                  variant="danger"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      await api(`entries/${apiId(id)}/purge`, 'DELETE');
-                      onClose();
-                    }, 'Unreferenced snapshot deleted.')
-                  }
-                >
-                  {t('Delete permanently')}
-                </Button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="inline-button muted"
-                onClick={() => setConfirm(true)}
+      {tab === 'details' && (
+        <div className="detail-danger">
+          {entry.archived ? (
+            <>
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() =>
+                  void act(
+                    () =>
+                      call(
+                        'PATCH /api/v2/entries/:id',
+                        { tags: entry.tags, archived: false },
+                        { params: { id } },
+                      ),
+                    'Snapshot restored to the library.',
+                  )
+                }
               >
-                <Trash2 size={13} />
-                {t('Delete permanently…')}
-              </button>
-            )}
-          </>
-        ) : confirm ? (
-          <>
-            <span>{t('Archive this snapshot? Project pins and files stay available.')}</span>
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() =>
-                void act(async () => {
-                  await api(`entries/${apiId(id)}`, 'DELETE');
-                  onClose();
-                }, 'Snapshot archived.')
-              }
+                {t('Restore snapshot')}
+              </Button>
+              {confirm ? (
+                <>
+                  <span>
+                    {t('Permanently delete this snapshot? Referenced snapshots are protected.')}
+                  </span>
+                  <Button
+                    variant="danger"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(async () => {
+                        await call('DELETE /api/v2/entries/:id/purge', undefined, {
+                          params: { id },
+                        });
+                        onClose();
+                      }, 'Unreferenced snapshot deleted.')
+                    }
+                  >
+                    {t('Delete permanently')}
+                  </Button>
+                  <Button ref={focusOnMount} variant="ghost" onClick={cancelConfirm}>
+                    {t('Cancel')}
+                  </Button>
+                </>
+              ) : (
+                <button
+                  ref={focusAfterCancel}
+                  type="button"
+                  className="inline-button muted"
+                  onClick={() => setConfirm(true)}
+                >
+                  <Trash2 size={13} />
+                  {t('Delete permanently…')}
+                </button>
+              )}
+            </>
+          ) : confirm ? (
+            <>
+              <span>{t('Archive this snapshot? Project pins and files stay available.')}</span>
+              <Button
+                variant="danger"
+                disabled={busy}
+                onClick={() =>
+                  void act(async () => {
+                    await call('DELETE /api/v2/entries/:id', undefined, { params: { id } });
+                    onClose();
+                  }, 'Snapshot archived.')
+                }
+              >
+                {t('Archive snapshot')}
+              </Button>
+              <Button ref={focusOnMount} variant="ghost" onClick={cancelConfirm}>
+                {t('Cancel')}
+              </Button>
+            </>
+          ) : (
+            <button
+              ref={focusAfterCancel}
+              type="button"
+              className="inline-button muted"
+              onClick={() => setConfirm(true)}
             >
+              <Trash2 size={13} />
               {t('Archive snapshot')}
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirm(false)}>
-              {t('Cancel')}
-            </Button>
-          </>
-        ) : (
-          <button type="button" className="inline-button muted" onClick={() => setConfirm(true)}>
-            <Trash2 size={13} />
-            {t('Archive snapshot')}
-          </button>
-        )}
-      </div>
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -775,6 +964,12 @@ function SnapshotFiles({
   const [newText, setNewText] = useState('');
   const [executable, setExecutable] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const keepFocus = useRef(false);
+  const focusAfterKeep = (node: HTMLButtonElement | null) => {
+    if (!node || !keepFocus.current) return;
+    keepFocus.current = false;
+    node.focus();
+  };
   const [query, setQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [pane, setPane] = useState<FilePane>('files');
@@ -788,12 +983,10 @@ function SnapshotFiles({
     const controller = new AbortController();
     setFile(undefined);
     setError('');
-    void api<FileContent>(
-      `entries/${apiId(detail.entry.id)}/files/${fileRequest.index}`,
-      'GET',
-      undefined,
-      controller.signal,
-    )
+    void call('GET /api/v2/entries/:id/files/:index', undefined, {
+      params: { id: detail.entry.id, index: String(fileRequest.index) },
+      signal: controller.signal,
+    })
       .then((value) => {
         if (!controller.signal.aborted) {
           setFile(value);
@@ -810,15 +1003,18 @@ function SnapshotFiles({
     if (!adding && !file) return;
     setBusy(true);
     try {
-      const entry = await api<Entry>(
-        `entries/${apiId(detail.entry.id)}/files`,
-        remove ? 'DELETE' : 'POST',
-        {
-          path: adding ? newPath : file!.path,
-          text: adding ? newText : draft,
-          executable: adding ? executable : file!.executable,
-        },
-      );
+      const params = { params: { id: detail.entry.id } };
+      const entry = remove
+        ? await call('POST /api/v2/entries/:id/files/remove', { path: file!.path }, params)
+        : await call(
+            'POST /api/v2/entries/:id/files',
+            {
+              path: adding ? newPath : file!.path,
+              text: adding ? newText : draft,
+              executable: adding ? executable : file!.executable,
+            },
+            params,
+          );
       await refresh();
       onRevision(entry.id);
       notify(
@@ -893,8 +1089,7 @@ function SnapshotFiles({
                 <span className="snapshot-file-name">
                   <code>{value.path}</code>
                   <small>
-                    {(value.bytes / 1024).toFixed(1)}
-                    {t(' KB')}
+                    {formatBytes(value.bytes)}
                     {value.executable ? ` · ${t('Executable')}` : ''}
                   </small>
                 </span>
@@ -922,12 +1117,7 @@ function SnapshotFiles({
               <h3 className="file-reader-heading" tabIndex={-1}>
                 {adding ? t('New supporting file') : detail.files[selected!]?.path}
               </h3>
-              {file && !adding && (
-                <small>
-                  {file.bytes.toLocaleString()}
-                  {t(' bytes')}
-                </small>
-              )}
+              {file && !adding && <small>{formatBytes(file.bytes)}</small>}
             </div>
             {file && !adding && !file.binary && <CopyButton text={file.text} />}
           </div>
@@ -936,7 +1126,11 @@ function SnapshotFiles({
               <div className="editor-form">
                 <label>
                   {t('Relative file path')}
-                  <input value={newPath} onChange={(event) => setNewPath(event.target.value)} />
+                  <input
+                    autoComplete="off"
+                    value={newPath}
+                    onChange={(event) => setNewPath(event.target.value)}
+                  />
                 </label>
                 <label>
                   {t('New file content')}
@@ -996,7 +1190,7 @@ function SnapshotFiles({
                 </Button>
               </div>
             ) : (
-              <Spinner text={t('Loading file')} />
+              <Spinner text={t('Loading file…')} />
             )}
           </FileScrollArea>
           {(adding || editable) && (
@@ -1016,12 +1210,19 @@ function SnapshotFiles({
                     <Button variant="danger" disabled={busy} onClick={() => void save(true)}>
                       {t('Remove file')}
                     </Button>
-                    <Button variant="ghost" onClick={() => setRemoving(false)}>
+                    <Button
+                      ref={focusOnMount}
+                      variant="ghost"
+                      onClick={() => {
+                        keepFocus.current = true;
+                        setRemoving(false);
+                      }}
+                    >
                       {t('Keep file')}
                     </Button>
                   </>
                 ) : (
-                  <Button variant="ghost" onClick={() => setRemoving(true)}>
+                  <Button ref={focusAfterKeep} variant="ghost" onClick={() => setRemoving(true)}>
                     {t('Remove supporting file…')}
                   </Button>
                 ))}

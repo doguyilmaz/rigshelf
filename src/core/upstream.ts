@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto';
 import { readBounded } from './bounded-read';
 import { publicArchive, publicHead, type RepositoryFile as TreeFile } from './github-archive';
 import { saveSkill, sensitiveResource } from './ingest';
+import { skillFolderSkips, skillsCliSkippedFiles } from './inventory-paths';
 import type { Entry, Finding, PackedFile, Source } from './model';
 import { MAX_BUNDLE_BYTES, MAX_FILES } from './model';
-import { now, safeRelative, scanText } from './safety';
+import { hash, now, safeRelative, scanText } from './safety';
 import type { Store } from './store';
 
 const allowedResourceHosts = new Set([
@@ -22,7 +24,7 @@ const allowedResourceHosts = new Set([
   'x.com',
 ]);
 
-function githubRepository(source: Source): string {
+export function githubRepository(source: Source): string {
   const match = source.url.match(/^https:\/\/(?:github\.com|skills\.sh)\/([\w.-]+\/[^/?#]+)/);
   if (
     !match ||
@@ -32,14 +34,21 @@ function githubRepository(source: Source): string {
     throw new Error('This source is not a supported public GitHub repository.');
   return match[1].replace(/\.git$/, '');
 }
+/** GitHub token from the keychain, held in memory so child processes never inherit it. */
+let keychainToken: string | undefined;
+export function setGithubToken(token: string | undefined): void {
+  keychainToken = token;
+}
+const githubToken = () => keychainToken ?? process.env.GITHUB_TOKEN;
+
 async function boundedFetch(
   url: string,
   limit = 4 * 1024 * 1024,
   accept = 'application/vnd.github+json',
 ): Promise<Uint8Array> {
   const authorization: Record<string, string> =
-    new URL(url).hostname === 'api.github.com' && process.env.GITHUB_TOKEN
-      ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
+    new URL(url).hostname === 'api.github.com' && githubToken()
+      ? { Authorization: `Bearer ${githubToken()}` }
       : {};
   const response = await fetch(url, {
     headers: { 'User-Agent': 'Rigshelf-Workbench/0.1', Accept: accept, ...authorization },
@@ -103,21 +112,19 @@ function recordEvidence(
   evidence: Pick<Source, 'status'> & Partial<Pick<Source, 'latestRef' | 'repository'>>,
   error?: string,
 ): Source {
-  return store.db
-    .transaction(() => {
-      const current = currentSource(store, expected);
-      if (current.checkedAt && current.checkedAt > startedAt) return current;
-      const notes = current.notes.replace(/\nLast check:[^\n]*/g, '');
-      const updated = {
-        ...current,
-        ...evidence,
-        checkedAt: now(),
-        notes: error ? `${notes}\nLast check: ${error}` : notes,
-      };
-      store.put('source', updated);
-      return updated;
-    })
-    .immediate();
+  return store.transaction(() => {
+    const current = currentSource(store, expected);
+    if (current.checkedAt && current.checkedAt > startedAt) return current;
+    const notes = current.notes.replace(/\nLast check:[^\n]*/g, '');
+    const updated = {
+      ...current,
+      ...evidence,
+      checkedAt: now(),
+      notes: error ? `${notes}\nLast check: ${error}` : notes,
+    };
+    store.put('source', updated);
+    return updated;
+  });
 }
 
 export async function checkSource(store: Store, id: string): Promise<Source> {
@@ -234,26 +241,23 @@ export async function discoverSourceSkills(
       /* Optional metadata; pinning and import remain available. */
     }
   }
-  store.db
-    .transaction(() => {
-      const source = currentSource(store, tree.source);
-      // A newer check may have observed a different revision while this tree was loading.
-      if (source.latestRef !== tree.ref)
-        throw new Error('Source revision changed. Check it again.');
-      if (repository) source.repository = repository;
-      source.skillCount = skills.length;
-      source.categories = [
-        ...new Set([...(source.categories || []), ...(skills.length ? ['skills'] : [])]),
-      ];
-      if (skills.length && !source.recipe) {
-        source.recipe = `bunx skills add ${tree.repo}`;
-        source.recipeKind = 'suggested';
-      }
-      if (!skills.length && source.recipeKind === 'suggested') source.recipe = '';
-      store.put('source', source);
-      store.put('source-index', { id, ref: tree.ref, skills, checkedAt: now() });
-    })
-    .immediate();
+  store.transaction(() => {
+    const source = currentSource(store, tree.source);
+    // A newer check may have observed a different revision while this tree was loading.
+    if (source.latestRef !== tree.ref) throw new Error('Source revision changed. Check it again.');
+    if (repository) source.repository = repository;
+    source.skillCount = skills.length;
+    source.categories = [
+      ...new Set([...(source.categories || []), ...(skills.length ? ['skills'] : [])]),
+    ];
+    if (skills.length && !source.recipe) {
+      source.recipe = `bunx skills add ${tree.repo}`;
+      source.recipeKind = 'suggested';
+    }
+    if (!skills.length && source.recipeKind === 'suggested') source.recipe = '';
+    store.put('source', source);
+    store.put('source-index', { id, ref: tree.ref, skills, checkedAt: now() });
+  });
   return skills;
 }
 
@@ -281,7 +285,10 @@ async function importSkillFromTree(
   currentSource(store, tree.source);
   const root = path.slice(0, -'SKILL.md'.length);
   const candidates = tree.files.filter(
-    (file) => file.type === 'blob' && file.path.startsWith(root),
+    (file) =>
+      file.type === 'blob' &&
+      file.path.startsWith(root) &&
+      !installerSkips(file.path.slice(root.length)),
   );
   if (!candidates.some((file) => file.path === path))
     throw new Error('Selected skill does not exist in the repository.');
@@ -323,11 +330,7 @@ async function importSkillFromTree(
           MAX_BUNDLE_BYTES,
         ));
     } catch (error) {
-      if (
-        !process.env.GITHUB_TOKEN ||
-        !(error instanceof Error) ||
-        !error.message.includes('HTTP 404')
-      )
+      if (!githubToken() || !(error instanceof Error) || !error.message.includes('HTTP 404'))
         throw error;
       bytes = await boundedFetch(
         `https://api.github.com/repos/${tree.repo}/contents/${encodedPath}?ref=${tree.ref}`,
@@ -353,17 +356,102 @@ async function importSkillFromTree(
   }
   const skillFile = files.find((file) => file.path === 'SKILL.md');
   if (!skillFile) throw new Error('Missing skill snapshot');
-  const entry = store.db
-    .transaction(() =>
-      saveSkill(
-        store,
-        Buffer.from(skillFile.content, 'base64').toString('utf8'),
-        files,
-        currentSource(store, tree.source),
-        { upstreamPath: root.replace(/\/$/, ''), upstreamRef: tree.ref, findings },
-      ),
-    )
-    .immediate();
+  const entry = store.transaction(() =>
+    saveSkill(
+      store,
+      Buffer.from(skillFile.content, 'base64').toString('utf8'),
+      files,
+      currentSource(store, tree.source),
+      { upstreamPath: root.replace(/\/$/, ''), upstreamRef: tree.ref, findings, fetchedAt: now() },
+    ),
+  );
   store.event('source.imported', `Snapshot imported: ${entry.name} @ ${tree.ref.slice(0, 8)}`);
   return entry;
+}
+
+/**
+ * Paths a local copy never holds: what local scans skip, plus `metadata.json`, which the skills
+ * CLI leaves out on install.
+ */
+export function installerSkips(relativePath: string): boolean {
+  const parts = relativePath.split('/').filter(Boolean);
+  const name = parts.at(-1) ?? '';
+  return skillsCliSkippedFiles.has(name) || parts.some((part) => skillFolderSkips.has(part));
+}
+
+/** Git's blob id, so archive downloads and API trees describe a folder identically. */
+function gitBlobSha(data: Uint8Array): string {
+  return createHash('sha1').update(`blob ${data.byteLength}\0`).update(data).digest('hex');
+}
+
+/** Folder name of a Skill from its upstream `…/SKILL.md` path; undefined for a root Skill. */
+export function skillFolderName(path: string): string | undefined {
+  const folder = path.split('/').slice(0, -1);
+  return folder.at(-1) || undefined;
+}
+
+export interface SkillRefresh {
+  path: string;
+  status: 'unchanged' | 'imported' | 'failed';
+  entryId?: string;
+  error?: string;
+}
+
+/**
+ * Checks several Skills of one GitHub source against a single upstream tree. A Skill folder whose
+ * file list and blob hashes match the last check is skipped without downloading anything.
+ */
+export async function refreshSourceSkills(
+  store: Store,
+  sourceId: string,
+  paths: string[],
+): Promise<{ ref: string; results: SkillRefresh[] }> {
+  const tree = await sourceTree(store, sourceId);
+  const results: SkillRefresh[] = [];
+  for (const path of paths) {
+    const root = path.slice(0, -'SKILL.md'.length);
+    const files = tree.files
+      .filter(
+        (file) =>
+          file.type === 'blob' &&
+          file.path.startsWith(root) &&
+          !installerSkips(file.path.slice(root.length)),
+      )
+      .map((file) => {
+        const blob =
+          (file as TreeFile & { sha?: string }).sha ??
+          (file.data ? gitBlobSha(file.data) : undefined);
+        return `${file.path}:${file.mode}:${blob ?? tree.ref}`;
+      })
+      .sort();
+    if (!files.length) {
+      results.push({ path, status: 'failed', error: 'No longer present upstream.' });
+      continue;
+    }
+    const signature = hash(files.join('\n'));
+    const id = `${sourceId}:${path}`;
+    const prior = store.get<{ signature: string; entryId?: string }>('upstream-tree', id);
+    if (prior?.signature === signature && prior.entryId && store.entry(prior.entryId)) {
+      results.push({ path, status: 'unchanged' });
+      continue;
+    }
+    try {
+      const entry = await importSkillFromTree(store, tree, path);
+      store.put('upstream-tree', {
+        id,
+        signature,
+        ref: tree.ref,
+        entryId: entry.id,
+        checkedAt: now(),
+      });
+      results.push({ path, status: 'imported', entryId: entry.id });
+    } catch (error) {
+      results.push({
+        path,
+        status: 'failed',
+        error: error instanceof Error ? error.message : 'Import failed',
+      });
+    }
+  }
+  return { ref: tree.ref, results };
 }

@@ -1,13 +1,53 @@
 import { AlertTriangle, ArrowRight, Check, FileCode2, RotateCcw } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { PlanView } from '../../src/core/plan-view';
-import { api, apiId, formatDate, shortPath } from '../api';
+import { formatDate, shortPath } from '../api';
+import { call } from '../app/client';
 import { Badge, Button, Empty, Modal, Notice, PageHeader, SearchBox } from '../components';
 import { t } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
 import type { PageProps } from '../main';
 import { PlanReview } from './PlanReview';
 import { ProjectSuggestions } from './ProjectSuggestions';
+
+const eventTitles: Record<string, string> = {
+  'scan.completed': 'Scan finished',
+  'scan.failed': 'Scan failed',
+  'updates.checked': 'Checked sources for newer versions',
+  'updates.applied': 'Updated installed copies',
+  'updates.undone': 'Undid an update',
+  'source.imported': 'Saved a version from a source',
+  'source.added': 'Added a source',
+  'source.checked': 'Checked a source',
+  'source.edited': 'Edited a source',
+  'library.imported': 'Added items found on this machine',
+  'skill.installed': 'Installed a Skill',
+  'skill.created': 'Created a Skill',
+  'skill.revised': 'Saved an edited Skill',
+  'mcp.created': 'Created an MCP server',
+  'setup.planned': 'Prepared a project setup',
+  'setup.failed': 'Project setup failed',
+  'project.checked': 'Checked a project',
+  'preset.saved': 'Saved a kit',
+  'rule.saved': 'Saved a Directive',
+  'entry.archived': 'Archived an item',
+  'entry.deleted': 'Deleted an item',
+  'entry.trusted': 'Approved an item for automation',
+  'entry.untrusted': 'Revoked an automation approval',
+  'document.saved': 'Saved a file',
+  'document.copied': 'Copied a file to a project',
+};
+
+/** Consecutive events of one kind read as a single line with a count. */
+function runs<T extends { action: string }>(events: readonly T[]): T[][] {
+  const grouped: T[][] = [];
+  for (const event of events) {
+    const last = grouped.at(-1);
+    if (last && last[0]!.action === event.action) last.push(event);
+    else grouped.push([event]);
+  }
+  return grouped;
+}
 
 export function Activity({ state, refresh, notify, navigate }: PageProps): ReactNode {
   const [plan, setPlan] = useState<PlanView>();
@@ -27,7 +67,7 @@ export function Activity({ state, refresh, notify, navigate }: PageProps): React
   );
   async function inspect(id: string): Promise<void> {
     try {
-      setPlan(await api(`plans/${apiId(id)}`));
+      setPlan(await call('GET /api/v2/plans/:id', undefined, { params: { id } }));
     } catch (error) {
       notify((error as Error).message, true);
     }
@@ -36,7 +76,7 @@ export function Activity({ state, refresh, notify, navigate }: PageProps): React
     if (!rollback) return;
     setBusy(true);
     try {
-      await api(`plans/${apiId(rollback)}/rollback`, 'POST', {});
+      await call('POST /api/v2/plans/:id/rollback', undefined, { params: { id: rollback } });
       await refresh();
       setRollback(undefined);
       notify(t('Setup rolled back. Later edits were protected by conflict checks.'));
@@ -49,7 +89,6 @@ export function Activity({ state, refresh, notify, navigate }: PageProps): React
   return (
     <>
       <PageHeader
-        eyebrow={t('CHANGES YOU CAN TRACE')}
         title={t('Activity')}
         description={t('Setup plans, library changes, and a way back when you need one.')}
       />
@@ -79,7 +118,9 @@ export function Activity({ state, refresh, notify, navigate }: PageProps): React
                 disabled={busy}
                 onClick={() => {
                   setBusy(true);
-                  void api(`plans/${apiId(recovery.id)}/recover`, 'POST', {})
+                  void call('POST /api/v2/plans/:id/recover', undefined, {
+                    params: { id: recovery.id },
+                  })
                     .then(refresh)
                     .then(() => notify('Interrupted operation recovered.'))
                     .catch((error) => notify(error.message, true))
@@ -137,25 +178,40 @@ export function Activity({ state, refresh, notify, navigate }: PageProps): React
         </section>
       )}
       <div className="section-caption activity-label">
-        <span>{t('RECENT ACTIVITY')}</span>
+        <span>{t('Recent activity')}</span>
         <span>{t('Last 100 events · this machine')}</span>
       </div>
       {events.length ? (
         <div className="timeline">
-          {events.map((event) => (
-            <div key={event.id}>
+          {runs(events).map((run) => (
+            <div key={run[0]!.id}>
               <span className="timeline-marker">
-                {/failed|unavailable/.test(event.action) ? (
+                {/failed|unavailable/.test(run[0]!.action) ||
+                /\b[1-9]\d* (failed|could not be checked)$/.test(run[0]!.detail) ? (
                   <AlertTriangle size={12} />
                 ) : (
                   <Check size={12} />
                 )}
               </span>
               <div>
-                <strong>{event.action.replaceAll('.', ' / ')}</strong>
-                <p>{shortPath(event.detail)}</p>
+                <strong>
+                  {eventTitles[run[0]!.action]
+                    ? t(eventTitles[run[0]!.action]!)
+                    : run[0]!.action.replaceAll('.', ' / ')}
+                  {run.length > 1 && <small> ×{run.length}</small>}
+                </strong>
+                {run.length === 1 ? (
+                  <p>{shortPath(run[0]!.detail)}</p>
+                ) : (
+                  <details>
+                    <summary>{t('Show all {{count}}', { count: run.length })}</summary>
+                    {run.map((event) => (
+                      <p key={event.id}>{shortPath(event.detail)}</p>
+                    ))}
+                  </details>
+                )}
               </div>
-              <time>{formatDate(event.createdAt)}</time>
+              <time>{formatDate(run[0]!.createdAt)}</time>
             </div>
           ))}
         </div>

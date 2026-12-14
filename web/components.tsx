@@ -8,14 +8,17 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import { t } from './i18n';
 import { ModalPresence, useModalPresence } from './ModalPresence';
 
 const MODAL_EXIT_MS = 160;
 const COPY_FEEDBACK_MS = 1500;
 
+export const focusOnMount = (node: HTMLElement | null): void => node?.focus();
+
 export function Button({
+  ref,
   children,
   onClick,
   type = 'button',
@@ -24,7 +27,9 @@ export function Button({
   title,
   className = '',
   'aria-label': ariaLabel,
+  'aria-description': ariaDescription,
 }: {
+  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
   onClick?: () => void;
   type?: 'button' | 'submit';
@@ -33,14 +38,17 @@ export function Button({
   title?: string;
   className?: string;
   'aria-label'?: string;
+  'aria-description'?: string;
 }): ReactNode {
   return (
     <button
+      ref={ref}
       type={type}
       onClick={onClick}
       disabled={disabled}
       title={title}
       aria-label={ariaLabel}
+      aria-description={ariaDescription}
       className={`button ${variant} ${className}`}
     >
       {children}
@@ -58,6 +66,7 @@ export function Badge({
 }
 export function Modal({
   title,
+  leading,
   subtitle,
   children,
   onClose,
@@ -66,6 +75,7 @@ export function Modal({
   className = '',
 }: {
   title: string;
+  leading?: ReactNode;
   subtitle?: string;
   children: ReactNode;
   onClose: () => void;
@@ -93,6 +103,7 @@ export function Modal({
   }, [presence]);
   useEffect(() => {
     dialog.current?.showModal();
+    dialog.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     return () => dialog.current?.close();
   }, []);
   return (
@@ -119,8 +130,8 @@ export function Modal({
       aria-label={title}
     >
       <div className="modal-head">
+        {leading}
         <div>
-          <p className="eyebrow">{t('WORKBENCH')}</p>
           <h2 title={title}>{title}</h2>
           {subtitle && <p className="muted">{subtitle}</p>}
         </div>
@@ -163,16 +174,23 @@ export function SearchBox({
   onChange,
   placeholder = t('Search the library…'),
   label = t('Search'),
+  autoFocus = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   label?: string;
+  /** Takes the focus when its dialog opens, ahead of the Close button. */
+  autoFocus?: boolean;
 }): ReactNode {
   return (
     <label className="search-box">
       <Search size={17} />
       <input
+        data-autofocus={autoFocus || undefined}
+        type="search"
+        autoComplete="off"
+        spellCheck={false}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
@@ -189,9 +207,11 @@ export function SearchBox({
 export function CopyButton({
   text,
   label = t('Copy'),
+  'aria-label': ariaLabel,
 }: {
   text: string;
   label?: string;
+  'aria-label'?: string;
 }): ReactNode {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -211,7 +231,7 @@ export function CopyButton({
   }
   return (
     <>
-      <Button variant="secondary" onClick={() => void copy()}>
+      <Button variant="secondary" onClick={() => void copy()} aria-label={ariaLabel}>
         {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? t('Copied') : label}
       </Button>
       <ModalPresence>
@@ -268,29 +288,26 @@ export function Notice({
 }
 export function Spinner({ text = t('Working…') }: { text?: string }): ReactNode {
   return (
-    <span className="loading-inline">
+    <span className="loading-inline" role="status">
       <Loader2 size={16} className="spin" />
       {text}
     </span>
   );
 }
 export function PageHeader({
-  eyebrow,
   title,
   description,
   action,
 }: {
-  eyebrow: string;
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
 }): ReactNode {
   return (
     <header className="page-header">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
-        <p className="page-description">{description}</p>
+        {description && <p className="page-description">{description}</p>}
       </div>
       {action}
     </header>

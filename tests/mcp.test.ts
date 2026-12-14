@@ -4,12 +4,12 @@ import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { aiDraft, startAiDraft } from '../src/core/ai-assistance';
+import { createMcpEntry } from '../src/core/entries';
 import { bridgeReason, resolveDefinition } from '../src/core/mcp-compat';
 import type { Entry, Mcp, Plan, Preset, Rule } from '../src/core/model';
 import { createPlan, executePlan } from '../src/core/planner';
 import { hash } from '../src/core/safety';
 import { scan } from '../src/core/scanner';
-import { route } from '../src/core/service';
 import { fixture, sampleSkill } from './helpers';
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -20,10 +20,10 @@ afterEach(async () => {
 test('MCP item reads never expose parsed legacy credential metadata', async () => {
   const data = await fixture();
   cleanup.push(data.cleanup);
-  const safe = (await route(data.store, 'POST', 'mcp', {
+  const safe = createMcpEntry(data.store, {
     name: 'legacy-credential-fixture',
     mcp: { transport: 'stdio', command: 'fixture-server', env: { API_KEY: '${TOKEN}' } },
-  })) as Entry;
+  });
   const mcp = {
     ...safe.mcp!,
     command: 'server --token "private-fixture-command"',
@@ -202,7 +202,7 @@ test('empty local bridge definitions block ancestor execution while absent files
 test('setup plans use documented native formats and add a canonical bridge only when required', async () => {
   const data = await fixture();
   cleanup.push(data.cleanup);
-  const entry = (await route(data.store, 'POST', 'mcp', {
+  const entry = createMcpEntry(data.store, {
     name: 'filtered-server',
     mcp: {
       transport: 'stdio',
@@ -212,7 +212,7 @@ test('setup plans use documented native formats and add a canonical bridge only 
       headers: {},
       allowedTools: ['read'],
     },
-  })) as Entry;
+  });
   const plan = await createPlan(data.store, {
     projectPath: data.project,
     providers: ['claude', 'codex'],
@@ -321,6 +321,28 @@ test('catalog MCP exposes read/plan tools by default and no hidden write tools',
     arguments: { projectId: project.id, documentId: files.files[0]!.documentId },
   });
   expect(JSON.stringify(document)).toContain('unique fixture memory body');
+  const connection = await client.callTool({
+    name: 'rigshelf_connection',
+    arguments: { provider: 'codex' },
+  });
+  expect(connection.isError).not.toBe(true);
+  const recommended = await client.callTool({
+    name: 'rigshelf_recommend',
+    arguments: { projectPath: data.project },
+  });
+  expect(recommended.isError).not.toBe(true);
+  const planned = await client.callTool({
+    name: 'rigshelf_plan',
+    arguments: { projectPath: data.project, providers: ['codex'], entryIds: [] },
+  });
+  expect(planned.isError).not.toBe(true);
+  const plan = JSON.parse((planned.content as { text: string }[])[0]!.text) as { id: string };
+  const file = await client.callTool({
+    name: 'rigshelf_plan_file',
+    arguments: { planId: plan.id, index: 0 },
+  });
+  expect(file.isError).not.toBe(true);
+  expect(data.store.list('approval')).toEqual([]);
 });
 
 test('writable MCP supports create-only definitions and checked edits without granting project permission', async () => {
@@ -476,4 +498,12 @@ test('MCP pages directives and large plan metadata without exposing bulk file bo
   expect(JSON.stringify(preview)).toContain('private body 50');
   expect(data.store.get<Plan>('plan', plan.id)?.status).toBe('planned');
   expect(data.store.list('approval')).toHaveLength(0);
+});
+
+test('agents without the Claude plugin get the Skill guidance as server instructions', async () => {
+  const { mcpInstructions } = await import('../src/mcp');
+  const instructions = mcpInstructions({});
+  expect(instructions?.startsWith('# Rigshelf integration')).toBe(true);
+  expect(instructions).not.toContain('description:');
+  expect(mcpInstructions({ RIGSHELF_SKILL_LOADED: '1' })).toBeUndefined();
 });

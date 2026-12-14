@@ -5,6 +5,14 @@ import {
   prepareBackupMerge,
   refreshBackupOperation,
 } from './core/backup-actions';
+import {
+  applyMerge,
+  applyRestore,
+  cancelOperation,
+  closePullRequest,
+  retryOperation,
+  syncReview,
+} from './core/backup-commands';
 import { listBackupDestinations, prepareRemoteBackup } from './core/backup-manager';
 import {
   backupHistory,
@@ -13,7 +21,6 @@ import {
   RestoreMode,
 } from './core/backup-restore';
 import { savedBackupReview } from './core/backup-state';
-import { route } from './core/service';
 import type { Store } from './core/store';
 
 function pageReview<
@@ -110,23 +117,13 @@ export function registerBackupTools(server: McpServer, store: Store, writable: b
         acknowledgeFrozen: z.boolean().default(false),
       },
       async ({ action, id, acknowledgeFrozen }) => {
-        const resource =
-          action === 'sync'
-            ? 'backup-reviews'
-            : action === 'restore'
-              ? 'backup-restore-reviews'
-              : action === 'merge'
-                ? 'backup-merge-reviews'
-                : 'backup-operations';
-        const operation = action === 'restore' || action === 'merge' ? 'apply' : action;
-        return output(
-          await route(
-            store,
-            'POST',
-            `${resource}/${id}/${operation}`,
-            action === 'retry' ? { acknowledgeFrozen } : {},
-          ),
-        );
+        const context = {};
+        if (action === 'sync') return output(syncReview(store, id, context));
+        if (action === 'restore') return output(await applyRestore(store, id, context));
+        if (action === 'merge') return output(await applyMerge(store, id, context));
+        if (action === 'cancel') return output(await cancelOperation(store, id, context));
+        if (action === 'close-pr') return output(await closePullRequest(store, id, context));
+        return output(retryOperation(store, id, { acknowledgeFrozen }, context));
       },
     );
 }

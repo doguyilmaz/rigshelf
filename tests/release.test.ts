@@ -45,6 +45,8 @@ test('runtime allowlist excludes incidental data from the release', () => {
   for (const path of [
     'dist/index.html',
     'dist/assets/main-Ab12_cd.js',
+    'dist/client-marks.svg',
+    'dist/client-marks-LICENSE.txt',
     'dist/fonts/newsreader.ttf',
   ])
     expect(runtimeAsset(path)).toBe(true);

@@ -2,7 +2,7 @@
 
 Open **Settings → Manage backups**. Connect an existing private GitHub repository or S3-compatible bucket. Saving the connection sends no library data. There is no upload watcher or automatic commit loop.
 
-1. **Add destination.** Paste a GitHub repository URL, or choose R2/S3/MinIO and enter its endpoint, bucket and region. Advanced settings contain branch/prefix and credential variable names.
+1. **Connect a destination** (later ones: **Add destination**). Paste a GitHub repository URL, or choose R2/S3/MinIO and enter its endpoint, bucket and region. Advanced settings contain branch/prefix and credential variable names.
 2. **Configure credentials in the server environment.** Restart Rigshelf after defining them. Missing variable names appear beside the connection. Secret values never go through the browser, portable definitions or operation receipts.
 3. **Test connection.** GitHub tests private repository/branch reads; write permission is exercised during Sync. S3 tests conditional creation/replacement with one temporary object and deletes it. Cleanup failure blocks Sync and reports the temporary key. Neither test sends a library archive.
 4. **Review changes before Sync.** Search changes, inspect bounded before/after content and review exclusions. The review binds the library, exact destination and remote version for 30 minutes.

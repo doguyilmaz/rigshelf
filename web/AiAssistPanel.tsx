@@ -3,10 +3,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { AiDraftView } from '../src/core/ai-assistance';
 import type { AiDraft, AiProposal, AiRequest } from '../src/core/ai-drafts';
 import { defaultDraftModel } from '../src/core/ai-models';
+import type { AiRunnerOption } from '../src/platform/ai-runner';
 import { AiDraftPreview } from './AiDraftPreview';
 import { AiModelPicker } from './AiModelPicker';
 import { AiSessionConnection } from './AiSessionConnection';
-import { api, apiId } from './api';
+import { call } from './app/client';
+import { ClientMark } from './ClientMark';
 import { Button, CopyButton, Notice, Spinner } from './components';
 import { useDraftGuard } from './drafts';
 import { getLocale, t } from './i18n';
@@ -14,11 +16,6 @@ import type { PageProps } from './main';
 import { OllamaModelPicker } from './OllamaModelPicker';
 import { Select } from './Select';
 
-interface ProviderOption {
-  id: AiRequest['runner'];
-  name: string;
-  available: boolean;
-}
 export interface AiAssistProps {
   settings: PageProps['state']['settings'];
   task: AiRequest['task'];
@@ -90,7 +87,7 @@ export function AiAssistPanel({
   const fieldId = useId();
   const [text, setText] = useState(initialText);
   const [intent, setIntent] = useState<AiRequest['intent']>(defaultIntent);
-  const [providers, setProviders] = useState<ProviderOption[]>([]);
+  const [providers, setProviders] = useState<AiRunnerOption[]>([]);
   const [runner, setRunner] = useState<AiRequest['runner']>(
     () => remembered().runner || (isRunner(settings.aiRunner) ? settings.aiRunner : 'session'),
   );
@@ -147,7 +144,7 @@ export function AiAssistPanel({
   const hasConnections = settings.aiConnections.length > 0;
   useEffect(() => {
     let live = true;
-    void api<ProviderOption[]>('ai/providers')
+    void call('GET /api/v2/ai/runners')
       .then((items) => {
         if (!live) return;
         setProviders(
@@ -175,7 +172,9 @@ export function AiAssistPanel({
       generation.current++;
       controller.current?.abort();
       if (ownedJob.current)
-        void api(`ai/drafts/${apiId(ownedJob.current)}/cancel`, 'POST', {}).catch(() => undefined);
+        void call('POST /api/v2/ai/drafts/:id/cancel', undefined, {
+          params: { id: ownedJob.current },
+        }).catch(() => undefined);
     },
     [],
   );
@@ -187,7 +186,7 @@ export function AiAssistPanel({
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       try {
-        const next = await api<AiDraftView>(`ai/drafts/${apiId(jobId)}`);
+        const next = await call('GET /api/v2/ai/drafts/:id', undefined, { params: { id: jobId } });
         if (!live) return;
         setJob(next);
         if (['running', 'waiting'].includes(next.state))
@@ -211,7 +210,11 @@ export function AiAssistPanel({
     setStarting(false);
     if (ownedJob.current) {
       try {
-        setJob(await api<AiDraftView>(`ai/drafts/${apiId(ownedJob.current)}/cancel`, 'POST', {}));
+        setJob(
+          await call('POST /api/v2/ai/drafts/:id/cancel', undefined, {
+            params: { id: ownedJob.current },
+          }),
+        );
       } catch {
         setError(t('Could not cancel the request. Try again.'));
       }
@@ -227,7 +230,7 @@ export function AiAssistPanel({
     ownedJob.current = undefined;
     setJob(undefined);
     try {
-      const next = await api<AiDraftView>('ai/drafts', 'POST', {
+      const next = await call('POST /api/v2/ai/drafts', {
         task,
         intent,
         text:
@@ -240,7 +243,9 @@ export function AiAssistPanel({
         language: getLocale(),
       });
       if (version !== generation.current) {
-        void api(`ai/drafts/${apiId(next.id)}/cancel`, 'POST', {}).catch(() => undefined);
+        void call('POST /api/v2/ai/drafts/:id/cancel', undefined, {
+          params: { id: next.id },
+        }).catch(() => undefined);
         return;
       }
       ownedJob.current = next.id;
@@ -361,6 +366,7 @@ export function AiAssistPanel({
                   }
                 }}
                 options={providers.map((item) => ({
+                  icon: <ClientMark id={item.id} size={16} />,
                   value: item.id,
                   label: !item.available
                     ? item.id === 'compatible'
@@ -398,6 +404,7 @@ export function AiAssistPanel({
                   />
                 ) : (
                   <input
+                    autoComplete="off"
                     id={`${fieldId}-model`}
                     value={model}
                     onChange={(event) => setModel(event.target.value)}

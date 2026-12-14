@@ -8,6 +8,7 @@ import { startServer } from '../src/server';
 import { MemoryGithub } from '../tests/fixtures/backup-github';
 import { MemoryS3 } from '../tests/fixtures/backup-s3';
 import { fixture, sampleSkill } from '../tests/helpers';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 data.store.put('settings', { id: 'main', ...data.store.settings(), roots: [], scanGlobals: false });
@@ -61,12 +62,13 @@ async function audit(name: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Manage backups', exact: true }).click();
+  await navigateTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Backups', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Backups', exact: true })).toBeVisible();
   expect(remoteS3.requests).toEqual([]);
   expect(remoteGithub.requests).toEqual([]);
-  await page.getByRole('button', { name: 'Add destination', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Add destination', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Connect a destination', exact: true }).click();
   let editor = page.getByRole('dialog', { name: 'Add backup destination', exact: true });
   await editor.getByLabel('Connection name', { exact: true }).fill('My R2 backup');
   await editor.getByLabel('Backup destination', { exact: true }).click();

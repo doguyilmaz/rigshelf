@@ -2,10 +2,11 @@ import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, expect } from '@playwright/test';
-import { route } from '../src/core/service';
+import { addSource } from '../src/core/source-library';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
 import { assertNeutralTheme } from './theme-check';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 data.store.put('settings', {
@@ -17,10 +18,10 @@ data.store.put('settings', {
 await Bun.write(join(data.project, 'package.json'), '{"dependencies":{"expo":"56"}}');
 const authored = '# Project notes\n\nPreserve this authored guidance.\n';
 await Bun.write(join(data.project, 'AGENTS.md'), authored);
-const source = (await route(data.store, 'POST', 'sources', {
+const source = await addSource(data.store, {
   input: 'example/experience-expo-skills',
   research: false,
-})) as { id: string };
+});
 const ref = 'a'.repeat(40);
 const originalFetch = globalThis.fetch;
 const remotePaths = Array.from(
@@ -95,6 +96,7 @@ async function audit(name: string) {
 }
 try {
   await page.goto(server.accessUrl);
+  await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
   await expect(
     page.getByRole('button', { name: 'Try with a safe example', exact: true }),
@@ -119,7 +121,7 @@ try {
   });
   let scanStarted = false;
   let scanReleased = false;
-  await page.route('**/api/scan', async (request) => {
+  await page.route('**/api/v2/scan', async (request) => {
     const response = await request.fetch();
     scanStarted = true;
     await scanGate;
@@ -141,7 +143,7 @@ try {
   ).toBeVisible();
   await acquire.locator('.acquire-source-list button').click();
   await expect(detail).toBeVisible();
-  await page.unroute('**/api/scan');
+  await page.unroute('**/api/v2/scan');
   checks.push(
     'Inventory scanning retains the acquisition view and exposes completion. A delayed scan response cannot dismiss a different source inspector; returning to the kit remains explicit.',
   );
@@ -195,9 +197,9 @@ try {
     importedResponse = resolve;
   });
   const importSettled = page.waitForResponse((response) =>
-    response.url().endsWith(`/api/sources/${source.id}/import`),
+    response.url().endsWith(`/api/v2/sources/${source.id}/import`),
   );
-  await page.route(`**/api/sources/${source.id}/import`, async (request) => {
+  await page.route(`**/api/v2/sources/${source.id}/import`, async (request) => {
     const response = await request.fetch();
     importedResponse();
     await importGate;
@@ -222,7 +224,7 @@ try {
   checks.push(
     'Leaving an in-flight import keeps the successfully collected snapshot in Library without adopting it into the abandoned project selection.',
   );
-  await page.unroute(`**/api/sources/${source.id}/import`);
+  await page.unroute(`**/api/v2/sources/${source.id}/import`);
   await page.getByRole('button', { name: 'Claude Code', exact: true }).click();
   await page
     .getByLabel('What are you making?', { exact: true })
@@ -259,7 +261,7 @@ try {
   const applyGate = new Promise<void>((resolve) => {
     releaseApply = resolve;
   });
-  await page.route('**/api/plans/*/apply', async (request) => {
+  await page.route('**/api/v2/plans/*/apply', async (request) => {
     await applyGate;
     await request.continue();
   });

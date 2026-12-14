@@ -1,10 +1,10 @@
-/* The workbench uses neutral surfaces. Color is reserved for actual warnings. */
+/* The workbench uses neutral surfaces and semantic status colors. */
 button:focus-visible,
 a:focus-visible {
-  outline-color: #555;
+  outline-color: var(--focus);
 }
 .sidebar {
-  background: #fafafa;
+  background: var(--surface);
   color: var(--ink);
   border-right: 1px solid var(--line);
   padding-top: 26px;
@@ -34,84 +34,84 @@ a:focus-visible {
   font-weight: 600;
 }
 .page-description {
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: 14px;
+  line-height: 1.6;
   color: var(--muted);
-  margin-top: 9px;
+  margin-top: 8px;
 }
 .button {
-  font-size: 12px;
+  font-size: 13px;
   border-radius: 6px;
 }
 .button.primary {
-  background: #282828;
-  border-color: #282828;
-  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 .button.primary:hover:not(:disabled) {
-  background: #111;
+  background: var(--accent-strong);
 }
 .button.secondary {
-  background: #fff;
-  border-color: #d4d4d4;
-  color: #333;
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--ink);
 }
 .button.secondary:hover:not(:disabled),
 .button.ghost:hover:not(:disabled) {
-  background: #f4f4f4;
+  background: var(--surface-hover);
 }
 .select-trigger,
 .search-box {
-  border-color: #d5d5d5;
-  background: #fff;
+  border-color: var(--line-strong);
+  background: var(--surface);
   box-shadow: none;
 }
 .select-trigger {
   font-size: 13px;
 }
 .select-popup {
-  background: #fff;
-  box-shadow: 0 8px 24px #00000012;
-  border-color: #d8d8d8;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  border-color: var(--line-strong);
 }
 .select-option[data-highlighted] {
-  background: #f3f3f3;
+  background: var(--surface-hover);
 }
 .select-option[data-selected] {
-  color: #222;
+  color: var(--ink);
 }
 .badge.green {
-  background: #f3f3f3;
-  color: #555;
-  border-color: #ddd;
+  background: var(--ok-soft);
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 25%, var(--line));
 }
 .notice:not(.warning) {
-  background: #f5f5f5;
-  border-color: #dfdfdf;
-  color: #555;
+  background: var(--surface-soft);
+  border-color: var(--line);
+  color: var(--muted);
 }
 .notice-dot {
-  background: #686868;
+  background: var(--muted);
 }
 .agent-choice.chosen {
-  background: #f3f3f3;
-  border-color: #8c8c8c;
+  background: var(--accent-soft);
+  border-color: var(--line-strong);
 }
 .agent-choice .checkbox {
-  color: #fff;
+  color: var(--accent-ink);
 }
 .settings-card,
 .preset-card,
 .scope-explainer {
-  background: #fafafa;
-  border-color: #e3e3e3;
+  background: var(--surface);
+  border-color: var(--line);
 }
 
 .empty-icon,
 .entry-icon {
-  background: #f3f3f3;
-  border-color: #e4e4e4;
-  color: #555;
+  background: var(--surface-soft);
+  border-color: var(--line);
+  color: var(--muted);
 }
 .preset-card h2,
 .settings-card h3 {
@@ -120,12 +120,12 @@ a:focus-visible {
   letter-spacing: -0.4px;
 }
 .modal {
-  background: #fff;
-  border-color: #d8d8d8;
-  box-shadow: 0 18px 60px #00000020;
+  background: var(--surface);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-pop);
 }
 .modal-head {
-  background: #fff;
+  background: var(--surface);
 }
 .modal-head .eyebrow {
   display: none;
@@ -202,8 +202,8 @@ a:focus-visible {
   font-weight: 600;
 }
 .library-view-switch small {
-  color: #686868;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 .library-type-tabs {
@@ -219,21 +219,21 @@ a:focus-visible {
   padding: 8px 11px;
   border: 1px solid transparent;
   border-radius: 5px;
-  color: #666;
+  color: var(--muted);
   font-size: 12px;
 }
 .library-type-tabs button:hover {
-  background: #f6f6f6;
+  background: var(--surface-hover);
 }
 .library-type-tabs button[aria-selected="true"] {
-  border-color: #d9d9d9;
-  background: #f4f4f4;
-  color: #222;
+  border-color: var(--line-strong);
+  background: var(--accent-soft);
+  color: var(--ink);
   font-weight: 600;
 }
 .library-type-tabs small {
-  color: #686868;
-  font-size: 10px;
+  color: var(--muted);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .library-search-row {
@@ -279,17 +279,17 @@ a:focus-visible {
   display: flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--line-strong);
   padding: 5px 8px;
   border-radius: 4px;
-  font-size: 11px;
-  color: #505050;
+  font-size: 12.5px;
+  color: var(--muted);
   max-width: 100%;
   overflow-wrap: anywhere;
 }
 .active-library-filters .clear-library-filters {
   border-color: transparent;
-  color: #666;
+  color: var(--muted);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -301,9 +301,9 @@ a:focus-visible {
 }
 .library-facets {
   padding: 14px;
-  border: 1px solid #e5e5e5;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background: #fafafa;
+  background: var(--surface-soft);
   position: sticky;
   top: 22px;
   max-height: calc(100dvh - 44px);
@@ -314,16 +314,16 @@ a:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #666;
+  color: var(--muted);
 }
 .facet-heading h2 {
   font-size: 13px;
   font-weight: 600;
-  color: #333;
+  color: var(--ink);
 }
 .facet-intro {
-  font-size: 11px;
-  color: #696969;
+  font-size: 12.5px;
+  color: var(--muted);
   line-height: 1.65;
   margin: 6px 0 14px;
 }
@@ -332,8 +332,8 @@ a:focus-visible {
   display: grid;
   gap: 5px;
   margin-bottom: 12px;
-  font-size: 11px;
-  color: #515151;
+  font-size: 12.5px;
+  color: var(--ink);
   font-weight: 500;
 }
 .library-facets .select-trigger {
@@ -347,10 +347,10 @@ a:focus-visible {
   gap: 8px;
   width: 100%;
   text-align: left;
-  font-size: 11px;
+  font-size: 12.5px;
   padding: 12px 0 2px;
-  color: #555;
-  border-top: 1px solid #e5e5e5;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
 }
 .facet-more span {
   margin-left: auto;
@@ -369,8 +369,8 @@ a:focus-visible {
 }
 .multi-select-hint {
   flex-shrink: 0;
-  font-size: 10px;
-  color: #686868;
+  font-size: 12px;
+  color: var(--muted);
   padding: 3px 8px 6px;
   margin: 0;
 }
@@ -378,10 +378,10 @@ a:focus-visible {
   flex-shrink: 0;
   width: 100%;
   padding: 8px;
-  border-top: 1px solid #e7e7e7;
+  border-top: 1px solid var(--line);
   text-align: left;
-  font-size: 11px;
-  color: #555;
+  font-size: 12.5px;
+  color: var(--muted);
 }
 .library-results {
   min-width: 0;
@@ -396,7 +396,7 @@ a:focus-visible {
 }
 .library-display-row > span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 .library-grouping {
@@ -408,7 +408,7 @@ a:focus-visible {
   border-radius: 6px;
   padding: 3px;
   gap: 3px;
-  background: #f7f7f7;
+  background: var(--surface-soft);
 }
 .library-grouping > button {
   display: flex;
@@ -421,16 +421,16 @@ a:focus-visible {
   padding: 6px 9px;
   font-size: 12px;
   line-height: 1.5;
-  color: #666;
+  color: var(--muted);
 }
 .library-grouping > button[aria-pressed="true"] {
-  border-color: #dedede;
-  background: #fff;
-  color: #222;
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
 }
 .library-grouping > button:hover {
-  color: #222;
-  background: #fff;
+  color: var(--ink);
+  background: var(--surface-hover);
 }
 .library-source-groups {
   display: grid;
@@ -438,9 +438,9 @@ a:focus-visible {
 }
 .library-source-group {
   min-width: 0;
-  border: 1px solid #dedede;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background: #fff;
+  background: var(--surface);
 }
 .library-source-heading {
   display: flex;
@@ -462,7 +462,7 @@ a:focus-visible {
   border-radius: 4px;
 }
 .library-source-toggle:hover {
-  background: #fafafa;
+  background: var(--surface-hover);
 }
 .library-source-toggle[aria-expanded="true"] .source-chevron {
   transform: rotate(90deg);
@@ -486,15 +486,15 @@ a:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   margin-top: 3px;
 }
 .source-group-count {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
-  color: #666;
+  color: var(--muted);
   text-align: right;
 }
 .source-group-count > span,
@@ -503,7 +503,7 @@ a:focus-visible {
 }
 .source-group-count > small {
   margin-top: 3px;
-  font-size: 10px;
+  font-size: 12px;
 }
 .library-source-content:not([hidden]) {
   border-top: 1px solid var(--line);
@@ -519,14 +519,14 @@ a:focus-visible {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   padding: 12px 0;
   border-top: 1px solid var(--line);
 }
 .source-group-pagination .button {
-  font-size: 11px;
+  font-size: 12.5px;
   min-height: 32px;
   padding: 5px 8px;
 }
@@ -547,9 +547,9 @@ a:focus-visible {
 }
 .library-results-toolbar p > span {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
-  color: #686868;
+  color: var(--muted);
   margin-top: 3px;
 }
 .library-results-toolbar > .select-control {
@@ -562,9 +562,9 @@ a:focus-visible {
   font-size: 12px;
 }
 .library-result-list {
-  background: #fff;
-  border-color: #e4e4e4;
-  border-top: 1px solid #e5e5e5;
+  background: var(--surface);
+  border-color: var(--line);
+  border-top: 1px solid var(--line);
 }
 .library-result-list .entry-list-head,
 .library-result-list .entry-list-row {
@@ -577,17 +577,17 @@ a:focus-visible {
 }
 .library-result-list .entry-list-head {
   background: none;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.02em;
   text-transform: none;
   padding-block: 12px;
-  color: #686868;
+  color: var(--muted);
 }
 .library-result-list .entry-list-row {
-  border-bottom-color: #ededed;
+  border-bottom-color: var(--line);
 }
 .library-result-list .entry-list-row:hover {
-  background: #fafafa;
+  background: var(--surface-hover);
 }
 .library-result-list .entry-icon {
   width: 28px;
@@ -606,8 +606,8 @@ a:focus-visible {
   overflow-wrap: anywhere;
 }
 .library-result-list .entry-title p {
-  color: #686868;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 12.5px;
   margin-top: 5px;
   line-height: 1.65;
 }
@@ -618,16 +618,16 @@ a:focus-visible {
   flex-wrap: wrap;
 }
 .library-kind-label {
-  color: #686868;
-  font-size: 10px;
+  color: var(--muted);
+  font-size: 12px;
   white-space: nowrap;
 }
 .library-item-flags {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-  font-size: 10px;
-  color: #686868;
+  font-size: 12px;
+  color: var(--muted);
   margin-top: 5px;
 }
 .library-item-classification {
@@ -638,32 +638,32 @@ a:focus-visible {
   min-width: 0;
 }
 .library-item-classification > span {
-  font-size: 10px;
+  font-size: 12px;
   padding: 2px 5px;
-  border: 1px solid #e5e5e5;
+  border: 1px solid var(--line);
   border-radius: 3px;
   overflow-wrap: anywhere;
 }
 .library-item-classification > small {
-  color: #686868;
-  font-size: 10px;
+  color: var(--muted);
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .library-result-list .entry-source {
   overflow-wrap: anywhere;
 }
 .library-result-list .entry-source > span {
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .library-result-list .entry-source > small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   margin-top: 5px;
-  color: #686868;
+  color: var(--muted);
 }
 .library-item-review {
-  font-size: 10px;
-  color: #686868;
+  font-size: 12px;
+  color: var(--muted);
   line-height: 1.5;
 }
 .library-item-review .badge {
@@ -672,8 +672,8 @@ a:focus-visible {
   white-space: normal;
 }
 .library-classification-note {
-  color: #686868;
-  font-size: 10px;
+  color: var(--muted);
+  font-size: 12px;
   line-height: 1.6;
   margin-top: 15px;
 }
@@ -681,7 +681,7 @@ a:focus-visible {
   display: none;
 }
 .source-view-help {
-  color: #686868;
+  color: var(--muted);
   font-size: 12px;
   margin-bottom: 18px;
 }
@@ -695,24 +695,24 @@ a:focus-visible {
 .source-filter-row > label {
   display: grid;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .source-filter-row > .search-box {
   align-self: end;
 }
 .classification-editor {
-  border: 1px solid #e1e1e1;
+  border: 1px solid var(--line);
   border-radius: 5px;
   padding: 11px 12px;
 }
 .classification-editor > summary {
-  font-size: 11px;
+  font-size: 12.5px;
   cursor: pointer;
 }
 .classification-editor > summary > span {
   float: right;
-  color: #686868;
-  font-size: 10px;
+  color: var(--muted);
+  font-size: 12px;
 }
 .classification-editor .field-help {
   margin: 12px 0;
@@ -753,14 +753,14 @@ a:focus-visible {
     display: flex;
     align-items: center;
     gap: 9px;
-    border: 1px solid #d7d7d7;
+    border: 1px solid var(--line-strong);
     border-radius: 5px;
     padding: 10px 12px;
     font-size: 12px;
     width: max-content;
   }
   .library-filter-toggle span {
-    font-size: 10px;
+    font-size: 12px;
   }
   .library-facets {
     display: none;
@@ -787,10 +787,10 @@ a:focus-visible {
 }
 @media (max-width: 700px) {
   .sidebar {
-    border-bottom-color: #dedede;
+    border-bottom-color: var(--line);
   }
   .sidebar nav {
-    border-top-color: #e3e3e3;
+    border-top-color: var(--line);
   }
   .brand {
     font-size: 22px;
@@ -804,7 +804,7 @@ a:focus-visible {
   }
   .page-header > .button-row .button {
     padding: 9px 10px;
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .library-search-row {
     flex-wrap: wrap;
@@ -817,7 +817,7 @@ a:focus-visible {
   }
   .library-type-tabs button {
     padding: 8px;
-    font-size: 11px;
+    font-size: 12.5px;
     gap: 6px;
   }
   .library-browser-layout[data-filters-open] .library-facets,
@@ -919,14 +919,14 @@ a:focus-visible {
 .library-item-classification > .muted {
   border: 0;
   padding: 0;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 .library-result-list .entry-source > span {
-  color: #575757;
+  color: var(--muted);
 }
 .library-footnote {
-  color: #686868;
+  color: var(--muted);
 }
 .library-result-list .entry-list-row {
   align-items: start;

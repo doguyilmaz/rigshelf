@@ -1,9 +1,20 @@
-import { ArrowRight, Check, FileText, FolderOpen, Plus, SlidersHorizontal } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  FileText,
+  FolderOpen,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useState } from 'react';
 import { MAX_PROJECT_KIT_ENTRIES } from '../../src/core/kit-limits';
 import type { Entry, Rule } from '../../src/core/model';
+import { PRESERVED_REASON } from '../../src/core/recommend';
 import { AiAssist } from '../AiAssist';
 import { shortPath } from '../api';
+import { call } from '../app/client';
+import { ClientMark } from '../ClientMark';
 import { Badge, Button, Modal, Notice, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
@@ -14,7 +25,9 @@ import { ProjectPathInput } from '../ProjectPathInput';
 import { Select } from '../Select';
 import { setupAdditions } from '../setup-selection';
 import type { SetupController } from '../useProjectSetup';
+import { HealthPanel } from './HealthPanel';
 import { KitRow } from './KitRows';
+import { UpdatesPanel } from './UpdatesPanel';
 
 type Metadata = Omit<Entry, 'body'>;
 type WorkspaceProps = PageProps & {
@@ -28,7 +41,19 @@ function WorkspaceBrief({
   setup,
   state,
   active,
-}: Pick<WorkspaceProps, 'setup' | 'state' | 'active'>) {
+  folded,
+}: Pick<WorkspaceProps, 'setup' | 'state' | 'active'> & { folded: boolean }) {
+  const [open, setOpen] = useState(!folded);
+  if (!open && !setup.needsInspection)
+    return (
+      <section className="workspace-brief workspace-brief-folded">
+        <button type="button" className="inline-button" onClick={() => setOpen(true)}>
+          <Plus size={13} />
+          {t('Describe what you are building')}
+        </button>
+        <span className="workspace-optional">{t('Optional')}</span>
+      </section>
+    );
   return (
     <section className="workspace-brief" aria-labelledby="workspace-brief-heading">
       <div className="workspace-section-title">
@@ -92,7 +117,8 @@ function WorkspaceAgents({ setup, state }: Pick<WorkspaceProps, 'setup' | 'state
     <section className="workspace-agents" aria-labelledby="workspace-agents-heading">
       <div className="workspace-section-title">
         <div>
-          <h2 id="workspace-agents-heading">{t('Choose your agents')}</h2>
+          <p className="workspace-step">{t('Step 1')}</p>
+          <h2 id="workspace-agents-heading">{t('Which agents?')}</h2>
           <p>{t('One kit. Written in each agent’s own format.')}</p>
         </div>
       </div>
@@ -105,9 +131,7 @@ function WorkspaceAgents({ setup, state }: Pick<WorkspaceProps, 'setup' | 'state
             aria-pressed={setup.providers.includes(agent.id)}
             onClick={() => setup.toggleProvider(agent.id)}
           >
-            <span className="agent-monogram" aria-hidden="true">
-              {agent.name.slice(0, 1)}
-            </span>
+            <ClientMark id={agent.id} size={21} />
             <span>{agent.name}</span>
             <span className="checkbox">
               {setup.providers.includes(agent.id) && <Check size={12} />}
@@ -127,6 +151,9 @@ function WorkspaceAgents({ setup, state }: Pick<WorkspaceProps, 'setup' | 'state
   );
 }
 
+/** Long lists of what a project already has are folded so the changes stay visible. */
+const COLLAPSE_KEPT = 8;
+
 function WorkspaceKit({
   entries,
   allEntries,
@@ -134,21 +161,41 @@ function WorkspaceKit({
   setup,
   add,
   inspect,
+  kitName,
 }: {
   entries: Metadata[];
   allEntries: Metadata[];
+  kitName: (id: string) => string;
   recommendations: NonNullable<SetupController['detected']>['recommendations'];
   setup: SetupController;
   add: (kind?: 'skill' | 'mcp') => void;
   inspect: (id: string) => void;
 }) {
   const extra = recommendations.filter((item) => !setup.selected.includes(item.entry.id));
+  const already = entries.filter(
+    (entry) =>
+      recommendations.find((item) => item.entry.id === entry.id)?.reasons[0] === PRESERVED_REASON,
+  ).length;
+  const added = entries.length - already;
   return (
     <section className="workspace-kit" aria-labelledby="project-kit-heading">
       <div className="workspace-section-title">
         <div>
           <h2 id="project-kit-heading">{t('Project kit')}</h2>
-          <p>{t('Only these selected items go into this project’s setup.')}</p>
+          <p>
+            {!entries.length
+              ? t('Only these selected items go into this project’s setup.')
+              : !added
+                ? t('Everything selected is already in this project.')
+                : already
+                  ? t(
+                      '{{added}} new for this project, {{already}} already here. Untick anything you do not want.',
+                      { added, already },
+                    )
+                  : t('{{added}} to add to this project. Untick anything you do not want.', {
+                      added,
+                    })}
+          </p>
         </div>
         <Button variant="secondary" onClick={() => add()}>
           <Plus size={14} />
@@ -157,6 +204,23 @@ function WorkspaceKit({
       </div>
       {(['skill', 'mcp'] as const).map((kind) => {
         const items = entries.filter((entry) => entry.kind === kind);
+        const reason = (id: string) =>
+          recommendations.find((item) => item.entry.id === id)?.reasons[0];
+        const kept = items.filter((entry) => reason(entry.id) === PRESERVED_REASON);
+        const fresh = items.filter((entry) => reason(entry.id) !== PRESERVED_REASON);
+        const row = (entry: Metadata) => (
+          <div key={entry.id}>
+            <KitRow
+              entry={entry}
+              selected
+              toggle={() => setup.toggleEntry(entry.id)}
+              inspect={() => inspect(entry.id)}
+              reason={reason(entry.id)}
+              kitName={kitName}
+            />
+            <KitSnapshotChoice entry={entry} entries={allEntries} onChoose={setup.addEntry} />
+          </div>
+        );
         return (
           <div className="workspace-kit-kind" key={kind}>
             <div className="workspace-kit-kind-heading">
@@ -172,24 +236,18 @@ function WorkspaceKit({
             </div>
             {items.length ? (
               <div className="kit-results">
-                {items.map((entry) => (
-                  <div key={entry.id}>
-                    <KitRow
-                      entry={entry}
-                      selected
-                      toggle={() => setup.toggleEntry(entry.id)}
-                      inspect={() => inspect(entry.id)}
-                      reason={
-                        recommendations.find((item) => item.entry.id === entry.id)?.reasons[0]
-                      }
-                    />
-                    <KitSnapshotChoice
-                      entry={entry}
-                      entries={allEntries}
-                      onChoose={setup.addEntry}
-                    />
-                  </div>
-                ))}
+                {fresh.map(row)}
+                {kept.length > 0 &&
+                  (kept.length > COLLAPSE_KEPT ? (
+                    <details className="workspace-kit-kept">
+                      <summary>
+                        {t('Already in this project ({{count}})', { count: kept.length })}
+                      </summary>
+                      {kept.map(row)}
+                    </details>
+                  ) : (
+                    kept.map(row)
+                  ))}
               </div>
             ) : (
               <div className="workspace-kit-empty">
@@ -217,6 +275,7 @@ function WorkspaceKit({
                 toggle={() => setup.toggleEntry(item.entry.id)}
                 inspect={() => inspect(item.entry.id)}
                 reason={item.reasons[0]}
+                kitName={kitName}
               />
             ))}
           </div>
@@ -226,12 +285,19 @@ function WorkspaceKit({
   );
 }
 
+function scopeLabel(scope: string, projects: PageProps['state']['projects']): string {
+  if (scope === 'global') return t('Global');
+  return projects.find((project) => project.id === scope)?.name ?? scope;
+}
+
 function WorkspaceGuidance({
   rules,
+  projects,
   onRead,
   onManage,
 }: {
   rules: Rule[];
+  projects: PageProps['state']['projects'];
   onRead: (rule: Rule) => void;
   onManage: () => void;
 }) {
@@ -256,7 +322,7 @@ function WorkspaceGuidance({
             <button type="button" key={rule.id} onClick={() => onRead(rule)}>
               <FileText size={16} />
               <span>{rule.name}</span>
-              <small>{rule.scope}</small>
+              <small>{scopeLabel(rule.scope, projects)}</small>
               <ArrowRight size={13} />
             </button>
           ))}
@@ -270,9 +336,40 @@ function WorkspaceGuidance({
   );
 }
 
-export function ProjectWorkspace({ setup, state, navigate, active, add, inspect }: WorkspaceProps) {
+export function ProjectWorkspace({
+  setup,
+  state,
+  navigate,
+  notify,
+  refresh,
+  active,
+  add,
+  inspect,
+}: WorkspaceProps) {
   const [reading, setReading] = useState<Rule>();
+  const [scanningProject, setScanningProject] = useState(false);
   const detected = setup.detected!;
+  async function scanCurrentProject(): Promise<void> {
+    setScanningProject(true);
+    try {
+      const result = await call('POST /api/v2/project-scan', { projectPath: setup.path });
+      await refresh();
+      notify(
+        t('Scanned {{name}} · {{skills}} Skills, {{mcps}} MCPs', {
+          name: detected.project.name,
+          skills: result.skills,
+          mcps: result.mcps,
+        }),
+      );
+    } catch (error) {
+      notify((error as Error).message, true);
+    } finally {
+      setScanningProject(false);
+    }
+  }
+  const knownProject = state.projects.find(
+    (project) => project.id === detected.project.id || project.path === setup.path,
+  );
   const current = setup.path === setup.candidatePath.trim();
   const selected = state.entries.filter((entry) => setup.selected.includes(entry.id));
   const missing = setup.selected.filter((id) => !state.entries.some((entry) => entry.id === id));
@@ -314,16 +411,28 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
             <FolderOpen size={24} />
           </span>
           <div>
-            <p>{t('Project workspace')}</p>
+            <p>{t('Set up a project')}</p>
             <h1>
               <strong>{detected.project.name}</strong>
             </h1>
           </div>
         </div>
-        <button type="button" className="inline-button" onClick={setup.startNewProject}>
-          {t('Start another project')}
-          <Plus size={14} />
-        </button>
+        <div className="button-row">
+          {current && (
+            <Button
+              variant="secondary"
+              disabled={scanningProject || setup.busy}
+              onClick={() => void scanCurrentProject()}
+            >
+              <RefreshCw size={14} className={scanningProject ? 'rs-spin' : undefined} />
+              {t(scanningProject ? 'Scanning…' : 'Scan project')}
+            </Button>
+          )}
+          <button type="button" className="inline-button" onClick={setup.startNewProject}>
+            {t('Start another project')}
+            <Plus size={14} />
+          </button>
+        </div>
       </div>
       <div className="workspace-path">
         <label className="sr-only" htmlFor="project-path">
@@ -383,11 +492,69 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
       <WorkspaceAgents {...{ setup, state }} />
       <div className="workspace-columns">
         <div className="workspace-main">
-          <WorkspaceBrief {...{ setup, state, active: active && current }} />
+          <section className="workspace-changes" aria-labelledby="workspace-changes-heading">
+            <div className="workspace-section-title">
+              <div>
+                <p className="workspace-step">{t('Step 2')}</p>
+                <h2 id="workspace-changes-heading">{t('What should change?')}</h2>
+                <p>{t('Start from a kit, then add or leave out single items.')}</p>
+              </div>
+            </div>
+            <section className="workspace-preset">
+              <div className="workspace-section-title">
+                <div>
+                  <h3>{t('Start from a kit')}</h3>
+                  <p>
+                    {t('A reusable selection for this kind of project. Your own choices stay.')}
+                  </p>
+                </div>
+              </div>
+              <Select
+                id="preset-choice"
+                label={t('Kit')}
+                searchable
+                value={setup.preset}
+                onValueChange={setup.changePreset}
+                options={[
+                  {
+                    value: 'auto',
+                    label: t('Automatic · {{preset}}', {
+                      preset:
+                        state.presets.find((preset) => preset.id === detected.presetId)?.name ||
+                        detected.presetId,
+                    }),
+                  },
+                  ...state.presets.map((preset) => ({ value: preset.id, label: preset.name })),
+                ]}
+              />
+              {differentProviders && (
+                <div className="preset-provider-defaults">
+                  <p>
+                    {t('Preset Agent defaults: {{agents}}', {
+                      agents: presetProviders
+                        .map(
+                          (provider) =>
+                            state.adapters.find((agent) => agent.id === provider)?.name || provider,
+                        )
+                        .join(', '),
+                    })}
+                  </p>
+                  <button
+                    type="button"
+                    className="inline-button"
+                    onClick={() => setup.adoptPresetAgents(presetProviders)}
+                  >
+                    {t('Use Preset Agents')}
+                  </button>
+                </div>
+              )}
+            </section>
+          </section>
           <WorkspaceKit
             entries={selected}
             allEntries={state.entries}
             recommendations={detected.recommendations}
+            kitName={(id) => state.presets.find((preset) => preset.id === id)?.name ?? id}
             {...{ setup, add, inspect }}
           />
           {missing.length > 0 && (
@@ -406,11 +573,40 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
               </button>
             </Notice>
           )}
-          <WorkspaceGuidance
-            rules={rules}
-            onRead={setReading}
-            onManage={() => navigate('directives')}
+          {knownProject && (
+            <>
+              <UpdatesPanel
+                projects={state.projects}
+                notify={notify}
+                projectId={knownProject.id}
+                hideWhenCurrent
+              />
+              <HealthPanel
+                projects={state.projects}
+                projectId={knownProject.id}
+                removal={{ selected: setup.removeCopies, toggle: setup.toggleCopy }}
+              />
+            </>
+          )}
+          <WorkspaceBrief
+            key={setup.path}
+            {...{ setup, state, active: active && current }}
+            folded={
+              !setup.requirements.trim() &&
+              detected.recommendations.some((item) => item.reasons[0] === PRESERVED_REASON)
+            }
           />
+          <details className="workspace-guidance-fold">
+            <summary>
+              {t('Directives written to this project ({{count}})', { count: rules.length })}
+            </summary>
+            <WorkspaceGuidance
+              rules={rules}
+              projects={state.projects}
+              onRead={setReading}
+              onManage={() => navigate('directives')}
+            />
+          </details>
           {detected.guidanceIssues?.map((rule) => (
             <details className="guidance-finding" key={rule.id}>
               <summary>
@@ -429,84 +625,8 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
               </p>
             </details>
           ))}
-          {blocked && (
-            <Notice tone="warning">
-              {t(
-                'Blocked content is selected. Remove it or resolve the findings in a custom revision before reviewing setup.',
-              )}{' '}
-              {flagged && (
-                <button type="button" className="inline-button" onClick={() => inspect(flagged.id)}>
-                  {t('Inspect findings')}
-                </button>
-              )}
-            </Notice>
-          )}
-          {!!needsReview && !blocked && (
-            <div className="review-check">
-              <label className="check-label">
-                <input
-                  type="checkbox"
-                  checked={setup.reviewed}
-                  onChange={(event) => setup.setReviewed(event.target.checked)}
-                />
-                {t('I reviewed the selected content’s flagged instructions.')}
-              </label>
-              {flagged && (
-                <button type="button" className="inline-button" onClick={() => inspect(flagged.id)}>
-                  {t('Inspect findings')}
-                </button>
-              )}
-            </div>
-          )}
         </div>
         <aside className="workspace-sidebar">
-          <section className="workspace-preset">
-            <div className="workspace-section-title">
-              <div>
-                <h2>{t('Starting preset')}</h2>
-                <p>{t('A reusable starting point. Your manual choices stay yours.')}</p>
-              </div>
-            </div>
-            <Select
-              id="preset-choice"
-              label={t('Starting preset')}
-              searchable
-              value={setup.preset}
-              onValueChange={setup.changePreset}
-              options={[
-                {
-                  value: 'auto',
-                  label: t('Automatic · {{preset}}', {
-                    preset:
-                      state.presets.find((preset) => preset.id === detected.presetId)?.name ||
-                      detected.presetId,
-                  }),
-                },
-                ...state.presets.map((preset) => ({ value: preset.id, label: preset.name })),
-              ]}
-            />
-            {differentProviders && (
-              <div className="preset-provider-defaults">
-                <p>
-                  {t('Preset Agent defaults: {{agents}}', {
-                    agents: presetProviders
-                      .map(
-                        (provider) =>
-                          state.adapters.find((agent) => agent.id === provider)?.name || provider,
-                      )
-                      .join(', '),
-                  })}
-                </p>
-                <button
-                  type="button"
-                  className="inline-button"
-                  onClick={() => setup.adoptPresetAgents(presetProviders)}
-                >
-                  {t('Use Preset Agents')}
-                </button>
-              </div>
-            )}
-          </section>
           {detected.missing.length > 0 && (
             <details className="workspace-missing">
               <summary>
@@ -528,7 +648,7 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
           <details className="workspace-replacement">
             <summary>
               <SlidersHorizontal size={14} />
-              {t('Existing installations')}
+              {t('Skills already in this project')}
             </summary>
             <label className="check-label">
               <input
@@ -554,6 +674,48 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
               </span>
               <span>{countText(rules.length, 'Directive')}</span>
             </div>
+            {blocked && (
+              <Notice tone="warning">
+                {t(
+                  'Blocked content is selected. Remove it or resolve the findings in a custom revision before reviewing setup.',
+                )}{' '}
+                {flagged && (
+                  <button
+                    type="button"
+                    className="inline-button"
+                    onClick={() => inspect(flagged.id)}
+                  >
+                    {t('Inspect findings')}
+                  </button>
+                )}
+              </Notice>
+            )}
+            {!!needsReview && !blocked && (
+              <div className="review-check">
+                <label className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={setup.reviewed}
+                    onChange={(event) => setup.setReviewed(event.target.checked)}
+                  />
+                  {t('I reviewed the selected content’s flagged instructions.')}
+                </label>
+                {flagged && (
+                  <button
+                    type="button"
+                    className="inline-button"
+                    onClick={() => inspect(flagged.id)}
+                  >
+                    {t('Inspect findings')}
+                  </button>
+                )}
+              </div>
+            )}
+            {!!needsReview && !blocked && !setup.reviewed && (
+              <p role="status">
+                {t('Some selected items are marked Needs review. Tick the box above to continue.')}
+              </p>
+            )}
             {!setup.providers.length && <p role="status">{t('Choose at least one agent')}</p>}
             {setup.selected.length > MAX_PROJECT_KIT_ENTRIES && (
               <p role="status">
@@ -580,7 +742,7 @@ export function ProjectWorkspace({ setup, state, navigate, active, add, inspect 
         {active && reading && (
           <Modal
             title={reading.name}
-            subtitle={`${t('Directive')} · ${reading.scope}`}
+            subtitle={[t('Directive'), scopeLabel(reading.scope, state.projects)].join(' · ')}
             onClose={() => setReading(undefined)}
             wide
           >

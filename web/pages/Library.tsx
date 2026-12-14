@@ -22,7 +22,7 @@ import { librarySourceGroups, SOURCE_GROUP_PAGE_SIZE } from '../../src/core/libr
 import type { Entry, Source } from '../../src/core/model';
 import { foldSearch } from '../../src/core/taxonomy';
 import { AiAssist } from '../AiAssist';
-import { api } from '../api';
+import { call } from '../app/client';
 import { CurrentProjectBanner } from '../CurrentProjectBanner';
 import { Badge, Button, Empty, Modal, Notice, PageHeader, SearchBox, Spinner } from '../components';
 import { DirectoryPathInput } from '../DirectoryPathInput';
@@ -68,7 +68,14 @@ export function Library(props: PageProps): ReactNode {
     preferences.setFilters(next);
     setPage(0);
   };
-  const items = useMemo(() => libraryItems(state, filters.status), [state, filters.status]);
+  const { entries, sources: savedSources, installations, trust } = state;
+  const items = useMemo(
+    () =>
+      view === 'items'
+        ? libraryItems({ entries, sources: savedSources, installations, trust }, filters.status)
+        : [],
+    [entries, savedSources, installations, trust, filters.status, view],
+  );
   const savedCount = useMemo(
     () =>
       new Set(
@@ -83,6 +90,7 @@ export function Library(props: PageProps): ReactNode {
   );
   const kinds = useMemo(() => facetCounts(items, filters, 'kind'), [items, filters]);
   const groups = useMemo(() => {
+    if (preferences.grouping !== 'source') return [];
     const grouped = librarySourceGroups(
       results,
       filters.kind === 'all' ? items : items.filter((item) => item.entry.kind === filters.kind),
@@ -95,7 +103,7 @@ export function Library(props: PageProps): ReactNode {
             ) || left.sourceId.localeCompare(right.sourceId),
         )
       : grouped;
-  }, [results, items, sort, filters.kind]);
+  }, [results, items, sort, filters.kind, preferences.grouping]);
   const chips = libraryFilterChips(filters, changeFilters, state);
   const sources = state.sources.filter(
     (source) =>
@@ -117,7 +125,7 @@ export function Library(props: PageProps): ReactNode {
   async function scan(): Promise<void> {
     setBusy(true);
     try {
-      await api('scan', 'POST', {});
+      await call('POST /api/v2/scan');
       await refresh();
       notify(t('Scanning actual project and global files. Existing installations stay in place.'));
     } catch (error) {
@@ -129,9 +137,10 @@ export function Library(props: PageProps): ReactNode {
   return (
     <div className="library-explorer">
       <PageHeader
-        eyebrow=""
-        title={t('Library')}
-        description={t('Find saved items by type, platform, technology or task.')}
+        title={t('Sources')}
+        description={t(
+          'Where your Skills, MCP servers and Plugins come from, with every saved version. Browse everything you have in Library.',
+        )}
         action={
           <div className="button-row">
             <Button
@@ -577,7 +586,7 @@ export function AddToLibrary({
   async function inspectSource(input = url) {
     setBusy(true);
     try {
-      const source = await api<Source>('sources/preview', 'POST', {
+      const source = await call('POST /api/v2/sources/preview', {
         input,
         name: name || undefined,
         recipe,
@@ -595,7 +604,7 @@ export function AddToLibrary({
     setBusy(true);
     try {
       if (tab === 'source') {
-        const source = await api<Source>('sources', 'POST', {
+        const source = await call('POST /api/v2/sources', {
           input: url,
           name: name || undefined,
           recipe,
@@ -606,7 +615,7 @@ export function AddToLibrary({
       }
       let entry: Entry | undefined;
       if (tab === 'custom')
-        entry = await api<Entry>('custom', 'POST', {
+        entry = await call('POST /api/v2/custom', {
           name,
           description,
           body,
@@ -615,9 +624,9 @@ export function AddToLibrary({
             .map((value) => value.trim())
             .filter(Boolean),
         });
-      if (tab === 'local') entry = await api<Entry>('local-import', 'POST', { path: localPath });
+      if (tab === 'local') entry = await call('POST /api/v2/local-import', { path: localPath });
       if (tab === 'mcp')
-        entry = await api<Entry>('mcp', 'POST', {
+        entry = await call('POST /api/v2/mcp', {
           name,
           mcp: JSON.parse(body),
           tags: tags
@@ -724,6 +733,7 @@ export function AddToLibrary({
               <label>
                 {t('URL, repository, or installation command')}
                 <input
+                  autoComplete="off"
                   value={url}
                   onChange={(event) => setUrl(event.target.value)}
                   placeholder="https://github.com/expo/skills"
@@ -733,12 +743,17 @@ export function AddToLibrary({
               <label>
                 {t('Display name ')}
                 <span>{t('Optional')}</span>
-                <input value={name} onChange={(event) => setName(event.target.value)} />
+                <input
+                  autoComplete="off"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
               </label>
               <label>
                 {t('Installation recipe ')}
                 <span>{t('Stored, never executed on import')}</span>
                 <input
+                  autoComplete="off"
                   value={recipe}
                   onChange={(event) => setRecipe(event.target.value)}
                   placeholder={t('bunx skills add owner/repo')}
@@ -804,6 +819,7 @@ export function AddToLibrary({
               <label>
                 {t('Name')}
                 <input
+                  autoComplete="off"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   placeholder={t('my-project-workflow')}
@@ -814,6 +830,7 @@ export function AddToLibrary({
                 <label>
                   {t('When should an agent use it?')}
                   <input
+                    autoComplete="off"
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                     required
@@ -840,6 +857,7 @@ export function AddToLibrary({
                 {t('Tags ')}
                 <span>{t('Comma separated')}</span>
                 <input
+                  autoComplete="off"
                   value={tags}
                   onChange={(event) => setTags(event.target.value)}
                   placeholder={t('backend, typescript')}

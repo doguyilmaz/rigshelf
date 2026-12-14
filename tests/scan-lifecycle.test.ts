@@ -83,7 +83,7 @@ test('HTTP workbench shutdown awaits its real fixture inventory without reading 
   });
   const token = new URLSearchParams(new URL(server.accessUrl).hash.slice(1)).get('access')!;
   const origin = new URL(server.accessUrl).origin;
-  const started = await fetch(`${origin}/api/scan`, {
+  const started = await fetch(`${origin}/api/v2/scan`, {
     method: 'POST',
     headers: { 'x-rigshelf-token': token, 'content-type': 'application/json' },
     body: '{}',

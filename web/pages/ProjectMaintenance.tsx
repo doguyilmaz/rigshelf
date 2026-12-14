@@ -1,7 +1,8 @@
 import { ArrowRight, Check, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import type { Project } from '../../src/core/model';
-import { api, apiId, formatDate } from '../api';
+import { formatDate } from '../api';
+import { call } from '../app/client';
 import { Badge, Button, Spinner } from '../components';
 import { countText } from '../format';
 import { t } from '../i18n';
@@ -27,7 +28,7 @@ export function ProjectMaintenance({
   async function check() {
     setBusy(true);
     try {
-      await api(`projects/${apiId(project.id)}/check`, 'POST', {});
+      await call('POST /api/v2/projects/:id/check', {}, { params: { id: project.id } });
       await refresh();
       notify(t('Project checked. Suggestions do not install or change files.'));
     } catch (error) {
@@ -40,17 +41,17 @@ export function ProjectMaintenance({
     <section className="project-maintenance" aria-label={t('Project setup overview')}>
       <div className="project-maintenance-heading">
         <div>
-          <h3>{t('Ready for your next session')}</h3>
+          <h3>{t('Project kit status')}</h3>
           <p>
             {lastSetup
               ? t('Last applied {{date}}. Inspect the kit before making changes.', {
                   date: formatDate(lastSetup.createdAt),
                 })
-              : t('Prepare a focused kit for this folder and the Agents you use.')}
+              : t('Choose a focused kit for this folder and the agents you use.')}
           </p>
         </div>
         <Button onClick={onPrepare}>
-          {t('Prepare this project')}
+          {t('Set up this project')}
           <ArrowRight size={14} />
         </Button>
       </div>
@@ -102,7 +103,7 @@ export function ProjectMaintenance({
             <>
               <p>
                 {t(
-                  'These are optional. Prepare the project to inspect suggestions and keep your exact existing choices.',
+                  'These are optional. Set up the project to inspect suggestions and keep your exact existing choices.',
                 )}
               </p>
               <div className="project-suggestion-names">

@@ -8,6 +8,7 @@ import { scan } from '../src/core/scanner';
 import { startServer } from '../src/server';
 import { fixture } from '../tests/helpers';
 import tr from '../web/locales/tr.json';
+import { navigateTo } from './ui-navigation';
 
 const data = await fixture();
 const directory = resolve('.local/qa/file-reader');
@@ -91,7 +92,7 @@ const checks: string[] = [];
 let reads = 0;
 page.on('pageerror', (error) => errors.push(error.message));
 page.on('request', (request) => {
-  if (new URL(request.url()).pathname === '/api/document') reads++;
+  if (new URL(request.url()).pathname === '/api/v2/project-document') reads++;
 });
 async function scrollTop(locator: Locator) {
   return locator.evaluate((element) => element.scrollTop);
@@ -119,10 +120,11 @@ async function audit(dialog: Locator, name: string) {
 }
 try {
   await page.goto(server.accessUrl);
-  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  await navigateTo(page, 'Projects');
   const inspect = page.getByRole('button', { name: 'Inspect project', exact: true });
   await inspect.click();
   let dialog = page.getByRole('dialog', { name: 'project', exact: true });
+  await dialog.getByRole('button', { name: 'Files', exact: true }).click();
   await expect
     .poll(() => dialog.evaluate((element) => getComputedStyle(element).transform))
     .toBe('none');
@@ -189,7 +191,7 @@ try {
     finished = resolve;
   });
   let pending = true;
-  await page.route('**/api/document', async (route) => {
+  await page.route('**/api/v2/project-document', async (route) => {
     const payload = route.request().postDataJSON();
     if (pending && (payload.path === 'AGENTS.md' || payload.documentId === agents?.id)) {
       pending = false;
@@ -213,13 +215,13 @@ try {
       ),
   );
   await expect(dialog.locator('.document-preview')).toContainText('# Project memory');
-  await page.unroute('**/api/document');
+  await page.unroute('**/api/v2/project-document');
   checks.push(
     'A slow previous file response cannot replace the newer selection; file bodies load only on explicit selection.',
   );
 
   let fail = true;
-  await page.route('**/api/document', async (route) => {
+  await page.route('**/api/v2/project-document', async (route) => {
     if (fail) {
       fail = false;
       await route.fulfill({
@@ -235,7 +237,7 @@ try {
   await expect(dialog.locator('.document-preview')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(dialog.locator('.document-preview')).toContainText('Guide 518');
-  await page.unroute('**/api/document');
+  await page.unroute('**/api/v2/project-document');
   await search.fill('');
   await dialog.getByRole('button', { name: 'AGENTS.md', exact: true }).click();
   await dialog.getByRole('button', { name: 'Edit document', exact: true }).click();
@@ -247,7 +249,7 @@ try {
   await expect(dialog.getByLabel('Document content', { exact: true })).toHaveValue(
     'An unsaved, explicitly protected draft.',
   );
-  await dialog.getByRole('button', { name: 'Project setup', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Overview', exact: true }).click();
   await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
   await page.getByRole('button', { name: 'Continue editing', exact: true }).click();
   await dialog.getByRole('button', { name: 'Files', exact: true }).click();
@@ -298,7 +300,7 @@ try {
     'Mobile list/reader navigation preserves both scroll positions and returns keyboard focus; desktop, 768/390/320px widths and a short window remain usable.',
   );
 
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await navigateTo(page, 'Sources');
   await page.getByLabel('Search library', { exact: true }).fill('reader-reference');
   await page.getByRole('button', { name: 'Open reader-reference', exact: true }).click();
   dialog = page.getByRole('dialog', { name: 'reader-reference', exact: true });
@@ -323,7 +325,7 @@ try {
     deliveredSnapshot = resolve;
   });
   let firstSnapshot = true;
-  await page.route(`**/api/entries/${skill.id}/files/*`, async (route) => {
+  await page.route(`**/api/v2/entries/${skill.id}/files/*`, async (route) => {
     if (firstSnapshot) {
       firstSnapshot = false;
       const response = await route.fetch();
@@ -350,7 +352,7 @@ try {
       ),
   );
   await expect(dialog.locator('.content-preview')).toHaveText('Reference 517');
-  await page.unroute(`**/api/entries/${skill.id}/files/*`);
+  await page.unroute(`**/api/v2/entries/${skill.id}/files/*`);
   await dialog.getByLabel('Search supporting files', { exact: true }).fill('guide-519');
   await dialog.getByRole('button', { name: 'references/guide-519.md', exact: true }).click();
   await expect(dialog.locator('.content-preview')).toContainText('Reference 519');
@@ -373,7 +375,7 @@ try {
   localized.on('pageerror', (failure) => errors.push(failure.message));
   try {
     await localized.goto(server.accessUrl);
-    await localized.getByRole('button', { name: tr.Projects, exact: true }).click();
+    await navigateTo(localized, tr.Projects);
     await localized
       .getByRole('button', {
         name: tr['Inspect {{name}}'].replace('{{name}}', 'project'),
@@ -381,6 +383,7 @@ try {
       })
       .click();
     const translated = localized.getByRole('dialog', { name: 'project', exact: true });
+    await translated.getByRole('button', { name: tr.Files, exact: true }).click();
     await translated.getByLabel(tr['Search AI files'], { exact: true }).fill('global-guidance');
     await translated.getByRole('button', { name: 'global-guidance.md', exact: true }).click();
     await expect(translated.locator('.document-preview')).toContainText(

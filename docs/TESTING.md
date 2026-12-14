@@ -4,11 +4,13 @@
 | --- | --- |
 | `bun run lint` | Biome formatting and lint rules for the app, tests, scripts and website. |
 | `bun run verify` | Strict TypeScript, English/Turkish catalog parity, unit and integration tests, production build. |
-| `bun run test:ui` | Chromium flows for every workbench area: setup, Library, Presets, AI drafts, backups, machines, localization, layout at phone and desktop widths, and Axe accessibility checks. Requires Chromium (`bunx playwright install chromium`). |
+| `bun run test:ui` | Chromium flows cover Inbox, the grouped Library, Kits, Projects, the Assistant composer, Settings appearance, project setup, Sources and its legacy editors, backups, machines, localization, responsive layout, and Axe accessibility. Requires Chromium (`bunx playwright install chromium`). |
 | `bun run test:package` | Builds a release archive and smoke-tests the CLI, workbench, API and stdio MCP from an unrelated directory. |
 | `bun run site:check`, `bun run test:site` | Website type check, internal links, responsive and accessibility checks, JavaScript-free navigation. |
 
 CI runs `lint`, `verify` and `test:ui` for the app, and the website checks for the site.
+
+To iterate on a single flow, build the workbench with `bun run build` and run its script directly, for example `bun scripts/ui-redesign.ts`. The Assistant composer check uses a fixture provider response and submits no message.
 
 ## Isolation
 

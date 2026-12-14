@@ -1,22 +1,18 @@
 import { Download, History } from 'lucide-react';
 import { useState } from 'react';
-import { api, apiId, formatDate } from './api';
+import { formatDate } from './api';
+import { call, type Success } from './app/client';
 import { Button, Notice } from './components';
 import { t } from './i18n';
 
-interface Checkpoint {
-  id: string;
-  createdAt: string;
-  projects: number;
-  installations: number;
-}
+type Checkpoint = Success<'GET /api/v2/scan-history'>[number];
 export function InventoryHistory({ notify }: { notify: (text: string, error?: boolean) => void }) {
-  const [checkpoints, setCheckpoints] = useState<Checkpoint[]>();
+  const [checkpoints, setCheckpoints] = useState<readonly Checkpoint[]>();
   const [busy, setBusy] = useState(false);
   async function load(): Promise<void> {
     setBusy(true);
     try {
-      setCheckpoints(await api<Checkpoint[]>('scan-history'));
+      setCheckpoints(await call('GET /api/v2/scan-history'));
     } catch (error) {
       notify((error as Error).message, true);
     } finally {
@@ -26,7 +22,9 @@ export function InventoryHistory({ notify }: { notify: (text: string, error?: bo
   async function download(checkpoint: Checkpoint): Promise<void> {
     setBusy(true);
     try {
-      const value = await api<unknown>(`scan-history/${apiId(checkpoint.id)}`);
+      const value = await call('GET /api/v2/scan-history/:id', undefined, {
+        params: { id: checkpoint.id },
+      });
       const url = URL.createObjectURL(
         new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }),
       );

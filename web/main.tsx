@@ -1,17 +1,32 @@
-import { ArrowUpRight, Check, FolderOpen, Settings2, X } from 'lucide-react';
-import React, { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { Check, X } from 'lucide-react';
+import React, {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createRoot } from 'react-dom/client';
 import { brand } from '../src/core/brand';
-import { AppNavigation, navigation } from './AppNavigation';
+import type { AssetSummary } from '../src/services/asset-model';
 import { type AppState, api } from './api';
+import { CatalogPage, type ShellProps, type ShellState } from './app/CatalogPage';
+import { call, invalidateCatalog, queryClient } from './app/client';
+import { SearchPalette } from './app/SearchPalette';
+import { Sidebar } from './app/Sidebar';
+import { applyAppearance } from './app/theme';
 import { BrandMark } from './BrandMark';
 import { BuildUpdate } from './BuildUpdate';
-import { Button, Modal, SearchBox, Spinner } from './components';
-import { type DiscardRequest, requestDiscard } from './drafts';
+import { Button, Modal, Spinner } from './components';
+import { type DiscardRequest, hasNavigationDrafts, requestDiscard } from './drafts';
 import { GettingStarted, rememberOnboarding } from './GettingStarted';
 import { localeReady, t, useLocale } from './i18n';
 import { ModalPresence } from './ModalPresence';
 import type { CurrentProject, KitEntryRequest } from './project-context';
+import { TooltipProvider } from './Tooltip';
 
 const Activity = lazy(() =>
   import('./pages/Activity').then((module) => ({ default: module.Activity })),
@@ -23,15 +38,22 @@ const Directives = lazy(() =>
 const Library = lazy(() =>
   import('./pages/Library').then((module) => ({ default: module.Library })),
 );
+const AssetLibrary = lazy(() =>
+  import('./pages/AssetLibrary').then((module) => ({ default: module.AssetLibrary })),
+);
+const Inbox = lazy(() => import('./pages/Inbox').then((module) => ({ default: module.Inbox })));
+const Assistant = lazy(() =>
+  import('./pages/Assistant').then((module) => ({ default: module.Assistant })),
+);
 
-const Presets = lazy(() =>
-  import('./pages/Presets').then((module) => ({ default: module.Presets })),
+const KitsHome = lazy(() =>
+  import('./pages/KitsHome').then((module) => ({ default: module.KitsHome })),
 );
 const Projects = lazy(() =>
   import('./pages/Projects').then((module) => ({ default: module.Projects })),
 );
-const Settings = lazy(() =>
-  import('./pages/Settings').then((module) => ({ default: module.Settings })),
+const SettingsHome = lazy(() =>
+  import('./pages/SettingsHome').then((module) => ({ default: module.SettingsHome })),
 );
 const Backups = lazy(() =>
   import('./pages/Backups').then((module) => ({ default: module.Backups })),
@@ -40,12 +62,18 @@ const Machines = lazy(() =>
   import('./pages/Machines').then((module) => ({ default: module.Machines })),
 );
 
-import { Setup } from './pages/Setup';
+const Setup = lazy(() => import('./pages/Setup').then((module) => ({ default: module.Setup })));
+
 import './styles.css';
 import './neutral.css';
 import './experience.css';
+import './app.css';
+import './projects.css';
 
 export type Page =
+  | 'inbox'
+  | 'assistant'
+  | 'sources'
   | 'setup'
   | 'library'
   | 'projects'
@@ -85,6 +113,9 @@ class Boundary extends React.Component<{ children: ReactNode }, { error: string 
 function initialPage(): Page {
   const page = location.hash.slice(1);
   return [
+    'inbox',
+    'assistant',
+    'sources',
     'setup',
     'library',
     'projects',
@@ -96,7 +127,7 @@ function initialPage(): Page {
     'machines',
   ].includes(page)
     ? (page as Page)
-    : 'setup';
+    : 'inbox';
 }
 function hasBlockingDialog(): boolean {
   return document.querySelector('dialog[open][data-block-navigation="true"]') !== null;
@@ -108,13 +139,25 @@ function App(): ReactNode {
     document.documentElement.lang = locale;
     document.title = `${brand.name} — ${t('Project workbench')}`;
   }, [locale]);
-  const [state, setState] = useState<AppState>();
+  const [state, setState] = useState<ShellState>();
   const [page, setPage] = useState<Page>(initialPage);
+  const [visitedSetup, setVisitedSetup] = useState(page === 'setup');
+  useEffect(() => {
+    if (page === 'setup') setVisitedSetup(true);
+  }, [page]);
   const [error, setError] = useState('');
   const [toast, setToast] = useState<{ text: string; error: boolean }>();
   const [palette, setPalette] = useState(false);
-  const [query, setQuery] = useState('');
+  const [librarySearch, setLibrarySearch] = useState<{
+    query?: string;
+    asset?: AssetSummary;
+    request: number;
+  }>();
+  useEffect(() => {
+    if (page !== 'library') setLibrarySearch((value) => value && { request: value.request });
+  }, [page]);
   const [projectPath, setProjectPath] = useState('');
+  const [libraryProjectId, setLibraryProjectId] = useState<string>();
   const [projectRequest, setProjectRequest] = useState(0);
   const [currentProject, setCurrentProject] = useState<CurrentProject>();
   const [entryRequest, setEntryRequest] = useState<KitEntryRequest>();
@@ -133,9 +176,11 @@ function App(): ReactNode {
     return () => window.removeEventListener('rigshelf-discard', handle);
   }, []);
   const refresh = useCallback(async () => {
-    const data = await api<AppState>('state');
+    const data = await api<ShellState>('state/workspace');
     setState(data);
     setError('');
+    // While a scan runs, state is polled every 1.5s; refresh the catalog views once it ends.
+    if (data.scan.state !== 'running') await invalidateCatalog();
   }, []);
   const notify = useCallback(
     (text: string, isError = false) => setToast({ text, error: isError }),
@@ -149,24 +194,99 @@ function App(): ReactNode {
     const timer = setTimeout(() => setToast(undefined), toast.error ? 12000 : 4500);
     return () => clearTimeout(timer);
   }, [toast]);
+  const committedHistoryIndex = useRef<number>(
+    history.state &&
+      typeof history.state === 'object' &&
+      typeof (history.state as { historyIndex?: unknown }).historyIndex === 'number'
+      ? (history.state as { historyIndex: number }).historyIndex
+      : 0,
+  );
+  const restoringHistory = useRef(false);
+  const bypassDraftOnce = useRef(false);
+  useEffect(() => {
+    const existing =
+      history.state && typeof history.state === 'object'
+        ? (history.state as Record<string, unknown>)
+        : {};
+    if (typeof existing.historyIndex !== 'number') {
+      history.replaceState(
+        { ...existing, historyIndex: committedHistoryIndex.current },
+        '',
+        location.hash || `#${initialPage()}`,
+      );
+    }
+  }, []);
   useEffect(() => {
     const handle = () => {
+      const stateObj =
+        history.state && typeof history.state === 'object'
+          ? (history.state as { libraryProjectId?: string; historyIndex?: number })
+          : undefined;
       const next = initialPage();
-      if (next === page) return;
-      history.replaceState(null, '', `#${page}`);
+      const restoredProject = next === 'library' ? stateObj?.libraryProjectId : undefined;
+      const targetIndex =
+        typeof stateObj?.historyIndex === 'number' ? stateObj.historyIndex : undefined;
+      if (next === page && restoredProject === libraryProjectId) {
+        restoringHistory.current = false;
+        if (targetIndex !== undefined) committedHistoryIndex.current = targetIndex;
+        return;
+      }
+      if (restoringHistory.current) return;
+      const deltaToCommitted =
+        targetIndex !== undefined ? committedHistoryIndex.current - targetIndex : -1;
+      const restoreCommitted = () => {
+        if (deltaToCommitted !== 0) {
+          restoringHistory.current = true;
+          history.go(deltaToCommitted);
+        } else {
+          history.replaceState(
+            { historyIndex: committedHistoryIndex.current, libraryProjectId },
+            '',
+            `#${page}`,
+          );
+        }
+      };
       if (hasBlockingDialog()) {
+        restoreCommitted();
         notify(t('Please wait for the current operation to finish.'));
         return;
       }
-      requestDiscard(() => {
-        history.replaceState(null, '', `#${next}`);
+      const commitNavigation = () => {
+        if (targetIndex !== undefined) committedHistoryIndex.current = targetIndex;
+        else {
+          committedHistoryIndex.current += 1;
+          history.replaceState(
+            { historyIndex: committedHistoryIndex.current, libraryProjectId: restoredProject },
+            '',
+            `#${next}`,
+          );
+        }
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        setLibraryProjectId(restoredProject);
         setPage(next);
-      });
+      };
+      if (!bypassDraftOnce.current && hasNavigationDrafts()) {
+        restoreCommitted();
+        requestDiscard(() => {
+          if (deltaToCommitted !== 0) {
+            bypassDraftOnce.current = true;
+            history.go(-deltaToCommitted);
+          } else {
+            commitNavigation();
+          }
+        });
+        return;
+      }
+      bypassDraftOnce.current = false;
+      commitNavigation();
     };
+    window.addEventListener('popstate', handle);
     window.addEventListener('hashchange', handle);
-    return () => window.removeEventListener('hashchange', handle);
-  }, [page, notify]);
+    return () => {
+      window.removeEventListener('popstate', handle);
+      window.removeEventListener('hashchange', handle);
+    };
+  }, [page, libraryProjectId, notify]);
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
@@ -180,19 +300,43 @@ function App(): ReactNode {
   }, []);
   useEffect(() => {
     if (state?.scan.state !== 'running') return;
-    const timer = setInterval(
-      () => void refresh().catch((failure) => notify(failure.message, true)),
-      1500,
-    );
-    return () => clearInterval(timer);
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const scan = await call('GET /api/v2/scan', undefined, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (scan.state === 'running') {
+          setState((current) => current && { ...current, scan });
+        } else {
+          await refresh();
+          return;
+        }
+      } catch (failure) {
+        if (controller.signal.aborted) return;
+        notify(failure instanceof Error ? failure.message : String(failure), true);
+      }
+      if (!controller.signal.aborted) timer = setTimeout(poll, 1500);
+    };
+    timer = setTimeout(poll, 1500);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [state?.scan.state, refresh, notify]);
-  const showPage = (next: Page) => {
-    history.pushState(null, '', `#${next}`);
+  const showPage = (next: Page, projectFilter?: string) => {
+    committedHistoryIndex.current += 1;
+    history.pushState(
+      { historyIndex: committedHistoryIndex.current, libraryProjectId: projectFilter },
+      '',
+      `#${next}`,
+    );
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    setLibraryProjectId(projectFilter);
     setPage(next);
     setPalette(false);
   };
-  const navigate = (next: Page, path?: string) => {
+  const navigate = (next: Page, path?: string, onProceed?: () => void) => {
     if (hasBlockingDialog()) {
       notify(t('Please wait for the current operation to finish.'));
       return;
@@ -202,11 +346,16 @@ function App(): ReactNode {
       return;
     }
     requestDiscard(() => {
-      if (path !== undefined) {
+      onProceed?.();
+      if (next === 'setup' && path !== undefined) {
         setProjectPath(path);
         setProjectRequest((value) => value + 1);
       }
-      showPage(next);
+      const projectFilter =
+        next === 'library' && path
+          ? state?.projects.find((project) => project.path === path || project.id === path)?.id
+          : undefined;
+      showPage(next, projectFilter);
     });
   };
   if (!state)
@@ -227,8 +376,7 @@ function App(): ReactNode {
       </div>
     );
   const addToKit = (entryId: string) => {
-    const entry = state.entries.find((item) => item.id === entryId);
-    if (!currentProject || !entry || !['skill', 'mcp'].includes(entry.kind)) return;
+    if (!currentProject) return;
     requestDiscard(() => {
       setEntryRequest((previous) => ({
         sequence: (previous?.sequence || 0) + 1,
@@ -238,7 +386,7 @@ function App(): ReactNode {
       showPage('setup');
     });
   };
-  const props: PageProps = {
+  const props: ShellProps = {
     state,
     refresh,
     notify,
@@ -248,8 +396,8 @@ function App(): ReactNode {
     addToKit,
   };
   return (
-    <div className="app-shell experience-shell">
-      <AppNavigation
+    <div className="app-shell rs-shell">
+      <Sidebar
         remote={state?.machine?.remote}
         page={page}
         navigate={navigate}
@@ -257,12 +405,12 @@ function App(): ReactNode {
         onGuide={() => setOnboarding('guide')}
         onRefresh={() =>
           void refresh()
-            .then(() => notify('Workbench refreshed'))
+            .then(() => notify(t('Workbench refreshed')))
             .catch((failure) => notify(failure.message, true))
         }
       />
-      <BuildUpdate />
       <div className="main-shell">
+        <BuildUpdate />
         {state.scan.state === 'running' && (
           <div className="experience-scan" role="status">
             <Spinner text={state.scan.message} />
@@ -270,32 +418,45 @@ function App(): ReactNode {
         )}
         <main>
           <div hidden={page !== 'setup'}>
-            <Setup
-              {...props}
-              initialPath={projectPath}
-              initialRequest={projectRequest}
-              active={page === 'setup'}
-              onCurrentProjectChange={setCurrentProject}
-              entryRequest={entryRequest}
-            />
+            {(page === 'setup' || visitedSetup) && (
+              <Suspense fallback={<Spinner text={t('Loading page…')} />}>
+                <Setup
+                  {...props}
+                  initialPath={projectPath}
+                  initialRequest={projectRequest}
+                  active={page === 'setup'}
+                  onCurrentProjectChange={setCurrentProject}
+                  entryRequest={entryRequest}
+                />
+              </Suspense>
+            )}
           </div>
           <Suspense fallback={<Spinner text={t('Loading page…')} />}>
-            {page === 'library' && <Library {...props} />}{' '}
-            {page === 'projects' && <Projects {...props} />}{' '}
-            {page === 'presets' && <Presets {...props} />}{' '}
-            {page === 'directives' && <Directives {...props} />}{' '}
-            {page === 'settings' && <Settings {...props} />}
-            {page === 'backups' && <Backups {...props} />}{' '}
+            {page === 'inbox' && <Inbox {...props} />}
+            {page === 'library' && (
+              <AssetLibrary
+                key={`${libraryProjectId ?? 'all'}:${librarySearch?.request ?? 0}`}
+                {...props}
+                initialProject={libraryProjectId}
+                initialQuery={librarySearch?.query}
+                initialAsset={librarySearch?.asset}
+              />
+            )}
+            {page === 'sources' && (
+              <CatalogPage shell={props}>{(full) => <Library {...full} />}</CatalogPage>
+            )}
+            {page === 'activity' && (
+              <CatalogPage shell={props}>{(full) => <Activity {...full} />}</CatalogPage>
+            )}
+            {page === 'assistant' && <Assistant {...props} />}
+            {page === 'projects' && <Projects {...props} />}
+            {page === 'presets' && <KitsHome {...props} />}
+            {page === 'directives' && <Directives {...props} />}
+            {page === 'settings' && <SettingsHome {...props} />}
+            {page === 'backups' && <Backups {...props} />}
             {page === 'machines' && <Machines {...props} />}
-            {page === 'activity' && <Activity {...props} />}
           </Suspense>
         </main>
-        <footer className="app-footer">
-          <span>
-            {brand.name} · {t('On your machine')}
-          </span>
-          <span>{t('Skills · MCP · Directives')}</span>
-        </footer>
       </div>
       <ModalPresence>
         {onboarding && (
@@ -327,40 +488,23 @@ function App(): ReactNode {
       )}
       <ModalPresence>
         {palette && (
-          <Modal title={t('Where to?')} onClose={() => setPalette(false)}>
-            <SearchBox
-              value={query}
-              onChange={setQuery}
-              placeholder={t('Find a page or project…')}
-            />
-            <div className="command-results">
-              {[...navigation, { id: 'settings' as const, name: t('Settings'), icon: Settings2 }]
-                .filter((item) =>
-                  t(item.name).toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale)),
-                )
-                .map((item) => (
-                  <button type="button" key={item.id} onClick={() => navigate(item.id)}>
-                    <item.icon size={17} />
-                    <span>{t(item.name)}</span>
-                    <ArrowUpRight size={15} />
-                  </button>
-                ))}
-              {state.projects
-                .filter((project) => project.name.toLowerCase().includes(query.toLowerCase()))
-                .slice(0, 8)
-                .map((project) => (
-                  <button
-                    type="button"
-                    key={project.id}
-                    onClick={() => navigate('setup', project.path)}
-                  >
-                    <FolderOpen size={17} />
-                    <span>{project.name}</span>
-                    <small>{t('Set up project')}</small>
-                  </button>
-                ))}
-            </div>
-          </Modal>
+          <SearchPalette
+            projects={state.projects}
+            onPage={navigate}
+            onProject={(path) => navigate('setup', path)}
+            onLibrary={(query, asset) => {
+              const search = () =>
+                setLibrarySearch((value) => ({
+                  query: asset ? undefined : query,
+                  asset,
+                  request: (value?.request ?? 0) + 1,
+                }));
+              if (page !== 'library') return navigate('library', undefined, search);
+              setPalette(false);
+              requestDiscard(search);
+            }}
+            onClose={() => setPalette(false)}
+          />
         )}
       </ModalPresence>
       <ModalPresence>
@@ -392,12 +536,17 @@ function App(): ReactNode {
     </div>
   );
 }
+applyAppearance();
 void localeReady.then(() => {
   createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      <Boundary>
-        <App />
-      </Boundary>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Boundary>
+            <App />
+          </Boundary>
+        </TooltipProvider>
+      </QueryClientProvider>
     </React.StrictMode>,
   );
 });

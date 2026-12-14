@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { BackupDestination } from '../src/core/backup-destinations';
-import { api } from './api';
+import { call } from './app/client';
 import { Button, CopyButton, Modal, Notice, Spinner } from './components';
 import { useDraftGuard } from './drafts';
 import { t } from './i18n';
@@ -93,7 +93,7 @@ export function BackupDestinationEditor({
               sessionTokenEnv,
               privateBucketConfirmed: confirmed,
             };
-      const saved = await api<BackupDestination>('backup-destinations', 'POST', {
+      const saved = await call('POST /api/v2/backup-destinations', {
         value,
         expected: initial,
       });
@@ -129,6 +129,7 @@ export function BackupDestinationEditor({
           <label>
             {t('Connection name')}
             <input
+              autoComplete="off"
               required
               maxLength={80}
               value={name}
@@ -192,6 +193,7 @@ export function BackupDestinationEditor({
               <label>
                 {t('S3 endpoint')}
                 <input
+                  autoComplete="off"
                   required
                   type="url"
                   value={endpoint}
@@ -210,6 +212,7 @@ export function BackupDestinationEditor({
                 <label>
                   {t('Bucket')}
                   <input
+                    autoComplete="off"
                     required
                     value={bucket}
                     onChange={(event) => setBucket(event.target.value)}
@@ -219,6 +222,7 @@ export function BackupDestinationEditor({
                 <label>
                   {t('Region')}
                   <input
+                    autoComplete="off"
                     required
                     value={region}
                     onChange={(event) => setRegion(event.target.value)}
@@ -244,6 +248,7 @@ export function BackupDestinationEditor({
               <label>
                 {t('Backup prefix')}
                 <input
+                  autoComplete="off"
                   required
                   value={prefix}
                   onChange={(event) => setPrefix(event.target.value)}
@@ -255,6 +260,7 @@ export function BackupDestinationEditor({
                   <label>
                     {t('Target branch')}
                     <input
+                      autoComplete="off"
                       required
                       value={branch}
                       onChange={(event) => setBranch(event.target.value)}
@@ -264,6 +270,7 @@ export function BackupDestinationEditor({
                   <label>
                     {t('Token environment variable')}
                     <input
+                      autoComplete="off"
                       required
                       value={tokenEnv}
                       onChange={(event) => setTokenEnv(event.target.value)}
@@ -276,6 +283,7 @@ export function BackupDestinationEditor({
                   <label>
                     {t('Access key environment variable')}
                     <input
+                      autoComplete="off"
                       required
                       value={accessKeyEnv}
                       onChange={(event) => setAccessKeyEnv(event.target.value)}
@@ -285,6 +293,7 @@ export function BackupDestinationEditor({
                   <label>
                     {t('Secret key environment variable')}
                     <input
+                      autoComplete="off"
                       required
                       value={secretKeyEnv}
                       onChange={(event) => setSecretKeyEnv(event.target.value)}
@@ -294,6 +303,7 @@ export function BackupDestinationEditor({
                   <label>
                     {t('Session token environment variable (optional)')}
                     <input
+                      autoComplete="off"
                       value={sessionTokenEnv}
                       onChange={(event) => setSessionTokenEnv(event.target.value)}
                       spellCheck={false}

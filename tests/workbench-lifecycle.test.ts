@@ -2,13 +2,71 @@ import { afterEach, expect, test } from 'bun:test';
 import { join, resolve } from 'node:path';
 import { exportLibrary } from '../src/core/backup';
 import { Store } from '../src/core/store';
-import { openWorkbenchServer } from '../src/platform/workbench-start';
+import { browserLauncher, openWorkbenchServer } from '../src/platform/workbench-start';
 import { startServer } from '../src/server';
-import { fixture } from './helpers';
+import { fixture, freePort } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
+});
+
+test('desktop launchers are skipped for remote terminals, headless Linux and automation', () => {
+  expect(browserLauncher('darwin', {})).toBe('/usr/bin/open');
+  expect(browserLauncher('win32', {})).toBe('explorer.exe');
+  expect(browserLauncher('linux', { WAYLAND_DISPLAY: 'wayland-0' })).toBe('xdg-open');
+  expect(browserLauncher('linux', {})).toBeUndefined();
+  for (const env of [
+    { CI: '1' },
+    { SSH_TTY: 'tty' },
+    { SSH_CONNECTION: 'remote' },
+    { BROWSER: 'none' },
+  ])
+    expect(browserLauncher('darwin', env)).toBeUndefined();
+});
+
+test('the browser gets one short-lived redirect and the launcher never sees the catalog key', async () => {
+  const data = await fixture();
+  const server = startServer(data.store, freePort(), { backgroundChecks: false });
+  cleanups.push(async () => {
+    await server.stop(true);
+    await data.cleanup();
+  });
+  const launch = () => new URL(server.browserLaunchUrl());
+  const fetchLaunch = (url: URL, options: RequestInit = {}) =>
+    fetch(`http://127.0.0.1:${url.port}${url.pathname}`, { ...options, redirect: 'manual' });
+  const stale = launch();
+  const current = launch();
+  expect(current.hash).toBe('');
+  expect(current.href.includes(new URL(server.accessUrl).hash.slice(8))).toBe(false);
+  expect((await fetchLaunch(stale)).status).toBe(404);
+  expect(
+    (await fetchLaunch(current, { headers: { Origin: 'https://example.invalid' } })).status,
+  ).toBe(403);
+  expect((await fetchLaunch(current, { method: 'POST' })).status).toBe(404);
+  const redirect = await fetchLaunch(current);
+  expect(redirect.status).toBe(302);
+  expect(redirect.headers.get('location') === server.accessUrl).toBe(true);
+  expect(redirect.headers.get('cache-control')).toBe('no-store');
+  expect((await fetchLaunch(current)).status).toBe(404);
+});
+
+test('an option for another command cannot accidentally start the workbench', async () => {
+  const data = await fixture();
+  cleanups.push(data.cleanup);
+  const child = Bun.spawn([process.execPath, resolve('src/cli.ts'), '--yes'], {
+    env: { HOME: data.home, RIGSHELF_DATA_DIR: data.store.directory },
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  const timeout = setTimeout(() => child.kill('SIGKILL'), 4000);
+  try {
+    expect(await child.exited).toBe(1);
+    expect(await new Response(child.stderr).text()).toContain('--help');
+    expect((await new Response(child.stdout).text()).length).toBe(0);
+  } finally {
+    clearTimeout(timeout);
+  }
 });
 
 test('the real CLI prints a usable private URL and gracefully drains its isolated inventory on SIGTERM', async () => {
@@ -64,7 +122,7 @@ test('the real CLI prints a usable private URL and gracefully drains its isolate
   const base = `http://127.0.0.1:${new URL(access).port}`;
   const token = new URLSearchParams(new URL(access).hash.slice(1)).get('access')!;
   expect((await fetch(`${base}/api/state`)).status).toBe(403);
-  const started = await fetch(`${base}/api/scan`, {
+  const started = await fetch(`${base}/api/v2/scan`, {
     method: 'POST',
     headers: { 'x-rigshelf-token': token, 'content-type': 'application/json' },
     body: '{}',

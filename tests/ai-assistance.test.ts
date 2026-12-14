@@ -3,6 +3,7 @@ import { chmod, mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   aiDraft,
+  aiDraftView,
   cancelAiDraft,
   closeAiDrafts,
   completeAiDraft,
@@ -10,7 +11,6 @@ import {
   startAiDraft,
 } from '../src/core/ai-assistance';
 import { AiRequestSchema, maskAiText, parseAiProposal } from '../src/core/ai-drafts';
-import { route } from '../src/core/service';
 import { aiCommand, runAi } from '../src/platform/ai-runner';
 import { fixture, sampleSkill } from './helpers';
 
@@ -67,7 +67,7 @@ test('AI prepares a validated proposal without saving rules, snapshots, plans or
   expect(data.store.entry(skill.id)).toEqual(skill);
   expect(data.store.planSummaries()).toEqual([]);
   expect(data.store.list('approval')).toEqual([]);
-  const view = await route(data.store, 'GET', `ai/drafts/${job.id}`, undefined);
+  const view = aiDraftView(aiDraft(data.store, job.id));
   expect(view).not.toHaveProperty('prompt');
   expect(view).not.toHaveProperty('request');
 });

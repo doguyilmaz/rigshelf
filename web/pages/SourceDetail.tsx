@@ -1,7 +1,8 @@
 import { Download, FileText, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Entry, Source } from '../../src/core/model';
-import { api, apiId, formatDate } from '../api';
+import { formatDate } from '../api';
+import { call } from '../app/client';
 import {
   Badge,
   Button,
@@ -35,7 +36,7 @@ export function SourceDetail({
       mounted.current = false;
     };
   }, []);
-  const [skills, setSkills] = useState<{ path: string; name: string }[]>();
+  const [skills, setSkills] = useState<readonly { path: string; name: string }[]>();
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(40);
   const [busy, setBusy] = useState(false);
@@ -52,9 +53,7 @@ export function SourceDetail({
   useEffect(() => {
     if (initial.type !== 'github') return;
     let live = true;
-    void api<{ skills: { path: string; name: string }[] } | null>(
-      `sources/${apiId(initial.id)}/index`,
-    )
+    void call('GET /api/v2/sources/:id/index', undefined, { params: { id: initial.id } })
       .then((index) => {
         if (live && index) setSkills(index.skills);
       })
@@ -66,7 +65,7 @@ export function SourceDetail({
   async function save(): Promise<void> {
     setBusy(true);
     try {
-      const next = await api<Source>(`sources/${apiId(source.id)}`, 'PATCH', draft);
+      const next = await call('PATCH /api/v2/sources/:id', draft, { params: { id: source.id } });
       setSource(next);
       setDraft(next);
       setEditing(false);
@@ -82,7 +81,9 @@ export function SourceDetail({
   async function check(): Promise<void> {
     setBusy(true);
     try {
-      setSource(await api<Source>(`sources/${apiId(source.id)}/check`, 'POST', {}));
+      setSource(
+        await call('POST /api/v2/sources/:id/check', undefined, { params: { id: source.id } }),
+      );
       await refresh();
     } catch (error) {
       notify((error as Error).message, true);
@@ -93,7 +94,9 @@ export function SourceDetail({
   async function discover(): Promise<void> {
     setBusy(true);
     try {
-      setSkills(await api(`sources/${apiId(source.id)}/skills`));
+      setSkills(
+        await call('GET /api/v2/sources/:id/skills', undefined, { params: { id: source.id } }),
+      );
       await refresh();
     } catch (error) {
       notify((error as Error).message, true);
@@ -104,7 +107,11 @@ export function SourceDetail({
   async function ingest(path: string): Promise<void> {
     setBusy(true);
     try {
-      const entry = await api<Entry>(`sources/${apiId(source.id)}/import`, 'POST', { path });
+      const entry = await call(
+        'POST /api/v2/sources/:id/import',
+        { path },
+        { params: { id: source.id } },
+      );
       await refresh();
       notify(t('{{name}} imported. It is available for project setup.', { name: entry.name }));
       if (mounted.current) onImported?.(entry);
@@ -168,6 +175,7 @@ export function SourceDetail({
           <label>
             {t('Display name')}
             <input
+              autoComplete="off"
               value={draft.name}
               onChange={(event) => setDraft({ ...draft, name: event.target.value })}
             />
@@ -175,6 +183,7 @@ export function SourceDetail({
           <label>
             {t('Source URL')}
             <input
+              autoComplete="off"
               type="url"
               value={draft.url}
               onChange={(event) => setDraft({ ...draft, url: event.target.value })}
@@ -183,6 +192,7 @@ export function SourceDetail({
           <label>
             {t('Installation recipe')}
             <input
+              autoComplete="off"
               value={draft.recipe}
               onChange={(event) => setDraft({ ...draft, recipe: event.target.value })}
             />
@@ -302,7 +312,7 @@ export function SourceDetail({
             <Button
               variant="danger"
               onClick={() => {
-                void api(`sources/${apiId(source.id)}`, 'DELETE')
+                void call('DELETE /api/v2/sources/:id', undefined, { params: { id: source.id } })
                   .then(refresh)
                   .then(onClose)
                   .catch((error) => notify(error.message, true));

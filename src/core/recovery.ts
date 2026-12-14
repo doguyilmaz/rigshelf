@@ -3,7 +3,13 @@ import { basename, dirname, join } from 'node:path';
 import { readText } from './detect';
 import type { Plan } from './model';
 import { rootIdentity, syncOwnership } from './ownership';
-import { removeCreatedDirectories, syncInstallations, writeChange } from './plan-io';
+import {
+  removeCreatedDirectories,
+  removeDirectories,
+  restoreRemovedDirectories,
+  syncInstallations,
+  writeChange,
+} from './plan-io';
 import { planFile } from './plan-limits';
 import { assertWritePath, checkedProject, hash, now } from './safety';
 import type { Store } from './store';
@@ -66,10 +72,12 @@ async function changedFiles(plan: Plan, direction: 'apply' | 'rollback') {
 
 export async function recoverPlan(store: Store, id: string): Promise<Plan> {
   const plan = store.get<Plan>('plan', id);
-  const journal = store.get<{ id: string; state: string; direction: 'apply' | 'rollback' }>(
-    'journal',
-    id,
-  );
+  const journal = store.get<{
+    id: string;
+    state: string;
+    direction: 'apply' | 'rollback';
+    restoredDirectories?: string[];
+  }>('journal', id);
   if (
     !plan ||
     !journal ||
@@ -89,13 +97,15 @@ export async function recoverPlan(store: Store, id: string): Promise<Plan> {
   try {
     await lock.writeFile(JSON.stringify({ pid: process.pid, planId: id, direction: 'recover' }));
     const changed = await changedFiles(plan, journal.direction);
+    if (journal.direction === 'apply') await restoreRemovedDirectories(plan);
     for (const change of changed.reverse())
       await writeChange(plan, change, journal.direction === 'apply' ? 'rollback' : 'apply');
     await removeTemporaryFiles(plan);
     if (journal.direction === 'apply') await removeCreatedDirectories(plan);
+    else await removeDirectories(plan.projectPath, journal.restoredDirectories ?? []);
     await syncOwnership(store, plan, journal.direction === 'apply' ? 'rollback' : 'apply');
     plan.status = journal.direction === 'apply' ? 'planned' : 'applied';
-    await syncInstallations(store, plan);
+    await syncInstallations(store, plan, journal.direction === 'apply' ? 'rollback' : 'apply');
     store.put('plan', plan);
     store.put('journal', { ...journal, state: 'recovered', completedAt: now() });
     store.event('recovery.completed', `Restored the state before interruption: ${id}`);

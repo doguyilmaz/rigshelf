@@ -1,12 +1,12 @@
 import { ArrowRight, HardDrive, Save, ShieldCheck, Terminal, Upload } from 'lucide-react';
 import { type FormEvent, type ReactNode, useRef, useState } from 'react';
-import { defaultDraftModel } from '../../src/core/ai-models';
 import type { ImportReview } from '../../src/core/backup';
+import type { ConnectionSettings } from '../../src/core/connection';
 import type { Provider, Settings as SettingsValue } from '../../src/core/model';
 import { AiConfigRootsEditor } from '../AiConfigRootsEditor';
-import { AiConnectionEditor } from '../AiConnectionEditor';
-import { AiModelPicker } from '../AiModelPicker';
-import { accessToken, api, shortPath } from '../api';
+import { accessToken, shortPath } from '../api';
+import type { ShellProps } from '../app/CatalogPage';
+import { call } from '../app/client';
 import { BackupReviewPanel } from '../BackupReviewPanel';
 import { Button, CopyButton, Modal, Notice, PageHeader, Spinner } from '../components';
 import { BrowseDirectoryButton, DirectoryPathInput } from '../DirectoryPathInput';
@@ -15,11 +15,15 @@ import { countText } from '../format';
 import { InventoryHistory } from '../InventoryHistory';
 import { languages, setLocale, t, useLocaleState } from '../i18n';
 import { ModalPresence } from '../ModalPresence';
-import type { PageProps } from '../main';
-import { OllamaModelPicker } from '../OllamaModelPicker';
 import { Select } from '../Select';
 
-export function Settings({ state, refresh, notify, navigate }: PageProps): ReactNode {
+export function Settings({
+  state,
+  refresh,
+  notify,
+  navigate,
+  embedded = false,
+}: ShellProps & { embedded?: boolean }): ReactNode {
   const localeState = useLocaleState();
   const locale = localeState.locale;
   const [value, setValue] = useState(state.settings);
@@ -39,8 +43,12 @@ export function Settings({ state, refresh, notify, navigate }: PageProps): React
     event.preventDefault();
     setBusy(true);
     try {
-      const saved = await api<SettingsValue>('settings', 'PUT', {
+      const saved = await call('PUT /api/v2/settings', {
         ...value,
+        aiRunner: state.settings.aiRunner,
+        aiModel: state.settings.aiModel,
+        ollamaModel: state.settings.ollamaModel,
+        aiConnections: state.settings.aiConnections,
         discoveryQueries: (value.discoveryQueries || [])
           .map((query) => query.trim())
           .filter(Boolean),
@@ -119,12 +127,8 @@ export function Settings({ state, refresh, notify, navigate }: PageProps): React
   }
   return (
     <>
-      <PageHeader
-        eyebrow={t('ON YOUR TERMS')}
-        title={t('Settings')}
-        description={t('Local storage, deliberate automation, and no account to manage.')}
-      />
-      <div className="settings-layout">
+      {!embedded && <PageHeader title={t('Settings')} />}
+      <div className={`settings-layout ${embedded ? 'rs-embedded-settings' : ''}`}>
         <form onSubmit={(event) => void save(event)} className="settings-main editor-form">
           <section className="settings-section">
             <h2>{t('Language')}</h2>
@@ -224,78 +228,6 @@ export function Settings({ state, refresh, notify, navigate }: PageProps): React
             </div>
           </section>
           <section className="settings-section">
-            <h2>{t('AI, when you ask')}</h2>
-            <p>
-              {t(
-                'Create and format drafts with Claude Code, Codex or Ollama. Your connected Agent can also answer draft requests through MCP. Generation runs only when you ask; review before saving.',
-              )}
-            </p>
-            <div className="form-two-columns">
-              <label htmlFor="review-provider">
-                {t('Review provider')}
-                <Select
-                  label={t('Review provider')}
-                  id="review-provider"
-                  value={value.aiRunner}
-                  onValueChange={(runner) => {
-                    setValue((current) => ({
-                      ...current,
-                      aiRunner: runner as SettingsValue['aiRunner'],
-                      aiModel: defaultDraftModel(runner),
-                    }));
-                  }}
-                  options={[
-                    { value: 'none', label: t('Choose in AI panels') },
-                    { value: 'session', label: t('Current Agent · MCP drafts') },
-                    { value: 'compatible', label: t('API connection') },
-                    ...['claude', 'codex', 'kiro', 'opencode', 'antigravity', 'grok', 'ollama'].map(
-                      (runner) => ({
-                        value: runner,
-                        label:
-                          runner === 'ollama'
-                            ? t('Ollama · local generation')
-                            : ['claude', 'codex'].includes(runner)
-                              ? t('{{runner}} · direct drafts', { runner })
-                              : t('{{runner}} · connected Agent via MCP', { runner }),
-                      }),
-                    ),
-                  ]}
-                />
-              </label>
-              {value.aiRunner === 'ollama' && (
-                <div>
-                  <label className="field-label" htmlFor="settings-ollama-model">
-                    {t('Ollama model')}
-                  </label>
-                  <OllamaModelPicker
-                    id="settings-ollama-model"
-                    label={t('Ollama model')}
-                    value={value.ollamaModel}
-                    onValueChange={(model) => update('ollamaModel', model)}
-                  />
-                </div>
-              )}
-              {(value.aiRunner === 'claude' || value.aiRunner === 'codex') && (
-                <div>
-                  <label className="field-label" htmlFor="settings-ai-model">
-                    {t('Model')}
-                  </label>
-                  <AiModelPicker
-                    key={value.aiRunner}
-                    id="settings-ai-model"
-                    runner={value.aiRunner}
-                    value={value.aiModel}
-                    onValueChange={(model) => update('aiModel', model)}
-                  />
-                </div>
-              )}
-            </div>
-            <AiConnectionEditor
-              value={value.aiConnections}
-              onChange={(connections) => update('aiConnections', connections)}
-            />
-          </section>
-          <section className="settings-section">
             <h2>{t('Keep sources current')}</h2>
             <p>
               {t(
@@ -386,7 +318,7 @@ export function Settings({ state, refresh, notify, navigate }: PageProps): React
           </section>
           <section className="settings-card">
             <Terminal size={22} />
-            <h3>{t('At home in your session.')}</h3>
+            <h3>{t('Connect an Agent over MCP')}</h3>
             <p>
               {t(
                 'Connect the stdio MCP server to your agent. Start with read/plan tools; enable writes only for authorized setup.',
@@ -482,16 +414,16 @@ export function Settings({ state, refresh, notify, navigate }: PageProps): React
   );
 }
 
-function ConnectionEditor({ state, notify }: Pick<PageProps, 'state' | 'notify'>): ReactNode {
+function ConnectionEditor({ state, notify }: Pick<ShellProps, 'state' | 'notify'>): ReactNode {
   const [provider, setProvider] = useState<Provider>('claude');
   const [writable, setWritable] = useState(false);
   const [projectPath, setProjectPath] = useState('');
-  const [result, setResult] = useState<{ file: string; content: string; note: string }>();
+  const [result, setResult] = useState<ConnectionSettings>();
   const [busy, setBusy] = useState(false);
   async function prepare() {
     setBusy(true);
     try {
-      setResult(await api('connection', 'POST', { provider, writable, projectPath }));
+      setResult(await call('POST /api/v2/connection', { provider, writable, projectPath }));
     } catch (error) {
       notify((error as Error).message, true);
     } finally {
@@ -548,10 +480,12 @@ function ConnectionEditor({ state, notify }: Pick<PageProps, 'state' | 'notify'>
       </Button>
       {result && (
         <>
-          <p>
-            {t('Merge into ')}
-            <code>{result.file}</code>
-          </p>
+          {result.file && (
+            <p>
+              {t('Merge into ')}
+              <code>{result.file}</code>
+            </p>
+          )}
           <pre className="content-preview">{result.content}</pre>
           <CopyButton text={result.content} />
           <small>{result.note}</small>
