@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { chmod, lstat, mkdir, readdir, stat, symlink } from 'node:fs/promises';
+import { chmod, link, lstat, mkdir, readdir, stat, symlink, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { exportLibrary, importLibrary } from '../src/core/backup';
@@ -423,6 +423,111 @@ describe('brownfield projects', () => {
     await executePlan(store, plan.id, 'apply');
     expect((await lstat(join(project, 'AGENTS.md'))).isSymbolicLink()).toBe(true);
     expect(await Bun.file(join(project, 'CLAUDE.md')).text()).toStartWith('# Team\n');
+  });
+
+  test('a native guidance alias can still create its sibling file and roll it back', async () => {
+    const { store, project } = await setup();
+    await symlink('AGENTS.md', join(project, 'CLAUDE.md'));
+    const plan = await createPlan(store, request(project, []));
+    await executePlan(store, plan.id, 'apply');
+    expect(await Bun.file(join(project, 'AGENTS.md')).text()).toContain('## Project guidance');
+    await executePlan(store, plan.id, 'rollback');
+    expect(await Bun.file(join(project, 'AGENTS.md')).exists()).toBe(false);
+    expect((await lstat(join(project, 'CLAUDE.md'))).isSymbolicLink()).toBe(true);
+  });
+
+  test('Claude-only setup skips an unsafe optional import without touching its target', async () => {
+    const { store, project, root } = await setup();
+    const target = join(root, 'external.md');
+    await Bun.write(target, 'Keep');
+    await symlink(target, join(project, 'AGENTS.md'));
+    const plan = await createPlan(store, request(project, [], { providers: ['claude'] }));
+    expect(plan.warnings.join(' ')).toContain('Skipped the AGENTS.md import');
+    await executePlan(store, plan.id, 'apply');
+    expect(await Bun.file(join(project, 'CLAUDE.md')).text()).not.toContain('@AGENTS.md');
+    expect(await Bun.file(target).text()).toBe('Keep');
+    await expect(createPlan(store, request(project, []))).rejects.toThrow('linked output');
+  });
+
+  test('linked guidance shares a reviewed Markdown target and rolls it back without replacing either alias', async () => {
+    const { store, project } = await setup();
+    const file = join(project, 'docs/team.md');
+    const before = '# Team\r\n\r\nAuthored text.\r\n';
+    await Bun.write(file, before);
+    await chmod(file, 0o640);
+    await symlink('docs/team.md', join(project, 'CLAUDE.md'));
+    await symlink(file, join(project, 'AGENTS.md'));
+    const plan = await createPlan(store, request(project, []));
+    expect(plan.changes.map((change) => change.path)).toEqual([
+      'docs/team.md',
+      '.rigshelf/kit.json',
+    ]);
+    expect(plan.warnings.join(' ')).toContain('AGENTS.md links to docs/team.md');
+    await executePlan(store, plan.id, 'apply');
+    const content = await Bun.file(file).text();
+    expect(content).toStartWith(before);
+    expect(content).toContain('## Project guidance');
+    expect(content).not.toContain('@AGENTS.md');
+    await executePlan(store, plan.id, 'rollback');
+    expect(await Bun.file(file).text()).toBe(before);
+    expect((await lstat(file)).mode & 0o777).toBe(0o640);
+    for (const name of ['AGENTS.md', 'CLAUDE.md'])
+      expect((await lstat(join(project, name))).isSymbolicLink()).toBe(true);
+  });
+
+  test('retargeting a guidance link invalidates apply and rollback even for identical content', async () => {
+    const { store, project } = await setup();
+    const original = join(project, 'team.md');
+    const alias = join(project, 'AGENTS.md');
+    const other = join(project, 'other.md');
+    const point = async (target: string) => {
+      await unlink(alias);
+      await symlink(target, alias);
+    };
+    await Bun.write(original, 'Before');
+    await Bun.write(other, 'Before');
+    await symlink('team.md', alias);
+    const plan = await createPlan(store, request(project, [], { providers: ['codex'] }));
+    await point('other.md');
+    await expect(executePlan(store, plan.id, 'apply')).rejects.toThrow('Guidance link changed');
+    expect(await Bun.file(original).text()).toBe('Before');
+    await point('team.md');
+    await executePlan(store, plan.id, 'apply');
+    const after = await Bun.file(original).text();
+    await Bun.write(other, after);
+    await point('other.md');
+    await expect(executePlan(store, plan.id, 'rollback')).rejects.toThrow('Guidance link changed');
+    expect(await Bun.file(original).text()).toBe(after);
+    expect(await Bun.file(other).text()).toBe(after);
+  });
+
+  test('linked guidance refuses indirect, missing, private, hardlinked and non-Markdown targets', async () => {
+    const { store, project } = await setup();
+    const alias = join(project, 'CLAUDE.md');
+    await Bun.write(join(project, 'docs/guide.md'), 'Keep');
+    await Bun.write(join(project, 'config.json'), '{}');
+    await Bun.write(join(project, '.git/guide.md'), 'Keep');
+    await symlink('docs', join(project, 'alias'));
+    await symlink('docs/guide.md', join(project, 'other.md'));
+    await Bun.write(join(project, 'original.md'), 'Keep');
+    await link(join(project, 'original.md'), join(project, 'hard.md'));
+    await Bun.write(join(project, 'nested/.git/config'), '');
+    await Bun.write(join(project, 'nested/guide.md'), 'Keep');
+    for (const target of [
+      'missing.md',
+      '.git/guide.md',
+      'config.json',
+      'other.md',
+      'alias/guide.md',
+      'nested/guide.md',
+      'hard.md',
+    ]) {
+      await symlink(target, alias);
+      await expect(
+        createPlan(store, request(project, [], { providers: ['claude'] })),
+      ).rejects.toThrow('linked output');
+      await unlink(alias);
+    }
   });
 
   test('a CLAUDE.md link outside the project is still refused', async () => {

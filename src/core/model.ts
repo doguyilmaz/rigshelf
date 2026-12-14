@@ -250,6 +250,7 @@ export interface Plan {
   manifestHash?: string;
   requiresAdoption?: boolean;
   createdDirectories?: string[];
+  guidanceLinks?: import('./guidance-paths').GuidanceLink[];
   /** Folders of removed project copies with their modes, deepest first. */
   removedDirectories?: { path: string; mode: number }[];
   /** Global copies a removal relies on; checked again before apply. */
