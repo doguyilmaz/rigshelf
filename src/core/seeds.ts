@@ -195,6 +195,10 @@ presets.push(
   },
 );
 
+export function defaultSelector(id: string, selector: string): boolean {
+  return presets.some((preset) => preset.id === id && preset.selectors.includes(selector));
+}
+
 export function seed(store: Store): void {
   if (store.get('meta', 'seed-v1')) return;
   store.transaction(() => {
