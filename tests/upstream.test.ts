@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { join } from 'node:path';
 import { discoverSkills } from '../src/core/discovery';
+import { packDirectory, snapshotDigest } from '../src/core/ingest';
 import { createPlan, executePlan } from '../src/core/planner';
 import { addSource } from '../src/core/source-library';
 import {
@@ -331,4 +332,49 @@ test('plugin commands remain native recipes and are never translated into execut
   expect(entry).toBeDefined();
   expect(store.entry(entry!.id)?.body).toBe('/plugin marketplace add example/agent-skills');
   expect(store.files(entry!.id)).toHaveLength(0);
+});
+
+test('upstream snapshots leave out files an installed copy never holds, so a skills CLI install reads as current', async () => {
+  const { store, project } = await setup();
+  const body = '---\nname: lean\ndescription: Use for installer parity.\n---\n';
+  const script = 'print("ok")\n';
+  mockFetch(async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/commits/HEAD')) return Response.json({ sha: 'a'.repeat(40) });
+    if (url.pathname.includes('/git/trees/'))
+      return Response.json({
+        truncated: false,
+        tree: [
+          { path: 'skills/lean/SKILL.md', type: 'blob', mode: '100644', size: body.length },
+          { path: 'skills/lean/metadata.json', type: 'blob', mode: '100644', size: 2 },
+          { path: 'skills/lean/scripts/run.py', type: 'blob', mode: '100644', size: script.length },
+          {
+            path: 'skills/lean/scripts/__pycache__/run.pyc',
+            type: 'blob',
+            mode: '100644',
+            size: 1,
+          },
+          { path: 'skills/lean/.DS_Store', type: 'blob', mode: '100644', size: 1 },
+        ],
+      });
+    if (url.hostname === 'raw.githubusercontent.com' && url.pathname.endsWith('/SKILL.md'))
+      return new Response(body);
+    if (url.hostname === 'raw.githubusercontent.com' && url.pathname.endsWith('/run.py'))
+      return new Response(script);
+    if (url.hostname === 'raw.githubusercontent.com')
+      throw new Error(`Skipped file was downloaded: ${url.pathname}`);
+    return Response.json({});
+  });
+  const source = await addSource(store, { input: 'example/lean', research: false });
+  const imported = await importUpstreamSkill(store, source.id, 'skills/lean/SKILL.md');
+  expect(store.files(imported.id).map((file) => file.path)).toEqual(['SKILL.md', 'scripts/run.py']);
+
+  const installed = join(project, '.claude/skills/lean');
+  await Bun.write(join(installed, 'SKILL.md'), body);
+  await Bun.write(join(installed, 'scripts/run.py'), script);
+  await Bun.write(join(installed, 'scripts/__pycache__/run.pyc'), 'x');
+  expect(snapshotDigest((await packDirectory(installed)).files)).toBe(imported.digest);
+  const [refreshed] = (await refreshSourceSkills(store, source.id, ['skills/lean/SKILL.md']))
+    .results;
+  expect(refreshed?.entryId).toBe(imported.id);
 });
