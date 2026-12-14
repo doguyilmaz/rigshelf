@@ -1,6 +1,6 @@
 # First project walkthrough
 
-Run `rigshelf ui` (see [installation](DISTRIBUTION.md)) and open the private access link it prints. If port 47471 is busy, the next free port is used; `--port` picks a fixed one. The access key survives restarts; `rigshelf ui --reset-access` rotates it for the next start. Keep the link private.
+Run `rigshelf` (see [installation](DISTRIBUTION.md)). If the browser does not open, use the private link in your terminal. If port 47471 is busy, the next free port is used; `--port` picks a fixed one. The access key survives restarts; `rigshelf --reset-access` rotates it for the next start. Keep the link private.
 
 The workbench opens on **Inbox**. On an empty Library it shows **Start here** with the three first steps: scan this machine, add from a link, set up a project. After that it holds quick actions (Add from a link, Scan this machine, Set up a project, Ask the assistant), available updates grouped by the source they come from, what your agents reported and what changed since your last visit. **Set up a project** in the sidebar holds the setup flow below, including **Try with a safe example**, an explicit simulation that makes no API requests and changes no real project, catalog or approval.
 

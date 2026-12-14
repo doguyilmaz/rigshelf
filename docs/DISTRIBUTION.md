@@ -6,7 +6,7 @@ Rigshelf is a local application: one engine provides the browser workbench, the 
 
 ```sh
 brew install doguyilmaz/tap/rigshelf
-rigshelf ui
+rigshelf
 ```
 
 Without installing: `bunx @doguyilmaz/rigshelf ui` (requires [Bun](https://bun.sh) 1.4.4 or newer).
@@ -39,7 +39,9 @@ Rigshelf asks GitHub for the latest version number at most once a day and shows 
 
 ## Run
 
-`rigshelf ui` opens the workbench on loopback at port 47471, or the next free port; `--port` fixes it. Ctrl-C stops the server after finishing running operations. There is no option to listen beyond loopback. Use the same executable with `mcp` for an agent connection ([MCP](MCP.md)).
+`rigshelf` starts the workbench and opens your default browser in a local interactive terminal. The private link remains available in the terminal. SSH sessions, CI, redirected output and headless Linux sessions skip browser launch. Use `rigshelf --no-open` or the existing `rigshelf ui` command to start only the server. For a remote machine, use [`rigshelf ui <ssh-alias>`](REMOTE.md).
+
+The server listens only on loopback. It starts at port 47471 and tries the next available port if needed. Use `rigshelf --port 47471` for a fixed port. Ctrl-C waits for active operations before shutting down. Use `rigshelf -v` or `--version` to print the version and `rigshelf -h` or `--help` to list commands. These options exit without opening the Library. Use [`rigshelf mcp`](MCP.md) for an agent connection.
 
 Data goes to `~/.local/share/rigshelf`; `RIGSHELF_DATA_DIR` selects another folder. Replacing the application does not move your data. Before changing machines, keep a [Library backup](BACKUP-SYNC.md) or use [machine sync](REMOTE.md).
 
@@ -59,7 +61,7 @@ An archive contains the public documents, the integration Skill, the production 
 ```sh
 shasum -a 256 -c rigshelf-<version>-portable.tar.gz.sha256   # sha256sum -c on Linux
 mkdir rigshelf && tar -xzf rigshelf-<version>-portable.tar.gz -C rigshelf
-./rigshelf/bin/rigshelf ui
+./rigshelf/bin/rigshelf
 ```
 
 Keep the extracted folder together and add its `bin` folder (portable) or the executable's folder (standalone) to your `PATH`. Standalone executables don't load `.env`, `bunfig.toml`, `tsconfig.json` or `package.json` from the working directory; pass credential references through the process environment.

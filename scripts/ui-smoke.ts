@@ -37,7 +37,7 @@ page.on('pageerror', (error) => errors.push(error.message));
 const directory = resolve('.local/qa');
 await mkdir(directory, { recursive: true });
 try {
-  await page.goto(server.accessUrl);
+  await page.goto(server.browserLaunchUrl());
   await navigateTo(page, 'Set up a project');
   await page.getByRole('heading', { name: 'Set up a project', exact: true }).waitFor();
   await assertNeutralTheme(page, 'initial setup');

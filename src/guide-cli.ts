@@ -258,8 +258,8 @@ export async function runInit(
     if (Bun.which(agent.command) && (!wanted || wanted.includes(agent.agent)))
       say(`${marks.info} ${agent.label}: rigshelf connection --agents ${agent.agent}`);
   say();
-  if (!inventory(store).assets) say('Next: rigshelf scan, then rigshelf ui');
-  else say(`Next: rigshelf ui${changed ? ' (restart connected agents to load Rigshelf)' : ''}`);
+  if (!inventory(store).assets) say('Next: rigshelf scan, then rigshelf');
+  else say(`Next: rigshelf${changed ? ' (restart connected agents to load Rigshelf)' : ''}`);
 }
 
 export async function runUpdate(

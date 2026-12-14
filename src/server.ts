@@ -26,7 +26,11 @@ import { createServices } from './services/http';
 
 const MAX_JSON_REQUEST_BYTES = 32 * 1024 * 1024;
 
-export type WorkbenchServer = Bun.Server<undefined> & { accessUrl: string };
+const LAUNCH_WINDOW_MS = 30_000;
+export type WorkbenchServer = Bun.Server<undefined> & {
+  accessUrl: string;
+  browserLaunchUrl: () => string;
+};
 async function readJson(request: Request): Promise<unknown> {
   if (!request.body) throw new Error('JSON body is required.');
   const body = await readBounded(
@@ -52,6 +56,7 @@ export function startServer(
   } = {},
 ): WorkbenchServer {
   let token = '';
+  let launch: { path: string; expires: number } | undefined;
   const root = resolve(
     fileURLToPath(new URL(Bun.isStandaloneExecutable ? './dist' : '../dist', import.meta.url)),
   );
@@ -113,12 +118,27 @@ export function startServer(
     const origin = request.headers.get('origin');
     if (origin && !origins.includes(origin))
       return new Response('Origin denied', { status: 403, headers });
+    // Never pass the persistent access key to a desktop launcher's command line.
+    if (url.pathname.startsWith('/launch/')) {
+      if (
+        request.method !== 'GET' ||
+        !launch ||
+        url.pathname !== launch.path ||
+        Date.now() >= launch.expires
+      )
+        return new Response('Invalid or expired launch link.', { status: 404, headers });
+      launch = undefined;
+      return new Response(null, {
+        status: 302,
+        headers: { ...headers, Location: `${base}/#access=${token}` },
+      });
+    }
     if (url.pathname.startsWith('/api/')) {
       if (request.headers.get('x-rigshelf-token') !== token)
         return Response.json(
           {
             error:
-              'Open the private access URL printed by rigshelf ui. The access key is required for this workbench.',
+              'Open the private access URL printed by rigshelf. The access key is required for this workbench.',
           },
           { status: 403, headers },
         );
@@ -336,5 +356,14 @@ export function startServer(
         'Could not settle all workbench operations during shutdown.',
       );
   };
-  return Object.assign(server, { accessUrl: `${base}/#access=${token}` });
+  return Object.assign(server, {
+    accessUrl: `${base}/#access=${token}`,
+    browserLaunchUrl() {
+      launch = {
+        path: `/launch/${randomBytes(32).toString('hex')}`,
+        expires: Date.now() + LAUNCH_WINDOW_MS,
+      };
+      return `${base}${launch.path}`;
+    },
+  });
 }

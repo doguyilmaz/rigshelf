@@ -21,7 +21,7 @@ One local library for everything your coding agents use: Skills, MCP servers, Pl
 
 ```sh
 brew install doguyilmaz/tap/rigshelf
-rigshelf init
+rigshelf
 ```
 
 `rigshelf init` connects Claude Code, Codex and your other agents; `rigshelf update` keeps Rigshelf and those connections current, and `rigshelf doctor` says what to fix.
@@ -39,7 +39,7 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 
 ## Quick start
 
-1. **Open the workbench:** `rigshelf ui` prints a private link such as `http://rigshelf.localhost:47471/#access=…`. It runs on your machine only.
+1. Run `rigshelf` to open the workbench in your browser. Use `rigshelf --no-open` to print the private link without opening a tab. Press Ctrl-C to stop the server.
 2. **Scan this machine** from the Inbox. Your projects, global agent folders and their Skills, MCP servers, rules and memories land in the Library. Nothing is moved or activated.
 3. **Check for updates** in the Inbox, then **Add from a link** for anything new.
 4. **Set up a project** with a kit, review the plan and apply it. Reopen your agent so it picks up new files.

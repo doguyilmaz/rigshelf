@@ -67,10 +67,10 @@ ${portable ? 'Requires Bun 1.4.4 or newer. Dependencies and the complete web int
 Keep this directory together. From a terminal in this directory:
 
 \`\`\`sh
-${command} ui
+${command}
 \`\`\`
 
-Open the private URL printed in the terminal. Rigshelf listens on your own machine only. Keep that access URL private. Ctrl-C stops the server after owned operations finish.
+If the browser does not open, use the private link printed in the terminal. Rigshelf listens on your own machine only. Keep that access URL private. Ctrl-C stops the server after owned operations finish.
 
 Choose a project, select a focused kit and its Harnesses, review the file changes, then Apply. Library content stays separate from activation. [First-use walkthrough](docs/QUICKSTART.md).
 

@@ -38,7 +38,7 @@ import { greet, runDoctor, runInit, runUpdate } from './guide-cli';
 import { machineHelp, openRemoteWorkbench, runMachineCommand } from './machine-cli';
 import { serveMcp } from './mcp';
 import { serveProxy } from './mcp-proxy';
-import { openWorkbenchServer } from './platform/workbench-start';
+import { openLocalBrowser, openWorkbenchServer } from './platform/workbench-start';
 import { Catalog } from './services/Catalog';
 import { recordReport, reportFromHook } from './services/reports';
 import { Secrets } from './services/Secrets';
@@ -66,13 +66,14 @@ function runUpdates<A>(
 const help = `Rigshelf · One library for your coding agents
 
 Start
-  rigshelf                                      Show status, then open the workbench
+  rigshelf [--port 47471] [--no-open]           Start the workbench and open your browser
+  rigshelf --version, -v                        Print the installed version
+  rigshelf --help, -h                           List commands and options
   rigshelf init [--agents claude,codex] [--yes] Connect your agents to Rigshelf
   rigshelf update [--yes]                       Update Rigshelf and Skills, repair connected agents
   rigshelf doctor [--fix] [--json]              Check the install, library and agents; --fix connects missing agents
   rigshelf ui [ssh-alias] [--port 47471] [--reset-access]
-                                                Open the workbench; with an SSH alias, that machine's
-                                                workbench here through an SSH tunnel
+                                                Print the local link or tunnel to an SSH host
 
 Library
   rigshelf scan [--root /path] [--no-global]     Import actual local files; no project edits
@@ -121,7 +122,6 @@ Agents
   rigshelf mcp [--write] [--root /project]      Stdio MCP; read/plan tools by default
   rigshelf connection --agents codex [--write --root /project]  Render MCP connection settings
   rigshelf report <path> [--action added]        Tell the workbench an agent changed an AI asset
-  rigshelf --version                           Show the installed version
 
 RIGSHELF_DATA_DIR overrides private storage. RIGSHELF_NO_UPDATE_CHECK=1 turns off the daily
 release check, which asks GitHub for the latest version number and sends nothing.
@@ -168,6 +168,7 @@ async function main(): Promise<void> {
     options: {
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
+      'no-open': { type: 'boolean' },
       port: { type: 'string' },
       root: { type: 'string', multiple: true },
       'no-global': { type: 'boolean' },
@@ -209,15 +210,23 @@ async function main(): Promise<void> {
       yes: { type: 'boolean', short: 'y' },
     },
   });
-  if (values.version) {
+  if (values.version || positionals[0] === 'version') {
     process.stdout.write(`Rigshelf ${VERSION}\n`);
     return;
   }
-  if (values.help) {
+  if (values.help || positionals[0] === 'help') {
     process.stdout.write(help);
     return;
   }
   const [command = 'ui', subject, extra] = positionals;
+  if (command === 'ui') {
+    const allowed = new Set(['port', 'no-open', 'reset-access', 'attached', 'public-port']);
+    if (subject) allowed.add('remote-port');
+    const invalid = Object.keys(values).find((key) => !allowed.has(key));
+    if (invalid) throw new Error(`--${invalid} requires a different command. Run rigshelf --help.`);
+    if (extra !== undefined)
+      throw new Error('Expected at most one SSH alias. Run rigshelf --help.');
+  }
   if (command === 'mcp-proxy') {
     if (!values.file) throw new Error('mcp-proxy requires --file');
     await serveProxy(values.file);
@@ -325,8 +334,15 @@ async function main(): Promise<void> {
           process.stdin.resume();
         }
         process.stdout.write(
-          `${moved ? 'The default port was occupied; using another available local port.\n' : ''}Rigshelf is ready at ${server.accessUrl}\nPrivate data: ${store.directory}\nOpen this URL in your browser. Keep it private.\n`,
+          `${moved ? 'The default port was occupied; using another available local port.\n' : ''}Rigshelf is ready at ${server.accessUrl}\nPrivate data: ${store.directory}\nKeep this link private. Press Ctrl-C to stop.\n`,
         );
+        if (
+          !positionals.length &&
+          !values['no-open'] &&
+          !values.attached &&
+          publicPort === undefined
+        )
+          openLocalBrowser(server);
         break;
       }
       case 'scan':
