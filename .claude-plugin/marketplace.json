@@ -6,7 +6,7 @@
     {
       "name": "rigshelf",
       "source": "./plugin",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Set up project-scoped Skills, MCP servers and guidance for coding agents from your private Rigshelf library."
     }
   ]
