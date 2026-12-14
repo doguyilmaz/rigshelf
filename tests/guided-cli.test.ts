@@ -431,3 +431,16 @@ test('the workbench lists agents and connects one only when asked', async () => 
     'cannot connect',
   );
 });
+
+test('two connect requests for the same agent share one run', async () => {
+  const data = await fixture();
+  cleanup.push(data.cleanup);
+  const agent = fakeAgent(new Set());
+  const onlyCodex = (command: string) => (command === 'codex' ? '/bin/codex' : null);
+  const [first, second] = await Promise.all([
+    connectAgent(data.store, 'codex', agent.run, onlyCodex),
+    connectAgent(data.store, 'codex', agent.run, onlyCodex),
+  ]);
+  expect(first).toEqual(second);
+  expect(agent.calls.filter((argv) => argv.includes('add'))).toHaveLength(1);
+});

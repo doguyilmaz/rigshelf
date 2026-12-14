@@ -204,7 +204,7 @@ export function startServer(
         if (!services.api.handles(request.method, url.pathname))
           return Response.json({ error: 'Unknown route.' }, { status: 404, headers });
         if (
-          /^\/api\/v2\/(?:ai|updates|link|install|mcp)\/|^\/api\/v2\/project-scan$/.test(
+          /^\/api\/v2\/(?:ai|updates|link|install|mcp)\/|^\/api\/v2\/(?:project-scan|integrations)$/.test(
             url.pathname,
           )
         )

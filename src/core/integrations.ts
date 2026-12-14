@@ -257,31 +257,40 @@ export type IntegrationStatus = {
   command: string;
 };
 
+function statusOf(
+  store: Store,
+  integration: Integration,
+  state: IntegrationState,
+): IntegrationStatus {
+  return {
+    agent: integration.agent,
+    label: integration.label,
+    provides: integration.provides,
+    state,
+    managed: recordedIntegrations(store).some(
+      (record) =>
+        record.agent === integration.agent && record.scope === integrationScope(integration),
+    ),
+    command: `rigshelf init --agents ${integration.agent}`,
+  };
+}
+
 export async function integrationStatuses(
   store: Store,
   run: Run = runCommand,
   which: (command: string) => string | null = onPath,
 ): Promise<IntegrationStatus[]> {
-  const records = recordedIntegrations(store);
   const automatic = await Promise.all(
-    integrations.map(async (integration) => ({
-      agent: integration.agent,
-      label: integration.label,
-      provides: integration.provides,
-      state: await integrationState(integration, run, which),
-      managed: records.some(
-        (record) =>
-          record.agent === integration.agent && record.scope === integrationScope(integration),
-      ),
-      command: `rigshelf init --agents ${integration.agent}`,
-    })),
+    integrations.map(async (integration) =>
+      statusOf(store, integration, await integrationState(integration, run, which)),
+    ),
   );
   const manual = manualAgents
     .filter((agent) => which(agent.command))
     .map((agent) => ({
       agent: agent.agent,
       label: agent.label,
-      provides: 'the MCP server',
+      provides: 'MCP server',
       state: 'manual' as const,
       managed: false,
       command: `rigshelf connection --agents ${agent.agent}`,
@@ -289,25 +298,33 @@ export async function integrationStatuses(
   return [...automatic, ...manual];
 }
 
-/** Connects one agent on an explicit request; an agent that is already connected is left as it is. */
-export async function connectAgent(
+const connecting = new Map<string, Promise<IntegrationStatus>>();
+
+/**
+ * Connects one agent on an explicit request; an agent that is already connected is left as it is.
+ * Requests for the same agent and config folder share one run.
+ */
+export function connectAgent(
   store: Store,
   agent: string,
   run: Run = runCommand,
   which: (command: string) => string | null = onPath,
 ): Promise<IntegrationStatus> {
   const integration = integrations.find((item) => item.agent === agent);
-  if (!integration) throw new Error(`Rigshelf cannot connect ${agent} by itself.`);
-  const state = await integrationState(integration, run, which);
-  if (state === 'no-cli') throw new Error(`\`${integration.command}\` is not installed.`);
-  if (state === 'unknown')
-    throw new Error(
-      `Could not read ${integration.label} settings. Check that \`${integration.command}\` runs and is signed in.`,
-    );
-  if (state === 'missing') await connectIntegration(store, integration, run);
-  const status = (await integrationStatuses(store, run, which)).find(
-    (item) => item.agent === agent,
-  );
-  if (!status) throw new Error(`${integration.label} is not available.`);
-  return status;
+  if (!integration) return Promise.reject(new Error(`Rigshelf cannot connect ${agent} by itself.`));
+  const key = `${agent}|${integrationScope(integration)}`;
+  const pending = connecting.get(key);
+  if (pending) return pending;
+  const task = (async () => {
+    const state = await integrationState(integration, run, which);
+    if (state === 'no-cli') throw new Error(`\`${integration.command}\` is not installed.`);
+    if (state === 'unknown')
+      throw new Error(
+        `Could not read ${integration.label} settings. Check that \`${integration.command}\` runs and is signed in.`,
+      );
+    if (state === 'missing') await connectIntegration(store, integration, run);
+    return statusOf(store, integration, 'connected');
+  })().finally(() => connecting.delete(key));
+  connecting.set(key, task);
+  return task;
 }
