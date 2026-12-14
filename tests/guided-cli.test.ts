@@ -14,6 +14,7 @@ import {
   type Run,
   recordedIntegrations,
   refreshIntegration,
+  unreadableAdvice,
 } from '../src/core/integrations';
 import {
   binaryFromArchive,
@@ -264,6 +265,13 @@ test('a connection is scoped to the config folder the agent uses', () => {
   expect(scope({ HOME: '/home/a' })).not.toBe(scope({ HOME: '/home/b' }));
   expect(scope({ HOME: '/home/a' })).toBe(scope({ HOME: '/home/a', CODEX_HOME: '/home/a/.codex' }));
   expect(scope({ HOME: '/home/a', CODEX_HOME: '/elsewhere' })).not.toBe(scope({ HOME: '/home/a' }));
+});
+
+test('names a config folder override that points nowhere', () => {
+  expect(unreadableAdvice(codex, { CODEX_HOME: '/nonexistent/rigshelf-test' })).toContain(
+    'CODEX_HOME points to a folder that does not exist',
+  );
+  expect(unreadableAdvice(codex, {})).toContain('runs and is signed in');
 });
 
 test('reads Kiro from its exit code and error text', async () => {

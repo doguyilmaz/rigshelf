@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { cliLauncher } from '../services/ai/cli';
@@ -189,6 +190,18 @@ export function integrationScope(
   const override = integration.configVariable && environment[integration.configVariable];
   const folder = resolve(override || join(environment.HOME ?? homedir(), integration.configFolder));
   return `${cliLauncher(integration.command, environment).join(' ')}|${folder}`;
+}
+
+/** Why an agent's settings could not be read, as advice the user can act on. */
+export function unreadableAdvice(
+  integration: Integration,
+  environment: NodeJS.ProcessEnv = process.env,
+): string {
+  const variable = integration.configVariable;
+  const folder = variable && environment[variable];
+  if (folder && !existsSync(folder))
+    return `${variable} points to a folder that does not exist; create it or unset ${variable}.`;
+  return `Check that \`${integration.command}\` runs and is signed in.`;
 }
 
 export function recordedIntegrations(store: Store): IntegrationRecord[] {

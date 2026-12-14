@@ -11,6 +11,7 @@ import {
   recordedIntegrations,
   refreshIntegration,
   runCommand,
+  unreadableAdvice,
 } from './core/integrations';
 import { installChannel, replaceBinary, updateCommand } from './core/self-update';
 import type { Store } from './core/store';
@@ -129,7 +130,7 @@ export async function doctorChecks(store: Store, run: Run = runCommand): Promise
       checks.push({
         status: 'warn',
         title: `${integration.label}: could not read its settings`,
-        advice: `Check that \`${integration.command}\` runs and is signed in.`,
+        advice: unreadableAdvice(integration),
       });
     else
       checks.push({
@@ -199,7 +200,9 @@ export async function runInit(
       continue;
     }
     if (state === 'unknown') {
-      say(`${marks.warn} ${integration.label}: could not read its settings; skipped`);
+      say(
+        `${marks.warn} ${integration.label}: could not read its settings; skipped. ${unreadableAdvice(integration)}`,
+      );
       continue;
     }
     if (!(await ask(`Connect ${integration.label} (${integration.provides})?`, options.yes))) {
@@ -277,7 +280,9 @@ export async function runUpdate(
     const state = await integrationState(integration, run, which);
     if (state === 'no-cli') say(`${marks.info} ${integration.label}: CLI no longer installed`);
     else if (state === 'unknown')
-      say(`${marks.warn} ${integration.label}: could not read its settings; left as it is`);
+      say(
+        `${marks.warn} ${integration.label}: could not read its settings; left as it is. ${unreadableAdvice(integration)}`,
+      );
     else if (state === 'connected' && !integration.refresh)
       say(`${marks.ok} ${integration.label}: connected`);
     else repairs.push({ integration, restore: state === 'missing' });
