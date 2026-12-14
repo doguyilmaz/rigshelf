@@ -5,97 +5,103 @@
 <h1 align="center">Rigshelf</h1>
 
 <p align="center">
-  Your library of agent Skills, MCP servers, rules and memories, kept current and set up per project.<br>
+  One local library for your coding agents. Choose what each project uses.<br>
   <a href="https://rigshelf.doguyilmaz.com">Website</a> ·
-  <a href="https://rigshelf.doguyilmaz.com/docs/">Docs</a> ·
-  <a href="#install">Install</a>
+  <a href="https://rigshelf.doguyilmaz.com/docs">Documentation</a> ·
+  <a href="https://www.npmjs.com/package/@doguyilmaz/rigshelf">npm</a> ·
+  <a href="https://github.com/doguyilmaz/rigshelf/releases">Downloads</a>
 </p>
 
-<p align="center"><b>Claude Code · Codex · Kiro · OpenCode · Antigravity · Grok CLI</b></p>
+Rigshelf finds Skills, MCP servers, Plugins, rules and memories across your projects and agent folders, including files Git ignores. A Skill installed in three projects appears once. Open it to compare versions, see which projects use each copy and review local edits before updating.
 
-![The Library: every asset grouped by what it is for, with an update waiting](assets/library.png)
-
-One local library for everything your coding agents use: Skills, MCP servers, Plugins, Agents, Commands, Hooks, rules, `AGENTS.md`/`CLAUDE.md` guidance and memories, from every project and every agent folder on your machine (gitignored ones included). Group them by what they are for, keep them current, edit them in place, and install the right few into each project.
+Build reusable kits for Claude Code, Codex, Kiro, OpenCode, Antigravity and Grok CLI. You can keep a Skill in the Library without installing it globally.
 
 ## Install
+
+**Try it with Bun** without a global install. The [npm package](https://www.npmjs.com/package/@doguyilmaz/rigshelf) requires [Bun](https://bun.sh) 1.4.4 or newer on your `PATH`, even when installed with npm.
+
+```sh
+bunx @doguyilmaz/rigshelf
+```
+
+**Install with npm** to keep the `rigshelf` command available.
+
+```sh
+npm install -g @doguyilmaz/rigshelf
+rigshelf
+```
+
+**Homebrew** installs a standalone executable. You can also [download a build](https://github.com/doguyilmaz/rigshelf/releases) for macOS, Linux or Windows. These builds run without Bun.
 
 ```sh
 brew install doguyilmaz/tap/rigshelf
 rigshelf
 ```
 
-`rigshelf init` connects Claude Code, Codex and your other agents; `rigshelf update` keeps Rigshelf and those connections current, and `rigshelf doctor` says what to fix.
+Run `rigshelf` in a local terminal to open your browser. If it stays closed, use the private link printed in the terminal. Use `rigshelf --no-open` to skip browser launch. Press Ctrl-C to stop the server.
 
-Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executables for macOS, Linux and Windows are on the [releases page](https://github.com/doguyilmaz/rigshelf/releases).
+## Set up your first project
 
-## What you can do
+1. **Choose folders.** In **Settings → Discovery and data**, review project roots and global agent folders. Select **Scan this machine** in **Inbox**. Scanning leaves the originals in place.
+2. **Browse the Library.** Find items by category or source. Starting empty? Choose **Add from a link** and paste a repository, a skills.sh page, an install command or a name. Review the matches before importing.
+3. **Make a kit.** In **Kits**, group the Skills and MCP servers you use together. Pin a specific Snapshot when more than one version is available.
+4. **Set up a project.** Choose a folder, agents and kit. Review the file changes, apply the plan and reopen your agent. You can roll back the plan from **Activity**.
 
-- **Inbox.** See what changed since your last visit and which Skills have updates. Updates are grouped by source; each one says since when a newer version is available, where it is installed and what changes. Update all unchanged copies together, or compare and replace an edited one. Each update can be undone.
-- **Library.** Browse by category or source, then filter by type, project or agent. Skills, MCP servers and Plugins come first. An item installed across several projects appears once. Open its row to see which copies share the same content and select the copy to edit. Skills also keep their saved Snapshots and installation locations.
-- **Add from a link.** Paste GitHub or skills.sh links, an X post, an awesome list, `bunx skills add …`, or just a name like `figma mcp`. Rigshelf finds the repositories, Skills and MCP servers behind them and imports what you pick.
-- **Kits.** Save the Skills and MCP servers you use together. If a Skill has several revisions or comes from multiple sources, select the exact Snapshot to pin to the kit.
-- **Assistant.** Chat with Claude Code, Codex, OpenCode, Antigravity, Grok, Kiro or Gemini through their CLIs (your existing logins), or with Anthropic, OpenAI, Gemini, OpenRouter or Ollama through an API key kept in the system keychain. It knows your library, proposes edits and new Skills or MCP servers, and applies them only when you confirm. **Improve with AI** rewrites any file you are editing.
-- **Set up a project.** Pick a folder and a kit, choose the agents you use, review the exact file changes, apply, and roll back if needed.
+![Library grouped by purpose, with one row for a Skill used in multiple projects](https://raw.githubusercontent.com/doguyilmaz/rigshelf/main/assets/library.png)
 
-## Quick start
+The [Library](https://rigshelf.doguyilmaz.com/docs/library) also indexes Agents, Commands, Hooks, settings and instructions such as `AGENTS.md` and `CLAUDE.md`. Choose a copy to edit in place or ask the [Assistant](https://rigshelf.doguyilmaz.com/docs/ai) to draft a change. You review the result before saving.
 
-1. Run `rigshelf` to open the workbench in your browser. Use `rigshelf --no-open` to print the private link without opening a tab. Press Ctrl-C to stop the server.
-2. **Scan this machine** from the Inbox. Your projects, global agent folders and their Skills, MCP servers, rules and memories land in the Library. Nothing is moved or activated.
-3. **Check for updates** in the Inbox, then **Add from a link** for anything new.
-4. **Set up a project** with a kit, review the plan and apply it. Reopen your agent so it picks up new files.
+## Keep copies up to date
 
-![Inbox with a Skill update opened: what changes, then the copies it replaces](assets/inbox.png)
+In **Inbox → Updates**, choose **Check now**. Open a Skill to compare the upstream changes with your installed versions. If two projects use unchanged copies and a third has local edits, you can update the first two together and review the third separately. [Update history and undo](https://rigshelf.doguyilmaz.com/docs/maintenance) cover the files changed by each update.
 
-## Where your data lives
+![Inbox showing a Skill diff and the installed copies eligible for an update](https://raw.githubusercontent.com/doguyilmaz/rigshelf/main/assets/inbox.png)
 
-Everything stays on your machine. There is no account, no server and no database: the Library is a folder of plain JSON and Markdown files in your data folder, plus your own project files. API keys go to the system keychain.
+To upgrade the CLI itself, use the command for your installation.
 
-## What it manages
-
-| Content | How Rigshelf handles it |
+| Installation | Command |
 | --- | --- |
-| **Skills** | Immutable Snapshots include supporting files. Updates shows the installed versions, their source evidence and the folders eligible for an update. |
-| **MCP servers** | One definition with environment placeholders, rendered to each agent's config format. Credentials are never stored. |
-| **Plugins** | Tracked as references, including files bundled inside them; installing stays with the agent. |
-| **Rules, instructions, memory** | Indexed from projects and global agent folders, editable in place with backups. |
-| **Kits and directives** | Starting kits per stack and shared guidance, written into `AGENTS.md` / `CLAUDE.md`. |
+| npm global | `npm install -g @doguyilmaz/rigshelf@latest` |
+| Bun, one run | `bunx @doguyilmaz/rigshelf@latest` |
+| Homebrew | `brew upgrade --cask doguyilmaz/tap/rigshelf` |
+| Standalone download | `rigshelf update` or [download the latest build](https://github.com/doguyilmaz/rigshelf/releases/latest) |
 
-## Use it from your agent
+## Connect your agents
 
-`rigshelf init` (or Settings → Agents in the workbench) lets your agents search your Library and prepare kits from a session. Claude Code gets the plugin with the MCP server and Skill. Versions with a PostToolUse hook also report supported file changes to your Inbox. Codex, Kiro and Grok CLI get the MCP server, which carries the same guidance as the plugin's Skill. `rigshelf update` updates Rigshelf, applies the Skill updates you approve and repairs what `init` connected; `rigshelf doctor --fix` connects what is missing. The Claude Code plugin by hand:
+Run `rigshelf init` or open **Settings → Agents** to let an agent search your Library and prepare kits. Review each connection when prompted. Claude Code gets the plugin with the MCP server and integration Skill. Codex, Kiro and Grok CLI get a direct MCP connection. For manual setup, see [MCP integration](https://rigshelf.doguyilmaz.com/docs/mcp) and [agent compatibility](https://rigshelf.doguyilmaz.com/docs/harnesses).
 
-```sh
-claude plugin marketplace add doguyilmaz/rigshelf && claude plugin install rigshelf@rigshelf
-```
+| Command | What it does |
+| --- | --- |
+| `rigshelf -v` or `rigshelf --version` | Print the version and exit. |
+| `rigshelf --help` | List commands and options. |
+| `rigshelf doctor` | Check the installation, Library and agent connections. |
+| `rigshelf doctor --fix` | Offer to connect missing agents. |
+| `rigshelf update` | Check for a release, review pending Skill updates and repair connections made by `init`. |
+| `rigshelf report ./.claude/skills/new-skill --action added` | Report a new Skill to Inbox. |
+| `rigshelf machine compare my-server` | Compare local and remote agent files. |
+| `rigshelf machine sync my-server` | Preview a remote sync before adding `--apply`. |
+| `rigshelf ui my-server` | Open a remote workbench through an SSH alias. |
 
-## CLI
-
-```sh
-rigshelf setup ~/code/app --preset expo --agents claude,codex   # prepare a plan
-rigshelf diff <plan-id>                                          # inspect it
-rigshelf apply <plan-id>                                         # write it
-rigshelf rollback <plan-id>                                      # undo it
-rigshelf report ./.claude/skills/new-skill --action added        # tell the workbench about a change
-rigshelf --help
-```
-
-## Working on a server
+To prepare a kit from the terminal, run this in your project folder.
 
 ```sh
-rigshelf machine compare my-server   # what differs between this machine and the server
-rigshelf machine sync my-server      # bring Skills, guidance, settings and memory over; add --apply
-rigshelf ui my-server                # open the server's workbench here through SSH
+rigshelf setup . --preset expo --agents claude,codex
 ```
 
-Uses your `~/.ssh/config`; nothing is exposed to the network. See [remote machines](docs/REMOTE.md).
+Use the returned ID with `rigshelf diff <plan-id>` to review the files, then `rigshelf apply <plan-id>` to write them. Use `rigshelf rollback <plan-id>` to undo the setup.
 
-## More
+## Data and privacy
 
-- [AI assistance](docs/AI-ASSISTANCE.md): the Assistant, providers, keys and per-task models.
-- [Backup](docs/BACKUP-SYNC.md): sync the Library to a private GitHub repository or S3-compatible bucket.
-- [Agent formats](docs/COMPATIBILITY.md) · [MCP](docs/MCP.md) · [data](docs/DATA.md) · [security model](docs/SECURITY-MODEL.md)
-- [Product concepts](docs/PRODUCT.md) · [engineering decisions](docs/DECISIONS.md) · [contributing](CONTRIBUTING.md) · [testing](docs/TESTING.md)
+Rigshelf runs locally without an account or a model. It stores the Library in JSON and Markdown under `~/.local/share/rigshelf/library`. Set `RIGSHELF_DATA_DIR` to change the parent folder. Keep the workbench link private.
+
+Source lookups, release checks, remote models, backups and SSH sync can make network requests. To disable automatic release checks, set `RIGSHELF_NO_UPDATE_CHECK=1`. Keep API keys in the system keychain or environment variables.
+
+[Local data](https://rigshelf.doguyilmaz.com/docs/data) · [Backups](https://rigshelf.doguyilmaz.com/docs/backup) · [Remote machines](https://rigshelf.doguyilmaz.com/docs/remote) · [Security model](https://rigshelf.doguyilmaz.com/docs/security-model)
+
+## Development
+
+[Product concepts](https://github.com/doguyilmaz/rigshelf/blob/main/docs/PRODUCT.md) · [Engineering decisions](https://github.com/doguyilmaz/rigshelf/blob/main/docs/DECISIONS.md) · [Contributing](https://rigshelf.doguyilmaz.com/docs/contributing) · [Testing](https://rigshelf.doguyilmaz.com/docs/testing)
 
 ## License
 
-MIT. Bundled fonts keep their OFL licenses; see [third-party notices](THIRD_PARTY_NOTICES.md). Rigshelf is independent of the agent vendors it supports.
+[MIT](https://github.com/doguyilmaz/rigshelf/blob/main/LICENSE). Bundled fonts keep their OFL licenses. See [third-party notices](https://rigshelf.doguyilmaz.com/docs/notices). Rigshelf is independent of the agent vendors it supports.

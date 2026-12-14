@@ -4,14 +4,16 @@ Rigshelf ships a stdio catalog MCP server, an optional project-local MCP forward
 
 ## Connect the catalog
 
-After `bun link`, generate the format for the Harness that actually runs your session:
+After [installation](DISTRIBUTION.md), run `rigshelf init` or open **Settings → Agents** in the workbench. Claude Code uses the plugin. Codex, Kiro and Grok CLI use a direct MCP connection.
+
+To set up an agent manually, use the [plugin commands](DISTRIBUTION.md#connect-your-agents) for Claude Code or Codex, or generate a configuration snippet for your agent.
 
 ```sh
 rigshelf connection --agents claude
 rigshelf connection --agents codex
 ```
 
-The command prints a target file and configuration; it does not edit that file. Without linking, use `bun run rigshelf connection --agents codex` from the checkout. The generated process still needs its configured executable on the Harness's `PATH`. See [compatibility](COMPATIBILITY.md) for the six native formats. Keep one catalog connection per Harness.
+The command prints a target file and configuration; it does not edit that file. From source, use `bun run rigshelf connection --agents codex` from the checkout. The generated process still needs its configured executable on the Harness's `PATH`. See [compatibility](COMPATIBILITY.md) for the six native formats. Keep one catalog connection per Harness.
 
 For example, a Claude-style project connection is:
 
@@ -28,7 +30,7 @@ For example, a Claude-style project connection is:
 
 Without a linked executable, use the absolute path to Bun as `command` and `["/absolute/checkout/src/cli.ts", "mcp"]` as `args`. This is a local process, not an HTTP MCP URL. The workbench's browser access key is not an MCP credential. Native project trust, tool approvals and process environment still belong to the Harness.
 
-Read/plan mode is the default. It may save project detection, recommendations, plans, discovery caches and a response to an existing AI draft request in the private catalog. It cannot Apply, rollback, grant automation approval or explicitly author library definitions. It is not a promise of a stateless database connection.
+Read/plan mode is the default. It may save project detection, recommendations, plans, discovery caches and a response to an existing AI draft request in the private catalog. It cannot Apply, rollback, grant automation approval or explicitly author library definitions.
 
 To enable writing:
 

@@ -1,23 +1,30 @@
-# Library browsing
+# Library and kits
 
-The library has two views: **Items** are saved skill/MCP/plugin/reference snapshots; **Sources** are collections and references from which items can be imported. Sources are not an item type. Custom origin and archived status are independent filters, not sibling content types.
+The Library brings together Skills, MCP servers, Plugins, Agents, Commands, Hooks, rules, instructions, memories and settings. Adding something here keeps it available for later. You choose what goes into each project.
 
-Start with an item type, then platform/area, technology or task. For example, Skills → Mobile → Expo → Authentication finds relevant items without a remembered filename. Options show matching family counts. Multiple choices within one facet mean **any** selected value; different facets must all match. Selected filters remain visible and can be removed individually. Status stays visible beside sorting so archived content is discoverable.
+## Find a copy
 
-More filters cover source, project use, agent, installation location, custom/imported origin, content findings, exact automation approval and ordinary tags. Source and project are independent. Installation criteria must match the same installation: a global Codex copy and a project Claude copy do not make that family a project Codex installation.
+Pick **Categories** to browse by purpose or **Sources** to find a collection. Search by name, description, source or path. Narrow the results by type, project, installation location or agent. On phones, open **Filters**.
 
-Search matches all entered words across names, descriptions, tags, source names/URLs and recognized classification labels. Case and common diacritics are folded. It does not fetch bodies or call a model. Results are grouped by kind, source and name before filtering; revisions count once, and installation use includes historical pinned revisions. Lists render at most 40 families per page.
+A Skill installed in three projects appears once. Open the row to see where the copies live and whether they match. Choose the copy you want before editing or asking the [Assistant](AI-ASSISTANCE.md) about it. To see bundled files, select **Include files inside Plugins**.
 
-## Classification and manual corrections
+## Add from a link
 
-Classification is a bounded heuristic over saved names and tags. It is not source verification, security review or a statement that a tool only works on one platform. Unclassified items are available as a facet option rather than being discarded. Languages alone do not automatically imply every target platform.
+In **Inbox**, select **Add from a link**, or use **Add** in Library.
 
-Item details open on **Overview**: what the item is, the actions to install it or add it to a kit, its review findings and where it is installed. The same actions appear when an item is opened from Inbox. Installing an item with review findings asks you to confirm you read them first; this is a reminder, not a security check. Open **Details** → Classification to adjust platform/area, technology or task. Save with **Save tags and source**. Changing a classification updates metadata, not snapshot bytes, digests, supporting files, project files or automation approval. **Use detected classification** removes manual overrides. Overrides belong to the selected snapshot; review organization when importing a new upstream version.
+1. Enter one item per line. Try a GitHub repository, a skills.sh page, an X post, an awesome list, an install command or a name like `figma mcp`.
+2. Select **Look up**. Review the matches, especially when a post links to several repositories.
+3. Pick the items to add. For a whole repository, check whether you want to import every Skill.
 
-Manual values use existing versioned tag storage: `platform:<id>`, `technology:<id>` and `topic:<id>`. Each axis can be overridden independently. The `unclassified` value explicitly clears that axis. iOS/Android include Mobile; macOS includes Desktop. Unknown namespace values remain original metadata and do not grant authority. Ordinary tags retain their spelling and stay editable separately. Older portable readers can preserve these strings as tags; no archive/schema migration is required.
+Rigshelf reads install commands as text. It never runs them during lookup. For your own definition, choose **Write a Skill or MCP by hand**.
 
-## Browser views
+## Reuse a kit
 
-Filters persist across navigation/reload in browser storage. Save up to 12 named views. Saving with an existing name updates it; deletion only removes that browser view. These are browser preferences, separate from project presets and portable library content. Invalid or oversized preference data falls back to bounded defaults. When browser storage fails, views are kept only for the current visit and the interface says so.
+For example, a mobile kit might contain a native UI Skill and a design MCP server. A second kit can build on it and add a release Skill.
 
-In the Library, free-text search includes installation paths and custom tags. Combined project, scope and Provider filters match the same installed copy. Local marketplace listings and cache files can identify a Plugin without establishing project or global installation. The kit picker requests eligible Skills and MCP definitions before pagination and can show additional result pages.
+1. In **Kits**, choose **New kit**, name it and optionally choose another kit under **Builds on**.
+2. Choose **Create kit**, then **Add items**. Search your Library for Skills and MCP servers.
+3. When an item has several sources or revisions, use **Choose a Snapshot** to pin a specific version.
+4. Choose **Use for a project** to [review the setup](QUICKSTART.md#set-up-a-project).
+
+A Snapshot preserves the Skill and its supporting files. Importing a new revision leaves earlier Snapshots available. For a single Skill, you can also install it directly from the Library. Your agent handles native Plugin installation.

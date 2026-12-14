@@ -1,6 +1,6 @@
 # Back up your private library
 
-Open **Settings → Manage backups**. Connect an existing private GitHub repository or S3-compatible bucket. Saving the connection sends no library data. There is no upload watcher or automatic commit loop.
+Open **Settings → Backups**. Connect an existing private GitHub repository or S3-compatible bucket. Saving the connection sends no library data. There is no upload watcher or automatic commit loop.
 
 1. **Connect a destination** (later ones: **Add destination**). Paste a GitHub repository URL, or choose R2/S3/MinIO and enter its endpoint, bucket and region. Advanced settings contain branch/prefix and credential variable names.
 2. **Configure credentials in the server environment.** Restart Rigshelf after defining them. Missing variable names appear beside the connection. Secret values never go through the browser, portable definitions or operation receipts.
@@ -26,25 +26,19 @@ R2 typically uses `https://ACCOUNT_ID.r2.cloudflarestorage.com` and region `auto
 
 Confirm private bucket/public-access settings in your storage console. This is an owner assertion, not an automated privacy proof. Rigshelf does not encrypt archives or manage encryption-key recovery. GitHub rules, required checks and merge conflicts still apply; Rigshelf never force-pushes or bypasses them.
 
-## Content and publication
+## What the backup includes
 
-One gzip [portable library](DATA.md#portable-library) contains Skills/supporting resources, canonical MCP definitions, native Plugin references, sources, Presets and directives. An exclusion report identifies omitted sensitive-looking content. Heuristics do not prove that remaining content is public or secret-free.
+The [portable library](DATA.md#portable-library) includes Skills, supporting files, MCP definitions, Plugin references, sources, Presets and directives. Read the exclusion report before uploading. Custom text, names and source notes can still contain private information.
 
-Project source files, inventories, conversations, Settings, connections, access keys, credentials, automation approvals and rollback preimages are excluded. Custom content, notes, names and provenance can still be private. This is a library backup, not a complete database/device backup. **Settings → Review backup** still offers an independent local export.
-
-Under the selected prefix, `current.json` points to `manifests/<sha256>.json` and `snapshots/<sha256>.json.gz`. The readable manifest indexes records/digests and exclusions, and links its previous manifest. Archives/manifests are immutable and independently verified. History follows the linked chain in bounded pages. Export timestamps and list order alone do not count as changes.
-
-GitHub builds one tree against the reviewed `base_tree`, preserving unrelated paths, then one commit on `rigshelf-backup/<operation-uuid>` and one PR. A changed base requires renewed review. Merge checks the unchanged PR head/base and sends GitHub's expected head SHA. The current pointer is canonical single-line JSON, allowing competing pointer updates to participate in native merge-conflict handling. GitHub's merge API has no atomic expected-base parameter; review native conflicts/protections accordingly. Externally edited PRs cannot be merged/closed by Rigshelf.
-
-S3 first checks conditional behavior, uploads archive/manifest using `If-None-Match: *`, then publishes `current.json` using the reviewed `If-Match` ETag or initial-create precondition. A changed pointer refuses publication and retains immutable uploads. Unknown acknowledgments never justify overwriting a winner. Services failing the capability probe are blocked.
+Backups leave out project files, inventories, conversations, Settings, connections, credentials, approvals and rollback data. For a local export, use **Settings → Discovery and data → Review backup**.
 
 ## Restore and interruption
 
 Choose **Backup history → Review restore**. Default restore adds missing library records and keeps existing and local-only records. An explicit option previews replacing existing Presets/directives. Conflicting immutable Snapshot IDs remain blockers. The archive and current library are rechecked before one transactional import. No project files or permissions are restored; nothing is activated.
 
-Interrupted Sync retains a private staged archive and receipt. Check status or retry the same operation; duplicate clicks do not create another operation/PR. Close an unchanged pending PR explicitly to abandon it without merging. Removing a connection removes only the local profile; remote archives, branches and receipts remain. Configuration changes/removal refuse while unfinished work could publish. Rotate credentials through the same selected environment references, restart and reconcile. There is no automatic remote pruning or retention policy.
+If sync stops, check status before retrying. A retry uses the same staged Snapshot. For GitHub, close the unchanged pending PR to abandon it. Removing a connection leaves remote files and history in place.
 
-Limits: 128 MiB compressed archive, 512 MiB decompressed JSON, 256 MiB imported resources, 8 MiB manifest, 8 KiB pointer. GitHub archives are limited to 32 MiB. Keep at most twelve destination profiles. Sync has a three-minute deadline and at most two active jobs per process; destination exclusion persists across aliases/processes. See [data and lifecycle](DATA.md#remote-backup-records-and-authority).
+GitHub archives are limited to 32 MiB. Other destinations accept up to 128 MiB compressed. See [local data and recovery](DATA.md) for import limits.
 
 ## CLI and MCP
 

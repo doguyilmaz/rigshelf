@@ -1,27 +1,24 @@
 ---
-type Name =
-  | 'search'
-  | 'close'
-  | 'arrow-up-right'
-  | 'arrow-down'
-  | 'arrow-right'
-  | 'layers'
-  | 'rotate'
-  | 'plus';
+type Name = keyof typeof paths;
 interface Props {
   name: Name;
   class?: string;
 }
 const { name, class: className } = Astro.props;
-const paths: Record<Name, string> = {
+const paths = {
   search: 'M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15ZM16 16l5 5',
   close: 'm6 6 12 12M18 6 6 18',
   'arrow-up-right': 'M6 18 18 6M6 6h12v12',
-  'arrow-down': 'M12 4v16m-7-7 7 7 7-7',
   'arrow-right': 'M4 12h16m-7-7 7 7-7 7',
-  layers: 'm3 7 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5',
-  rotate: 'M19 8a8 8 0 1 0 1 7M19 3v5h-5',
-  plus: 'M5 12h14M12 5v14',
+  system: 'M3 3h18v13H3zM12 16v5M7 21h10',
+  light:
+    'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4',
+  dark: 'M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z',
+  library: 'M4 4v16M8 4v16M12 5l4-1 5 15-4 1z',
+  inbox: 'M3 13l4-9h10l4 9v7H3zm0 0h6l1 3h4l1-3h6',
+  menu: 'M3 8h18M3 16h18',
+  copy: 'M9 9h11v12H9zM15 6V3H4v12h2',
+  plus: 'M4 12h16M12 4v16',
 };
 ---
 
@@ -36,12 +33,5 @@ const paths: Record<Name, string> = {
   aria-hidden="true"
   focusable="false"
 >
-  {name === 'plus' ? (
-    <>
-      <path d="M5 12h14" />
-      <path class="icon-plus-stem" d="M12 5v14" />
-    </>
-  ) : (
-    <path d={paths[name]} />
-  )}
+  <path d={paths[name]} />
 </svg>

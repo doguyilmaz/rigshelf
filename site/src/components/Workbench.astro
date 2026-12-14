@@ -1,0 +1,43 @@
+---
+import Icon from './Icon.astro';
+const views = [
+  {
+    id: 'library',
+    label: 'Library',
+    alt: 'Library grouped by purpose, with the animate Skill installed in two projects and an update available.',
+  },
+  {
+    id: 'inbox',
+    label: 'Inbox',
+    alt: 'Inbox showing a change to the animate Skill and two copies ready to update.',
+  },
+] as const;
+---
+
+<fieldset class="workbench" aria-label="Workbench preview">
+  {views.map(({ id, label }) => (
+    <label>
+      <input type="radio" name="view" value={id} checked={id === 'library'} />
+      <Icon name={id} />
+      {label}
+    </label>
+  ))}
+  <div class="screen">
+    {views.map(({ id, alt }) => (
+      <picture class={id}>
+        <source
+          data-dark
+          media="(prefers-color-scheme: dark) and (max-width: 680px)"
+          srcset={`/workbench/${id}-dark-mobile.webp`}
+        />
+        <source media="(max-width: 680px)" srcset={`/workbench/${id}-light-mobile.webp`} />
+        <source
+          data-dark
+          media="(prefers-color-scheme: dark)"
+          srcset={`/workbench/${id}-dark.webp`}
+        />
+        <img src={`/workbench/${id}-light.webp`} alt={alt} width="1280" height="820" />
+      </picture>
+    ))}
+  </div>
+</fieldset>

@@ -11,4 +11,4 @@ Source installs retain dependency notices in their packages. Portable and standa
 
 The Rigshelf mark and project illustrations are original artwork. The workbench bundles client and Provider marks from LobeHub Icons, aims, T3 Code, Continue and Factory. The artwork and its notices ship together and load locally. [Sources and licenses](web/public/client-marks-LICENSE.txt)
 
-The separate static website uses [Astro](https://github.com/withastro/astro) and an optional [Three.js](https://github.com/mrdoob/three.js) renderer. Their MIT notices ship with the site: [Astro notice](site/public/licenses/astro.txt), [Three.js notice](site/public/licenses/three.txt). The interactive rig is original project geometry; it does not load a third-party model or external texture.
+The static website uses [Astro](https://github.com/withastro/astro). Its [MIT notice](site/public/licenses/astro.txt) ships with the site.

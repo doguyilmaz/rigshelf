@@ -9,7 +9,9 @@ on:
       - "SECURITY.md"
       - "THIRD_PARTY_NOTICES.md"
       - "plugin/skills/rigshelf/SKILL.md"
+      - "web/tokens.css"
       - "web/public/fonts/**"
+      - "web/public/client-marks*"
       - "scripts/ui-site.ts"
       - "scripts/site-*.ts"
       - "package.json"
@@ -24,7 +26,9 @@ on:
       - "SECURITY.md"
       - "THIRD_PARTY_NOTICES.md"
       - "plugin/skills/rigshelf/SKILL.md"
+      - "web/tokens.css"
       - "web/public/fonts/**"
+      - "web/public/client-marks*"
       - "scripts/ui-site.ts"
       - "scripts/site-*.ts"
       - "package.json"
@@ -54,5 +58,7 @@ jobs:
       - run: bun run --cwd site lint
       - run: bun run --cwd site test
       - run: bun run site:build
+        env:
+          RIGSHELF_SITE_URL: https://example.com
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:site

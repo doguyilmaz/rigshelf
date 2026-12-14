@@ -1,32 +1,17 @@
 import { expect, type Page } from '@playwright/test';
 
 export async function checkLandingFrame(page: Page): Promise<void> {
-  const frame = await page.evaluate(() => {
-    const opening = document.querySelector('.studio-opening')!,
-      bounds = opening.getBoundingClientRect(),
-      header = document.querySelector('.site-header')!.getBoundingClientRect(),
-      hero = document.querySelector('.studio-hero')!.getBoundingClientRect(),
-      separator = document.querySelector('.hero-bottom-line')!.getBoundingClientRect(),
-      rig = document.querySelector('.rig-installation')!.getBoundingClientRect();
-    return {
-      height: innerHeight,
-      topGap: Math.abs(bounds.top - header.bottom),
-      lightSectionTop: document.querySelector('#how-it-works')!.getBoundingClientRect().top,
-      bottomInside: !!document.elementFromPoint(4, innerHeight - 2)?.closest('.studio-opening'),
-      contentFits: opening.scrollHeight <= opening.clientHeight + 1,
-      rigFits: rig.left >= hero.left && rig.right <= hero.right && rig.bottom <= separator.top,
-      overflow: document.documentElement.scrollWidth > innerWidth + 1,
-    };
-  });
-  expect(frame.topGap, 'Opening starts immediately below the header').toBeLessThan(1);
-  expect(
-    frame.lightSectionTop,
-    'The light section starts beyond the opening viewport',
-  ).toBeGreaterThanOrEqual(frame.height - 1);
-  expect(frame.bottomInside, 'The initial viewport stays within the dark opening').toBe(true);
-  expect(frame.contentFits, 'Short screens retain the full opening content').toBe(true);
-  expect(frame.rigFits, 'Rig controls remain inside the hero and above its footer').toBe(true);
-  expect(frame.overflow).toBe(false);
+  await expect(page.locator('.hero .button')).toBeVisible();
+  const image = page.locator('.library img');
+  await expect
+    .poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth))
+    .toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
+    true,
+  );
+  const screen = (await page.locator('.screen').boundingBox())!;
+  expect(screen.x).toBeGreaterThanOrEqual(0);
+  expect(screen.x + screen.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
 
 export async function checkLandingScreens(page: Page, origin: string): Promise<void> {
@@ -89,9 +74,7 @@ export async function checkLandingReadability(page: Page, width: number): Promis
   });
   expect(smallText, `Readable labels at ${width}px`).toEqual([]);
   const bodySizes = await page
-    .locator(
-      '.studio-intro,.context-heading>p,.principles-copy>p:not(.section-index),.review-sequence p,.local-columns p,.studio-faq p',
-    )
+    .locator('.home p')
     .evaluateAll((nodes) =>
       nodes.map((node) => Number.parseFloat(getComputedStyle(node).fontSize)),
     );
@@ -100,9 +83,7 @@ export async function checkLandingReadability(page: Page, width: number): Promis
     `Reading text at ${width}px`,
   ).toBe(true);
   const controls = await page
-    .locator(
-      '.rig-project-buttons button,.rig-view-controls button,.context-project-selector button,.native-agent-rail button',
-    )
+    .locator('.workbench label,.hero .button,.faq summary')
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         size: Number.parseFloat(getComputedStyle(node).fontSize),
@@ -110,38 +91,49 @@ export async function checkLandingReadability(page: Page, width: number): Promis
       })),
     );
   expect(controls.every((control) => control.size >= 14 && control.height >= 40)).toBe(true);
-  const sheets = await page.locator('.principle-sheet').evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const bounds = node.getBoundingClientRect();
-      return { top: bounds.top, bottom: bounds.bottom };
-    }),
-  );
-  expect(
-    sheets.every((sheet, index) => index === 0 || sheet.top >= sheets[index - 1]!.bottom),
-    `Directive cards are fully readable at ${width}px`,
-  ).toBe(true);
+  expect(controls.length).toBeGreaterThan(3);
+  expect(bodySizes.length).toBeGreaterThan(4);
 }
 
 export async function checkSelectionStability(page: Page): Promise<void> {
-  for (const [container, selector, attribute] of [
-    ['.context-machine', '[data-context-project]', 'data-context-project'],
-    ['.native-bench', '[data-native-harness]', 'data-native-harness'],
-  ] as const) {
-    const height = await page
-      .locator(container)
-      .evaluate((node) => node.getBoundingClientRect().height);
-    for (const button of await page.locator(selector).all()) {
-      await button.click();
-      expect(await button.getAttribute('aria-pressed')).toBe('true');
-      const nextHeight = await page
-        .locator(container)
-        .evaluate((node) => node.getBoundingClientRect().height);
-      expect(
-        Math.abs(nextHeight - height),
-        `${container}: ${await button.getAttribute(attribute)}`,
-      ).toBeLessThan(1);
-    }
+  const preview = page.locator('.screen');
+  const before = await preview.boundingBox();
+  for (const name of ['Inbox', 'Library']) {
+    await page.getByRole('radio', { name, exact: true }).check();
+    const image = preview.locator(`.${name.toLowerCase()} img`);
+    await expect(image).toBeVisible();
+    expect(await image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+    expect((await preview.boundingBox())?.height).toBe(before?.height);
   }
+}
+
+export async function checkTheme(page: Page, origin: string): Promise<void> {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(origin);
+  await page.getByRole('radio', { name: 'Dark' }).check();
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+  await expect
+    .poll(() => page.locator('.library img').evaluate((img: HTMLImageElement) => img.currentSrc))
+    .toContain('library-dark.webp');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() => page.locator('.library img').evaluate((img: HTMLImageElement) => img.currentSrc))
+    .toContain('library-dark-mobile.webp');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.locator('.hero .button').click();
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.getByRole('radio', { name: 'Light' }).check();
+  await page.reload();
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+  await page.goto(origin);
+  await expect
+    .poll(() => page.locator('.library img').evaluate((img: HTMLImageElement) => img.currentSrc))
+    .toContain('library-light.webp');
+  await page.getByRole('radio', { name: 'Match system' }).check();
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
 }
 
 async function expectSectionPosition(page: Page, selector: string): Promise<void> {
@@ -157,63 +149,6 @@ async function expectSectionPosition(page: Page, selector: string): Promise<void
     .toBeLessThan(2);
 }
 
-export async function checkHarnessFrame(page: Page): Promise<void> {
-  await page.evaluate(() => document.fonts.ready);
-  await expectSectionPosition(page, '#harnesses');
-  const frame = await page.evaluate(() => {
-    const section = document.querySelector('#harnesses')!,
-      header = document.querySelector('.site-header')!.getBoundingClientRect(),
-      bounds = section.getBoundingClientRect();
-    return {
-      gap: Math.abs(bounds.top - header.bottom),
-      bottom: bounds.bottom,
-      height: innerHeight,
-      topSection: document.elementFromPoint(4, header.bottom + 2)?.closest('section')?.id,
-      bottomSection: document.elementFromPoint(4, innerHeight - 2)?.closest('section')?.id,
-      background: getComputedStyle(document.documentElement).backgroundColor,
-      bodyBackground: getComputedStyle(document.body).backgroundColor,
-    };
-  });
-  expect(frame.gap, 'No previous-section strip below the sticky header').toBeLessThan(2);
-  expect(frame.bottom, 'Harness background fills the available viewport').toBeGreaterThanOrEqual(
-    frame.height - 1,
-  );
-  expect(frame.topSection).toBe('harnesses');
-  expect(frame.bottomSection).toBe('harnesses');
-  expect(frame.background, 'Overscroll uses the homepage background').toBe(frame.bodyBackground);
-}
-
-export async function checkHarnessEntry(page: Page, origin: string): Promise<void> {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const [width, height] of [
-    [1280, 800],
-    [1920, 1440],
-    [1440, 1600],
-    [390, 844],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await page.goto(`${origin}/docs/installation/`);
-    if (width < 740) await page.getByLabel('Navigation menu', { exact: true }).click();
-    await page
-      .getByRole('navigation', {
-        name: width < 740 ? 'Mobile navigation' : 'Main navigation',
-        exact: true,
-      })
-      .getByRole('link', { name: 'Harnesses', exact: true })
-      .click();
-    await expect(page).toHaveURL(`${origin}/#harnesses`);
-    await checkHarnessFrame(page);
-    await page.screenshot({ path: `.local/qa/site/harness-entry-${width}x${height}.png` });
-    await page.reload();
-    await checkHarnessFrame(page);
-    await page.goBack();
-    await expect(page).toHaveURL(`${origin}/docs/installation/`);
-    await page.goForward();
-    await checkHarnessFrame(page);
-  }
-  await page.setViewportSize({ width: 1440, height: 1000 });
-}
-
 export async function checkSectionNavigation(page: Page, origin: string): Promise<void> {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(origin);
@@ -223,7 +158,7 @@ export async function checkSectionNavigation(page: Page, origin: string): Promis
     scope.sectionScrolls = [];
     addEventListener('scroll', () => scope.sectionScrolls.push(scrollY));
   });
-  await page.locator('.studio-watch').click();
+  await page.locator('.desktop-nav a[href="/#how-it-works"]').click();
   await expectSectionPosition(page, '#how-it-works');
   const positions = await page.evaluate(
     () => (window as typeof window & { sectionScrolls: number[] }).sectionScrolls,
@@ -234,13 +169,13 @@ export async function checkSectionNavigation(page: Page, origin: string): Promis
   expect(
     Math.max(...positions.map((value, index) => (index ? value - positions[index - 1]! : 0))),
   ).toBeLessThan(positions.at(-1)! * 0.5);
-  await expect(page.locator('#context-title')).toBeFocused();
+  await expect(page.locator('#how-it-works h2')).toBeFocused();
   await expect(page).toHaveURL(`${origin}/#how-it-works`);
   await page
     .getByRole('navigation', { name: 'Main navigation', exact: true })
-    .getByRole('link', { name: 'Harnesses' })
+    .getByRole('link', { name: 'Agents' })
     .click();
-  await expectSectionPosition(page, '#harnesses');
+  await expectSectionPosition(page, '#agents');
   await page.goBack();
   await expect(page).toHaveURL(`${origin}/#how-it-works`);
   await expectSectionPosition(page, '#how-it-works');
@@ -262,11 +197,11 @@ export async function checkSectionNavigation(page: Page, origin: string): Promis
 
   const link = page
     .getByRole('navigation', { name: 'Main navigation', exact: true })
-    .getByRole('link', { name: 'Harnesses' });
+    .getByRole('link', { name: 'Agents' });
   await link.focus();
   await page.keyboard.press('Enter');
-  await expectSectionPosition(page, '#harnesses');
-  await expect(page.locator('#native-title')).toBeFocused();
+  await expectSectionPosition(page, '#agents');
+  await expect(page.locator('#agents h2')).toBeFocused();
   const keyboardY = await page.evaluate(() => scrollY);
   await page.waitForTimeout(120);
   expect(await page.evaluate(() => scrollY)).toBe(keyboardY);
@@ -283,7 +218,7 @@ export async function checkSectionNavigation(page: Page, origin: string): Promis
 
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(origin);
-  await page.locator('.studio-watch').click();
+  await page.locator('.desktop-nav a[href="/#how-it-works"]').click();
   await page.waitForTimeout(80);
   await page.mouse.wheel(0, -800);
   await page.waitForTimeout(250);
@@ -304,7 +239,7 @@ export async function checkSectionNavigation(page: Page, origin: string): Promis
     .getByRole('link', { name: 'How it works' })
     .click();
   await expectSectionPosition(page, '#how-it-works');
-  await expect(page.locator('#context-title')).toBeFocused();
+  await expect(page.locator('#how-it-works h2')).toBeFocused();
   expect(await page.locator('.nav-disclosure').getAttribute('open')).toBeNull();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'reduce' });

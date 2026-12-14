@@ -57,7 +57,7 @@ export async function checkDocsReadability(page: Page, label: string): Promise<v
 
 export async function checkDocsCommands(page: Page, origin: string): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(`${origin}/docs/installation/`);
+  await page.goto(`${origin}/docs/installation`);
   const source = await readFile('docs/DISTRIBUTION.md', 'utf8');
   const commands = [...source.matchAll(/```sh\n([\s\S]*?)\n```/g)].map((match) =>
     match[1]!.trimEnd(),
@@ -115,7 +115,7 @@ export async function checkDocsCommands(page: Page, origin: string): Promise<voi
     .click();
   await expect(page.locator('#build-your-own-archive')).toBeFocused();
   await expect(page.locator('.docs-mobile-tools details[open]')).toHaveCount(0);
-  await page.goto(`${origin}/docs/harnesses/`);
+  await page.goto(`${origin}/docs/harnesses`);
   const table = page.getByRole('region', { name: 'Reference — table 1' });
   await table.focus();
   await page.keyboard.press('ArrowRight');

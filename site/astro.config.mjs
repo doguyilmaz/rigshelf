@@ -27,10 +27,11 @@ export default defineConfig({
   publicDir: './.generated/public',
   devToolbar: { enabled: false },
   compressHTML: true,
-  build: { inlineStylesheets: 'never' },
+  trailingSlash: 'never',
+  build: { format: 'file', inlineStylesheets: 'never' },
   markdown: {
     processor: satteri({ hastPlugins: [markdownLayout] }),
-    shikiConfig: { theme: 'github-light' },
+    syntaxHighlight: false,
   },
   vite: { build: { assetsInlineLimit: 0 } },
   server: { port: 4321, host: '127.0.0.1' },
@@ -40,9 +41,12 @@ export default defineConfig({
       hooks: {
         'astro:build:done': async ({ dir }) => {
           if (!origin) return;
-          const paths = ['/', '/docs/', ...guides.map((guide) => `/docs/${guide.slug}/`)];
+          const paths = ['/', '/docs', ...guides.map((guide) => `/docs/${guide.slug}`)];
           const urls = paths
-            .map((path) => `<url><loc>${new URL(path, origin).href}</loc></url>`)
+            .map(
+              (path) =>
+                `<url><loc>${path === '/' ? origin : new URL(path, origin).href}</loc></url>`,
+            )
             .join('');
           await writeFile(
             new URL('sitemap.xml', dir),

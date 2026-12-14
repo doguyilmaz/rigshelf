@@ -1,6 +1,6 @@
 # Website
 
-The website in `site/` is a static Astro application: an introduction, an interactive example and the documentation from `docs/`. It does not connect to a workbench, a catalog or any agent. Example projects are fictional, and nothing on the site installs tools or calls a model.
+The static Astro site introduces Rigshelf and publishes guides from this repository. Its Library and Inbox screenshots use fictional projects. The site never connects to a workbench or agent.
 
 ## Develop
 
@@ -32,16 +32,10 @@ bun run test:site
 
 ## Hosting
 
-The site runs at [rigshelf.doguyilmaz.com](https://rigshelf.doguyilmaz.com) as the `rigshelf-prod-site` Cloudflare Worker, which serves `site/dist` as static assets with the security headers from `site/public/_headers` and `404.html` for missing routes. Deploy with:
+The site runs at [rigshelf.doguyilmaz.com](https://rigshelf.doguyilmaz.com) as the `rigshelf-prod-site` Cloudflare Worker, which serves `site/dist` as static assets with the security headers from `site/public/_headers` and `404.html` for missing routes. Astro emits flat HTML files. The Worker serves slashless URLs and redirects old directory links. Set `RIGSHELF_SITE_URL` to the HTTPS origin for production canonical links, the social card URL and the sitemap.
 
-```sh
-bun run site:deploy
-```
+## Theme and images
 
-It builds with `RIGSHELF_SITE_URL` set (canonical URLs, social image URL and sitemap), then runs `cf deploy` from `site/deploy`. That folder uses npm because the Cloudflare CLI runs only on Node.js; sign in once with `npx cf auth login` there, or set `CLOUDFLARE_API_TOKEN`. The site has no server, credentials, analytics or forms.
+The website imports `web/tokens.css` for colors, radii, shadows, easing and Instrument Sans. It follows system appearance unless the visitor chooses light or dark. The preference stays in that browser.
 
-## Design
-
-The Rigshelf mark, Instrument Sans and Newsreader are the identity. The homepage uses a charcoal stage, warm paper sections and an orange accent; the documentation uses the same type at reading sizes (18px prose, 15px code). The hero starts as an SVG illustration and loads the Three.js renderer only for visible, motion-enabled browsers with WebGL2. Links between pages use a short native view transition; keyboard navigation and reduced motion stay immediate.
-
-The social card source is `site/public/social.svg`; regenerate the PNG with `bun site/scripts/social.ts`.
+Keep the desktop and phone captures in `site/public/workbench` aligned across themes. Use an isolated workbench with fixture data only. To rebuild the social card from its SVG and the Library capture, run `bun site/scripts/social.ts`.

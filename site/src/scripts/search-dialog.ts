@@ -149,7 +149,7 @@ function showResults(items: SearchEntry[]): void {
     const link = document.createElement('a'),
       title = document.createElement('strong'),
       description = document.createElement('small');
-    link.href = `/docs/${entry.slug}/`;
+    link.href = `/docs/${entry.slug}`;
     title.textContent = entry.title;
     description.textContent = entry.description;
     link.append(title, description, resultArrow.cloneNode(true));

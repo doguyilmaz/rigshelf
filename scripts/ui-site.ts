@@ -1,25 +1,19 @@
 import { mkdir, readdir, readFile } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { type Browser, type BrowserContext, chromium, expect, type Page } from '@playwright/test';
+import { type BrowserContext, chromium, expect, type Page } from '@playwright/test';
 import { guides } from '../site/src/docs';
 import { checkDocsCommands, checkDocsReadability } from './site-docs-checks';
 import {
-  checkHarnessEntry,
-  checkHarnessFrame,
   checkLandingFrame,
   checkLandingReadability,
   checkLandingScreens,
   checkSectionNavigation,
   checkSelectionStability,
+  checkTheme,
 } from './site-interaction-checks';
 import { checkPageTransitions } from './site-page-transition-checks';
-import {
-  checkDisclosures,
-  checkLateRigBoot,
-  checkSearchLifecycle,
-  checkSearchViewports,
-} from './site-search-checks';
+import { checkDisclosures, checkSearchLifecycle, checkSearchViewports } from './site-search-checks';
 
 const root = resolve('site/dist');
 const evidence = resolve('.local/qa/site');
@@ -40,7 +34,8 @@ const server = Bun.serve({
     let path = resolve(root, `.${pathname}`);
     if (!path.startsWith(`${root}${sep}`) && path !== root)
       return new Response(null, { status: 400 });
-    if (!extname(path)) path = join(path, 'index.html');
+    if (path === root) path = join(root, 'index.html');
+    else if (!extname(path)) path += '.html';
     const present = await Bun.file(path).exists();
     const file = Bun.file(present ? path : join(root, '404.html'));
     return new Response(file, {
@@ -51,7 +46,7 @@ const server = Bun.serve({
 });
 const origin = `http://127.0.0.1:${server.port}`;
 const browser = await chromium.launch({ headless: true, channel: 'chromium' });
-let graphicsBrowser: Browser | undefined;
+
 const context = await browser.newContext({
   viewport: { width: 1440, height: 1000 },
   reducedMotion: 'reduce',
@@ -66,22 +61,6 @@ function captureErrors(target: Page): void {
     if (message.type() === 'error' && !message.text().includes('404')) errors.push(message.text());
   });
 }
-/** The rig's frame count once frames requested before it paused have run. */
-async function settledFrames(target: Page): Promise<number> {
-  const read = () =>
-    target.evaluate(
-      () => (globalThis as typeof globalThis & { rigFrameCount: number }).rigFrameCount,
-    );
-  let previous = await read();
-  for (let attempt = 0; attempt < 20; attempt++) {
-    await target.waitForTimeout(100);
-    const current = await read();
-    if (current === previous) return current;
-    previous = current;
-  }
-  return previous;
-}
-
 async function localRequests(target: BrowserContext): Promise<void> {
   await target.route('**/*', (route) => {
     const url = new URL(route.request().url());
@@ -112,9 +91,7 @@ async function fits(label: string) {
 }
 try {
   await checkLandingScreens(page, origin);
-  checks.push(
-    'The dark opening fills the first viewport at eleven desktop/mobile sizes before and after font loading; two live window resizes retain the fold boundary without clipping the rig, hiding content or horizontal overflow.',
-  );
+  checks.push('The workbench preview loads and fits before and after font loading and on resize.');
   const transitionContext = await browser.newContext({
     reducedMotion: 'no-preference',
     viewport: { width: 1280, height: 900 },
@@ -129,14 +106,33 @@ try {
   }
   process.stdout.write('Page transition flows passed.\n');
   checks.push(
-    'Native cross-document transitions produce real 180ms fade animations between light/dark pages and guides, retain fragment alignment and Back/Forward, and settle after interruption. Keyboard links, reduced motion and reload stay immediate; Search initializes after navigation.',
+    'Native cross-document transitions produce real 180ms fade animations between the homepage and guides, retain fragment alignment and Back/Forward, and settle after interruption. Keyboard links, reduced motion and reload stay immediate; Search initializes after navigation.',
   );
-  for (const path of ['/', '/docs/', ...guides.map((guide) => `/docs/${guide.slug}/`)]) {
+  const sitemap = Bun.file(join(root, 'sitemap.xml'));
+  const published = (await sitemap.exists())
+    ? new Set(
+        [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]!),
+      )
+    : undefined;
+  for (const path of ['/', '/docs', ...guides.map((guide) => `/docs/${guide.slug}`)]) {
     const response = await page.goto(`${origin}${path}`);
     expect(response?.status()).toBe(200);
+    if (published) {
+      const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
+      if (!canonical) throw new Error(`Missing canonical URL for ${path}`);
+      expect(canonical, path).toBe(new URL(canonical).origin + (path === '/' ? '' : path));
+      expect(published.delete(canonical), path).toBe(true);
+      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', canonical);
+    }
+    if (path.startsWith('/docs')) {
+      await expect(page.locator('.desktop-nav a[href="/docs"]')).toHaveAttribute(
+        'aria-current',
+        path === '/docs' ? 'page' : 'location',
+      );
+    }
     if (path === '/') await page.screenshot({ path: join(evidence, 'home-viewport.png') });
     await fits(path);
-    if (path.startsWith('/docs/') && path !== '/docs/') {
+    if (path.startsWith('/docs/')) {
       await checkDocsReadability(page, path);
       docsReadabilityCases++;
     }
@@ -148,6 +144,7 @@ try {
   checks.push(
     'Every published guide renders with one heading, no horizontal page overflow and no Axe violations under the production CSP.',
   );
+  if (published) expect([...published]).toEqual([]);
   for (const href of targets) {
     const url = new URL(href);
     const response = await page.request.get(href);
@@ -165,44 +162,36 @@ try {
   );
   for (const width of [1440, 1280, 1024, 1000, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const path of ['/', '/docs/', '/docs/data/', '/docs/installation/']) {
+    for (const path of ['/', '/docs', '/docs/data', '/docs/installation']) {
       await page.goto(`${origin}${path}`);
       await fits(`${path} at ${width}`);
       if (path === '/') {
         await checkLandingReadability(page, width);
         await checkSelectionStability(page);
       }
-      if (path === '/docs/data/' || path === '/docs/installation/') {
+      if (path === '/docs/data' || path === '/docs/installation') {
         await checkDocsReadability(page, `${path} at ${width}`);
         docsReadabilityCases++;
       }
       await page.evaluate(() => document.fonts.ready);
+      const screenName = path === '/' ? 'home' : path.split('/').at(-1);
       await page.screenshot({
-        path: join(
-          evidence,
-          `${path === '/' ? 'home' : path.includes('installation') ? 'installation' : path.includes('data') ? 'doc' : 'guides'}-${width}.png`,
-        ),
+        path: join(evidence, `${screenName}-${width}.png`),
         fullPage: path === '/',
       });
-      if (path === '/' && width === 768) {
-        for (const [selector, name] of [
-          ['.context-machine', 'library-reading'],
-          ['.native-bench', 'files-reading'],
-          ['.principle-stack', 'principles-reading'],
-        ] as const)
-          await page.locator(selector).screenshot({ path: join(evidence, `${name}.png`) });
+      if (width === 390 || width === 1440) {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await fits(`${path} dark at ${width}`);
+        await page.screenshot({
+          path: join(evidence, `dark-${screenName}-${width}.png`),
+        });
+        await page.emulateMedia({ colorScheme: 'light' });
       }
-      if (path === '/' && width <= 390)
-        await page
-          .locator('.studio-hero')
-          .screenshot({ path: join(evidence, `hero-${width}.png`) });
-      if (path === '/docs/data/' && width === 390)
-        await page.screenshot({ path: join(evidence, 'doc-viewport-390.png') });
     }
   }
   await page.setViewportSize({ width: 320, height: 740 });
   for (const guide of guides) {
-    await page.goto(`${origin}/docs/${guide.slug}/`);
+    await page.goto(`${origin}/docs/${guide.slug}`);
     await checkDocsReadability(page, `${guide.slug} at 320px`);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
@@ -215,10 +204,14 @@ try {
     'Every guide retains 18px prose, 15px code and 16px tables at desktop and 320px; installation/data reading layouts pass seven widths. Copy preserves canonical commands, clipboard denial selects the full code, and keyboard scrolling stays within code/tables.',
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await checkHarnessEntry(page, origin);
-  checks.push(
-    'Documentation-to-Harness navigation, reload and Back/Forward align the section with the sticky header and fill desktop, tall and mobile viewports without adjacent light strips; the document root matches the dark homepage background.',
+  await checkTheme(page, origin);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  await page.getByRole('button', { name: 'Copy launch command' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'bunx @doguyilmaz/rigshelf',
   );
+  await page.context().clearPermissions();
+  checks.push('Theme overrides persist across pages and system mode tracks appearance changes.');
   await checkDisclosures(page, origin);
   await checkSearchLifecycle(page, origin);
   await checkSearchViewports(page, origin);
@@ -230,32 +223,14 @@ try {
     'Pointer section links interpolate with a sticky-header offset; hash history, focus, keyboard/reduced-motion navigation, wheel interruption and search scroll restoration work.',
   );
   checks.push(
-    'Readable 12px-minimum labels, 16px-minimum reading text, 40px controls and unobscured directive cards pass at seven widths; all project/Harness selections retain layout height.',
+    'Readable labels, body copy and controls, and stable Library and Inbox previews pass at seven widths.',
   );
   await page.goto(origin);
-  const box = await page.locator('.context-machine').boundingBox();
-  await page.locator('[data-context-project="api"]').click();
-  await expect(page.locator('[data-context-name]')).toHaveText('Relay');
-  await expect(page.locator('[data-context-selection]')).toContainText('API design');
-  await expect(page.locator('.context-item.is-selected')).toHaveCount(4);
-  await expect(page.locator('[data-library-index="10"]')).not.toHaveClass(/is-selected/);
-  await page.locator('[data-native-harness="codex"]').click();
-  await expect(page.locator('[data-native-mcp]')).toHaveText('.codex/config.toml');
-  await expect(page.locator('[data-native-skills]')).toHaveText('.agents/skills/');
-  expect((await page.locator('.context-machine').boundingBox())?.height).toBe(box?.height);
-  await page.locator('[data-context-project="swift"]').click();
-  await expect(page.locator('[data-context-name]')).toHaveText('Daylight');
-  await expect(page.locator('[data-context-selection]')).toContainText('SwiftUI patterns');
-  await page.locator('[data-native-harness="kiro"]').click();
-  await expect(page.locator('[data-native-mcp]')).toHaveText('.kiro/settings/mcp.json');
-  checks.push(
-    'Context selection changes four focused capabilities while keeping native Plugin references outside; Harness selection updates documented native paths without page jumps.',
-  );
   await page.getByRole('button', { name: 'Search documentation', exact: true }).click();
   const search = page.getByRole('dialog', { name: 'Search documentation' });
   await expect(search).toBeVisible();
   const searchFrame = await search.locator('.search-panel').boundingBox();
-  await page.getByRole('searchbox').fill('immutable');
+  await page.getByRole('searchbox').fill('executable flags');
   await expect(search.locator('.search-results a').first()).toBeVisible();
   await page.getByRole('searchbox').fill('no-fixture-match-931');
   await expect(search.getByRole('status')).toContainText('No matching guides');
@@ -276,166 +251,12 @@ try {
     .getByRole('navigation', { name: 'Mobile navigation' })
     .getByRole('link', { name: 'Documentation' })
     .click();
-  await expect(page).toHaveURL(`${origin}/docs/`);
-  await page.goto(`${origin}/docs/start/`);
+  await expect(page).toHaveURL(`${origin}/docs`);
+  await page.goto(`${origin}/docs/start`);
   await page.getByText('Browse guides', { exact: true }).click();
   await page.locator('.docs-mobile-tools').getByRole('link', { name: 'Backup & restore' }).click();
   await expect(page.locator('h1')).toHaveText('Backup & restore');
   checks.push('Mobile navigation and the docs guide drawer reach real pages at 320px.');
-  await page.goto(origin);
-  await page.getByRole('button', { name: 'Explode rig' }).click();
-  await expect(page.locator('[data-rig-stage]')).toHaveAttribute('data-exploded', 'true');
-  expect(
-    await page
-      .locator('[data-rig-stage]')
-      .evaluate((node) => node.getAnimations({ subtree: true }).length),
-  ).toBe(0);
-  await page.locator('[data-rig-project="swift"]').click();
-  await expect(page.locator('[data-rig-motion-label]')).toHaveText('Assembled for Daylight');
-  await expect(page.locator('[data-rig-stage]')).toHaveAttribute('data-exploded', 'false');
-  const reducedScripts = await page.evaluate(() =>
-    performance
-      .getEntriesByType('resource')
-      .map((entry) => new URL(entry.name).pathname)
-      .filter((path) => path.endsWith('.js')),
-  );
-  expect(reducedScripts.some((path) => path.includes('rig-renderer'))).toBe(false);
-  checks.push(
-    'Reduced-motion visitors keep the static artwork and working project/layer controls without loading the graphics runtime.',
-  );
-  graphicsBrowser = await chromium.launch({
-    headless: true,
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-  });
-  const graphics = await graphicsBrowser.newContext({
-    viewport: { width: 1440, height: 1000 },
-    reducedMotion: 'no-preference',
-    deviceScaleFactor: 2,
-  });
-  await graphics.addInitScript(() => {
-    const scope = globalThis as typeof globalThis & { rigFrameCount: number };
-    const original = requestAnimationFrame;
-    scope.rigFrameCount = 0;
-    window.requestAnimationFrame = (callback) =>
-      original((time) => {
-        scope.rigFrameCount++;
-        callback(time);
-      });
-  });
-  const graphicsPage = await graphics.newPage();
-  captureErrors(graphicsPage);
-  await localRequests(graphics);
-  await graphicsPage.goto(origin);
-  await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-renderer', 'webgl', {
-    timeout: 30000,
-  });
-  await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-moving', 'false', {
-    timeout: 10000,
-  });
-  await graphicsPage.waitForTimeout(150);
-  const idleFrames = await settledFrames(graphicsPage);
-  await graphicsPage.waitForTimeout(250);
-  expect(
-    await graphicsPage.evaluate(
-      () => (globalThis as typeof globalThis & { rigFrameCount: number }).rigFrameCount,
-    ),
-  ).toBeLessThanOrEqual(idleFrames + 1);
-  await graphicsPage.screenshot({ path: join(evidence, 'studio-webgl.png') });
-  await graphicsPage.setViewportSize({ width: 768, height: 1000 });
-  await graphicsPage.locator('[data-rig-stage]').scrollIntoViewIfNeeded();
-  await graphicsPage
-    .locator('.rig-installation')
-    .screenshot({ path: join(evidence, 'rig-reading.png') });
-  await graphicsPage.setViewportSize({ width: 390, height: 844 });
-  await graphicsPage.locator('[data-rig-stage]').scrollIntoViewIfNeeded();
-  await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-renderer', 'webgl');
-  await graphicsPage
-    .locator('.rig-installation')
-    .screenshot({ path: join(evidence, 'rig-webgl-mobile.png') });
-  await graphicsPage.setViewportSize({ width: 1440, height: 1000 });
-  await graphicsPage.evaluate(() => scrollTo(0, 0));
-  await graphicsPage.getByRole('button', { name: 'Rotate rig' }).focus();
-  await graphicsPage.keyboard.press('Enter');
-  await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-moving', 'false');
-  await graphicsPage.getByRole('button', { name: 'Explode rig' }).click();
-  await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-moving', 'true');
-  await graphicsPage.getByRole('button', { name: 'Search documentation', exact: true }).click();
-  await expect(graphicsPage.getByRole('dialog')).toHaveAttribute('data-state', 'open');
-  const coveredFrames = await settledFrames(graphicsPage);
-  await graphicsPage.waitForTimeout(250);
-  expect(
-    await graphicsPage.evaluate(
-      () => (globalThis as typeof globalThis & { rigFrameCount: number }).rigFrameCount,
-    ),
-  ).toBeLessThanOrEqual(coveredFrames + 1);
-  await graphicsPage.keyboard.press('Escape');
-  await graphicsPage.getByRole('button', { name: 'Rotate rig' }).click();
-  await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-moving', 'false', {
-    timeout: 10000,
-  });
-  await graphicsPage.getByRole('button', { name: 'Explode rig' }).click();
-  await graphicsPage.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  await graphicsPage.waitForTimeout(200);
-  const pausedFrames = await settledFrames(graphicsPage);
-  await graphicsPage.waitForTimeout(250);
-  expect(
-    await graphicsPage.evaluate(
-      () => (globalThis as typeof globalThis & { rigFrameCount: number }).rigFrameCount,
-    ),
-  ).toBeLessThanOrEqual(pausedFrames + 1);
-  await graphicsPage.locator('[data-rig-stage]').scrollIntoViewIfNeeded();
-  await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-moving', 'false', {
-    timeout: 10000,
-  });
-  await graphicsPage.emulateMedia({ reducedMotion: 'reduce' });
-  await graphicsPage.getByRole('button', { name: 'Explode rig' }).click();
-  await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-moving', 'false');
-  await graphicsPage.evaluate(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('[data-rig-canvas]')!;
-    canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
-  });
-  await expect(graphicsPage.locator('[data-rig-stage]')).toHaveAttribute('data-renderer', 'static');
-  await expect(graphicsPage.getByRole('button', { name: 'Rotate rig' })).toBeDisabled();
-  expect(
-    await graphicsPage
-      .locator('[data-static-part]')
-      .first()
-      .evaluate((node) => getComputedStyle(node).transform),
-  ).not.toBe('none');
-  await graphics.close();
-  checks.push(
-    'Software WebGL renders the actual model; desktop/mobile framing works, idle/offscreen frames stop, keyboard changes are immediate, interrupted layer/rotation transitions settle, reduced motion stops interpolation and context loss restores the illustration.',
-  );
-  await checkLateRigBoot(graphicsBrowser, origin);
-  checks.push(
-    'Delayed graphics keep the fallback stable, preserve the latest project/layer intent and defer initialization behind Search; SVG icons and rapid FAQ toggles retain layout.',
-  );
-  const fallback = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    reducedMotion: 'no-preference',
-  });
-  await fallback.addInitScript(() => {
-    const original = HTMLCanvasElement.prototype.getContext;
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      value: function (this: HTMLCanvasElement, kind: string, ...args: unknown[]) {
-        return kind === 'webgl2' ? null : Reflect.apply(original, this, [kind, ...args]);
-      },
-    });
-  });
-  const fallbackPage = await fallback.newPage();
-  captureErrors(fallbackPage);
-  await localRequests(fallback);
-  await fallbackPage.goto(origin);
-  await expect(fallbackPage.locator('[data-rig-stage]')).toHaveAttribute('data-renderer', 'static');
-  await fallbackPage.getByRole('button', { name: 'Explode rig' }).click();
-  await expect(fallbackPage.getByRole('button', { name: 'Explode rig' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await fallback.close();
-  checks.push(
-    'A browser without WebGL retains the artwork and usable controls rather than showing an empty canvas.',
-  );
   const offline = await browser.newContext({
     javaScriptEnabled: false,
     viewport: { width: 390, height: 844 },
@@ -445,53 +266,64 @@ try {
   await localRequests(offline);
   await staticPage.goto(origin);
   await checkLandingFrame(staticPage);
+  await expect(staticPage.locator('.theme-switch')).toBeHidden();
+  await expect(staticPage.locator('.search-trigger')).toBeHidden();
+  await staticPage.getByRole('radio', { name: 'Inbox' }).check();
+  await expect(staticPage.locator('.inbox img')).toBeVisible();
   await expect(staticPage.getByRole('heading', { level: 1 })).toBeVisible();
-  await staticPage
-    .locator('.studio-hero')
-    .getByRole('link', { name: 'Build your first kit' })
-    .click();
+  await staticPage.locator('.hero').getByRole('link', { name: 'Get started' }).click();
   await expect(staticPage.locator('.prose')).toBeVisible();
-  await staticPage.goto(`${origin}/docs/installation/`);
+  await staticPage.goto(`${origin}/docs/installation`);
   await expect(staticPage.locator('.code-example pre').first()).toBeVisible();
   expect(await staticPage.locator('.code-example pre').first().textContent()).toContain(
     'brew install doguyilmaz/tap/rigshelf',
   );
   await expect(staticPage.locator('.copy-code').first()).toBeHidden();
-  await staticPage.setViewportSize({ width: 1920, height: 1440 });
-  await staticPage.goto(`${origin}/#harnesses`);
-  await checkHarnessFrame(staticPage);
+  await staticPage.getByText('Browse guides', { exact: true }).click();
+  await staticPage
+    .locator('.docs-mobile-tools')
+    .getByRole('link', { name: 'Library and kits' })
+    .click();
+  await expect(staticPage.locator('h1')).toHaveText('Library and kits');
   await offline.close();
-  const missing = await page.goto(`${origin}/no-such-page/`);
+  const missing = await page.goto(`${origin}/no-such-page`);
   expect(missing?.status()).toBe(404);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
   checks.push(
     'Primary content and documentation navigation work without JavaScript; missing routes use the branded 404.',
   );
   expect(errors).toEqual([]);
   expect(blocked).toEqual([]);
   const scripts = (await readdir(join(root, '_astro'))).filter((name) => name.endsWith('.js'));
-  const clientBytes = (
-    await Promise.all(scripts.map((name) => Bun.file(join(root, '_astro', name)).size))
-  ).reduce((sum, size) => sum + size, 0);
-  const graphicsGzipBytes = (
-    await Promise.all(
-      scripts.map(
-        async (name) =>
-          Bun.gzipSync(await Bun.file(join(root, '_astro', name)).arrayBuffer()).byteLength,
-      ),
-    )
-  ).reduce((sum, size) => sum + size, 0);
-  expect(graphicsGzipBytes).toBeLessThan(240 * 1024);
+  const clientBytes =
+    Bun.file(join(root, 'theme.js')).size +
+    (await Promise.all(scripts.map((name) => Bun.file(join(root, '_astro', name)).size))).reduce(
+      (sum, size) => sum + size,
+      0,
+    );
+  const clientGzipBytes =
+    Bun.gzipSync(await Bun.file(join(root, 'theme.js')).arrayBuffer()).byteLength +
+    (
+      await Promise.all(
+        scripts.map(
+          async (name) =>
+            Bun.gzipSync(await Bun.file(join(root, '_astro', name)).arrayBuffer()).byteLength,
+        ),
+      )
+    ).reduce((sum, size) => sum + size, 0);
+  expect(clientGzipBytes).toBeLessThan(20 * 1024);
   const report = {
     status: 'pass',
     pages: guides.length + 3,
     layoutCases,
     readabilityCases: 7,
     docsReadabilityCases,
-    selectionVariants: 70,
+
     internalTargets: targets.size,
     clientBytes,
-    graphicsGzipBytes,
-    reducedScripts,
+    clientGzipBytes,
+
     checks,
     errors,
     externalRequests: blocked,
@@ -504,7 +336,6 @@ try {
     .catch(() => undefined);
   throw error;
 } finally {
-  await graphicsBrowser?.close();
   await browser.close();
   await server.stop(true);
 }

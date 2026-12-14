@@ -1,6 +1,6 @@
 # Interface languages
 
-English is the default interface language. Turkish is available in Settings → Language and is remembered in the current browser. Switching language preserves the current editor and unsaved values. Open tabs observe preference changes. This preference is separate from portable project definitions and does not grant project-write permission.
+English is the default interface language. Turkish is available in Settings → Appearance → Language and is remembered in the current browser. Switching language preserves the current editor and unsaved values. Open tabs observe preference changes. This preference is separate from portable project definitions and does not grant project-write permission.
 
 The Turkish catalog loads only when requested; English messages remain their source strings. There is no translation service, remote request or new runtime dependency. Failed loading preserves the current interface and offers an error rather than changing to an incomplete language. Unknown third-party diagnostics fall back to their original text.
 
