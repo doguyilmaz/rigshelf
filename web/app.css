@@ -3118,6 +3118,18 @@ body {
     bottom: calc(72px + env(safe-area-inset-bottom));
   }
 }
+@media (max-width: 380px) {
+  .rs-nav:not(.rs-nav-secondary) .rs-nav-link span:not(.rs-nav-count) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    text-align: center;
+    font-size: 10.5px;
+    line-height: 1.15;
+  }
+}
 @media (max-width: 719px) {
   .rs-chat {
     height: calc(100dvh - 230px - env(safe-area-inset-bottom));
