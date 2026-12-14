@@ -310,8 +310,16 @@ export function Machines({
                         : project.repository}
                     </small>
                   </h3>
-                  <GroupBadges section={project} />
-                  <Differences section={project} />
+                  {project.notCompared ? (
+                    <p className="machine-muted">
+                      {t('Folder matched. Files were not compared because one side has no kit.')}
+                    </p>
+                  ) : (
+                    <>
+                      <GroupBadges section={project} />
+                      <Differences section={project} />
+                    </>
+                  )}
                 </section>
               ))}
               <NameLine

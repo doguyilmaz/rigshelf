@@ -69,14 +69,15 @@ export async function compareMachine(store: Store, raw: unknown, { run, home }: 
     remoteDoctor(alias, { run }),
   ]);
   const here = await machineDoctor();
+  const report = compareInventories(local, remote, installedAgents(there.harnesses));
   return {
     doctor: {
       here,
       there,
       sameVersion: here.rigshelf === there.rigshelf,
-      issues: doctorIssues(there),
+      issues: [...doctorIssues(there), ...(report.warning ? [report.warning] : [])],
     },
-    report: compareInventories(local, remote, installedAgents(there.harnesses)),
+    report,
   };
 }
 export type MachineComparison = Awaited<ReturnType<typeof compareMachine>>;
@@ -89,6 +90,7 @@ export async function syncMachine(store: Store, raw: unknown, { run, home }: Mac
   ]);
   const sync = await buildSyncRequest(store, await inventoryRoots(store), {
     onlyRepositories: serverRepositories(remote),
+    remoteLimited: remote.subfoldersLimited,
     remoteAgents: installedAgents(there.harnesses),
     home,
     ...scope,

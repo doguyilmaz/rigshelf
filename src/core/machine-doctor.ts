@@ -42,15 +42,15 @@ export function parseMachineDoctor(text: string): MachineDoctor {
 }
 
 /** Project paths that Codex trusts, read from `[projects."<path>"]` tables; values other than trust are not read. */
-async function codexTrusted(home: string): Promise<Set<string>> {
+async function codexTrusted(home: string): Promise<Map<string, boolean>> {
   const text = await readLocalBytes(join(home, '.codex/config.toml'), MAX_CODEX_CONFIG_BYTES)
     .then((bytes) => bytes.toString('utf8'))
     .catch(() => '');
-  const trusted = new Set<string>();
+  const trusted = new Map<string, boolean>();
   for (const match of text.matchAll(
-    /^\[projects\."((?:\\.|[^"\\])*)"\]\s*\n(?:[^[\n][^\n]*\n|\n)*?\s*trust_level\s*=\s*"trusted"/gm,
+    /^\[projects\."((?:\\.|[^"\\])*)"\]\s*\n(?:[^[\n][^\n]*\n|\n)*?\s*trust_level\s*=\s*"(trusted|untrusted)"/gm,
   ))
-    trusted.add(match[1]!.replace(/\\(.)/g, '$1'));
+    trusted.set(match[1]!.replace(/\\(.)/g, '$1'), match[2] === 'trusted');
   return trusted;
 }
 
@@ -70,7 +70,12 @@ async function projectChecks(store: Store, roots: string[], home: string) {
     checks.push({
       name: project.name,
       missingEnv: [...names].filter((name) => !process.env[name]).sort(),
-      ...(kit.providers.includes('codex') ? { codexTrusted: trusted.has(project.path) } : {}),
+      ...(kit.providers.includes('codex')
+        ? {
+            codexTrusted:
+              trusted.get(project.path) ?? trusted.get(project.gitRoot ?? project.path) ?? false,
+          }
+        : {}),
     });
   }
   return checks;

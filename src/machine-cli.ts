@@ -92,6 +92,7 @@ function namesLine(label: string, names: string[]): string[] {
 export function formatSyncReport(report: SyncReport, here: string, there: string): string {
   const lines = [
     `${here} → ${there}`,
+    ...(report.warning ? [report.warning] : []),
     `Global  ${groupLine(report.global) || 'nothing found'}`,
     ...manual(report.global),
     ...(report.global.otherAgents
@@ -103,7 +104,9 @@ export function formatSyncReport(report: SyncReport, here: string, there: string
     lines.push(
       '',
       `${project.local}  (${where})`,
-      `  ${groupLine(project) || 'nothing found'}`,
+      project.notCompared
+        ? '  Folder matched. Files were not compared because one side has no kit.'
+        : `  ${groupLine(project) || 'nothing found'}`,
       ...manual(project),
     );
   }
@@ -215,6 +218,7 @@ export async function runMachineCommand(
     ]);
     const sync = await buildSyncRequest(store, await inventoryRoots(store, values.root), {
       onlyRepositories: serverRepositories(remote),
+      remoteLimited: remote.subfoldersLimited,
       remoteAgents: installedAgents(there.harnesses),
       localFiles: !values['skip-local-files'],
       memory: !values['skip-memory'],
@@ -223,7 +227,11 @@ export async function runMachineCommand(
     });
     if (!sync.request.projects.length && !sync.request.globalFiles?.length)
       return {
-        text: 'Nothing to sync: no project with a Rigshelf kit or untracked agent files, and no global guidance.\n',
+        text: [
+          'Nothing to sync.',
+          ...sync.skipped.map((item) => printable(`Skipped ${item.name}: ${item.reason}`)),
+          '',
+        ].join('\n'),
       };
     const prepared = await remotePrepare(alias, sync.request, {
       roots: values['remote-root'],
@@ -325,7 +333,11 @@ export async function openRemoteWorkbench(
     stdout: 'pipe',
     stderr: 'pipe',
   });
-  const stop = () => child.kill('SIGTERM');
+  let interrupted = false;
+  const stop = () => {
+    interrupted = true;
+    child.kill('SIGTERM');
+  };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
   let errors = '';
@@ -343,7 +355,7 @@ export async function openRemoteWorkbench(
   for (let part = await reader.read(); !part.done; part = await reader.read()) {
     output = (output + decoder.decode(part.value, { stream: true })).slice(-OUTPUT_TAIL);
     if (!ready && ownForwardFailed(errors, port)) {
-      stop();
+      child.kill('SIGTERM');
       break;
     }
     const url = !ready && remoteReadyUrl(output, port);
@@ -357,12 +369,22 @@ export async function openRemoteWorkbench(
   const code = await child.exited;
   process.off('SIGINT', stop);
   process.off('SIGTERM', stop);
+  await stderr;
+  if (interrupted) return 0;
   if (!ready) {
-    const detail = printable(`${output}\n${await stderr}`)
-      .trim()
-      .split('\n')
-      .filter(Boolean)
-      .at(-1);
+    const message = printable(`${output}\n${errors}`);
+    if (
+      code === 127 ||
+      /command not found|unknown command: rigshelf|not found: rigshelf/i.test(message)
+    )
+      throw new Error(
+        `Rigshelf is not on the SSH login PATH on ${alias}. Run rigshelf machine doctor ${alias}.`,
+      );
+    if (/Port \d+ is in use/.test(message))
+      throw new Error(
+        `Port ${remotePort ?? port} is in use on ${alias}. Choose another with --remote-port.`,
+      );
+    const detail = message.trim().split('\n').filter(Boolean).at(-1);
     throw new Error(`Could not open Rigshelf on ${alias}: ${detail || `ssh exited with ${code}`}`);
   }
   return code;

@@ -1,7 +1,15 @@
 import { afterEach, expect, test } from 'bun:test';
 import { chmod, mkdir, stat, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildSyncRequest, prepareSync, type SyncRequest } from '../src/core/machine-sync';
+import { compareInventories } from '../src/core/machine-compare';
+import { machineDoctor } from '../src/core/machine-doctor';
+import { buildMachineInventory, parseMachineInventory } from '../src/core/machine-inventory';
+import {
+  buildSyncRequest,
+  prepareSync,
+  type SyncRequest,
+  serverRepositories,
+} from '../src/core/machine-sync';
 import { claudeMemoryKey } from '../src/core/memory-locations';
 import type { Rule } from '../src/core/model';
 import { createPlan, executePlan } from '../src/core/planner';
@@ -74,6 +82,128 @@ test('a server receives the applied kit through its own reviewed plan', async ()
   expect(await Bun.file(join(serverProject, '.claude/skills/deploy-guide/SKILL.md')).text()).toBe(
     await Bun.file(join(laptop.project, '.claude/skills/deploy-guide/SKILL.md')).text(),
   );
+});
+
+test('a server kit with a custom guidance target requires direct review and leaves no pending plan', async () => {
+  const { laptop, server, serverRoot } = await machines();
+  await repository(laptop.project, 'https://example.invalid/team/repo');
+  const clone = join(serverRoot, 'repo');
+  await repository(clone, 'https://example.invalid/team/repo');
+  await Bun.write(join(clone, 'README.md'), 'Keep');
+  await symlink('README.md', join(clone, 'AGENTS.md'));
+  const { request } = await buildSyncRequest(laptop.store, [], {
+    home: laptop.home,
+    global: false,
+  });
+  request.projects.push({
+    repository: 'example.invalid/team/repo',
+    sourceProject: laptop.project,
+    kit: { providers: ['codex'], entryIds: [], requirements: '' },
+  });
+  const { projects } = await prepareSync(server, request, [serverRoot], { home: laptop.home });
+  expect(projects[0]?.error).toContain('server workbench');
+  expect(projects[0]?.planId).toBeUndefined();
+  expect(server.list('plan')).toHaveLength(0);
+  expect(await Bun.file(join(clone, 'README.md')).text()).toBe('Keep');
+});
+
+test('monorepo kits match existing folders in a renamed clone without confusing siblings or the root', async () => {
+  const { laptop, server, serverRoot } = await machines();
+  const clone = join(serverRoot, 'renamed');
+  await repository(laptop.project, 'git@github.com:owner/mono.git');
+  await repository(clone, 'https://github.com/owner/mono');
+  const skill = sampleSkill(laptop.store);
+  const paths = ['apps/one/web', 'apps/two/web', 'apps/missing', 'apps/linked', 'apps/nested'];
+  for (const path of paths) {
+    const projectPath = join(laptop.project, path);
+    await mkdir(projectPath, { recursive: true });
+    const plan = await createPlan(laptop.store, {
+      projectPath,
+      providers: ['codex'],
+      entryIds: [skill.id],
+      requirements: path,
+      includeRules: true,
+      allowReviewed: false,
+    });
+    await executePlan(laptop.store, plan.id, 'apply');
+  }
+  for (const path of paths.slice(0, 2)) await mkdir(join(clone, path), { recursive: true });
+  await symlink('one/web', join(clone, 'apps/linked'));
+  await repository(join(clone, 'apps/nested'), 'https://github.com/owner/other');
+  const home = join(laptop.root, 'server-home');
+  const remote = async () =>
+    parseMachineInventory(
+      JSON.stringify(await buildMachineInventory({ home, roots: [serverRoot] })),
+    );
+  const copied = join(laptop.project, 'apps/unreviewed');
+  const reviewed = join(laptop.project, paths[0]!, '.rigshelf/kit.json');
+  await Bun.write(join(copied, '.rigshelf/kit.json'), await Bun.file(reviewed).text());
+  await mkdir(join(clone, 'apps/unreviewed'), { recursive: true });
+  const before = await remote();
+  expect(JSON.stringify(before)).not.toContain('apps/one');
+  const localInventory = await buildMachineInventory({
+    home: laptop.home,
+    roots: [laptop.project],
+  });
+  const comparison = compareInventories(localInventory, before);
+  for (const report of [comparison, compareInventories(before, localInventory)]) {
+    const matched = report.projects.find((p) => p.repository?.endsWith('#apps/one/web'));
+    expect(matched?.notCompared).toBe(true);
+    expect(matched?.rows).toEqual([]);
+  }
+  expect(comparison.projects.find((row) => row.local?.endsWith('/apps/one/web'))?.remote).toBe(
+    'renamed/apps/one/web',
+  );
+  expect(
+    comparison.projects.find((row) => row.local?.endsWith('/apps/missing'))?.remote,
+  ).toBeNull();
+  const { request, skipped } = await buildSyncRequest(laptop.store, [laptop.project], {
+    home: laptop.home,
+    localFiles: false,
+    memory: false,
+    onlyRepositories: serverRepositories(before),
+  });
+  expect(skipped.some((item) => item.reason.includes('review and apply'))).toBe(true);
+  expect(request.projects.map((p) => p.repository)).toEqual([
+    'github.com/owner/mono#apps/one/web',
+    'github.com/owner/mono#apps/two/web',
+  ]);
+  expect(skipped.filter((p) => p.reason.includes('no matching'))).toHaveLength(3);
+  const prepared = await prepareSync(server, request, [serverRoot], { home });
+  expect(prepared.projects.map((p) => p.path)).toEqual(
+    paths.slice(0, 2).map((path) => join(clone, path)),
+  );
+  for (const project of prepared.projects) await executePlan(server, project.planId!, 'apply');
+  expect(await Bun.file(join(clone, '.rigshelf/kit.json')).exists()).toBe(false);
+  for (const path of paths.slice(0, 2))
+    expect((await Bun.file(join(clone, path, '.rigshelf/kit.json')).json()).requirements).toBe(
+      path,
+    );
+  const source = await buildMachineInventory({ home: laptop.home, roots: [laptop.project] });
+  const report = compareInventories(source, await remote());
+  expect(report.projects.filter((p) => p.matchedBy === 'repository').map((p) => p.remote)).toEqual([
+    'renamed',
+    'renamed/apps/unreviewed',
+    'renamed/apps/one/web',
+    'renamed/apps/two/web',
+  ]);
+  await Bun.write(
+    join(home, '.codex/config.toml'),
+    `[projects."${clone}"]\ntrust_level = "trusted"\n[projects."${join(clone, paths[1]!)}"]\ntrust_level = "untrusted"\n`,
+  );
+  const doctor = await machineDoctor({ store: server, roots: [serverRoot], home });
+  expect(doctor.projects?.map((item) => item.codexTrusted)).toEqual([true, false]);
+  const malicious = {
+    ...request,
+    projects: ['../elsewhere', 'apps/nested', 'apps/linked', '.git', 'apps/missing'].map(
+      (path) => ({ ...request.projects[0]!, repository: `github.com/owner/mono#${path}` }),
+    ),
+  };
+  const rejected = await prepareSync(server, malicious, [serverRoot], { home });
+  for (const item of rejected.projects) {
+    expect(item.planId).toBeUndefined();
+    expect(item.error).toContain('No clone');
+  }
 });
 
 test('projects without a kit or repository are skipped, and unmatched repositories are reported', async () => {
@@ -540,6 +670,13 @@ test('MCP approvals and Codex trust never travel, whatever the laptop sends', as
       { home: join(laptop.root, 'server-home') },
     );
   const encoded = (text: string) => Buffer.from(text).toString('base64');
+  const settings = {
+    root: '.claude' as const,
+    path: 'settings.json',
+    content: encoded('{}'),
+    executable: false,
+  };
+  await expect(bundle([settings, settings])).rejects.toThrow('only once');
   await expect(
     bundle([{ root: '.codex', path: 'config.toml', content: encoded('x'), executable: false }]),
   ).rejects.toThrow();

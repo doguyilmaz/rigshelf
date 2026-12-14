@@ -16,6 +16,7 @@ await Bun.write(
   join(data.project, '.git/config'),
   '[remote "origin"]\n\turl = git@github.com:owner/app.git\n',
 );
+await mkdir(join(data.project, 'apps/web'), { recursive: true });
 const guide = sampleSkill(data.store, 'guide');
 const kit = await createPlan(data.store, {
   projectPath: data.project,
@@ -56,6 +57,7 @@ const remote: MachineInventory = {
         },
       ],
     },
+    { name: 'app-checkout/apps/web', repository: 'github.com/owner/app#apps/web', items: [] },
     { name: 'server-tools', repository: 'github.com/owner/tools', items: [] },
   ],
 };
@@ -127,7 +129,12 @@ try {
       `Rigshelf ${VERSION} here and 0.0.9 on build-box. Install the same version on both machines.`,
     ),
   ).toBeVisible();
-  const project = page.locator('.machine-card').filter({ hasText: 'github.com/owner/app' });
+  await expect(
+    page.getByText('Folder matched. Files were not compared because one side has no kit.'),
+  ).toBeVisible();
+  const project = page
+    .locator('.machine-card')
+    .filter({ has: page.getByText('github.com/owner/app', { exact: true }) });
   await expect(project).toContainText('Skills: 1 missing there');
   await expect(project).toContainText('Memory: 1 missing here');
   await expect(page.getByText('Only on build-box (1): server-tools')).toBeVisible();
@@ -171,14 +178,8 @@ try {
   await expect(page.getByText('Applied on build-box')).toBeVisible();
   const applied = requests
     .filter((value) => value.command.includes('rigshelf apply'))
-    .map((value) => value.command);
-  expect(applied).toEqual([
-    `exec "$SHELL" -lc 'rigshelf apply ${planId}'`,
-    `exec "$SHELL" -lc 'rigshelf apply ${localPlanId}'`,
-    `exec "$SHELL" -lc 'rigshelf apply ${memoryPlanId}'`,
-    `exec "$SHELL" -lc 'rigshelf apply ${guidancePlanId}'`,
-    `exec "$SHELL" -lc 'rigshelf apply ${memoryPlanId}'`,
-  ]);
+    .map((value) => value.command.match(/'rigshelf apply ([a-f0-9-]+)'$/)?.[1]);
+  expect(applied).toEqual([planId, localPlanId, memoryPlanId, guidancePlanId, memoryPlanId]);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(project).toContainText('Skills: 1 missing there');
