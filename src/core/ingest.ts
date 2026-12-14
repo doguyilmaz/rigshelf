@@ -1,7 +1,8 @@
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { ignoredDirectories, inferTags, readText } from './detect';
+import { inferTags, readText } from './detect';
+import { skillFolderSkips } from './inventory-paths';
 import { readLocalBytes } from './local-files';
 import {
   type Entry,
@@ -97,7 +98,7 @@ export async function packDirectory(
     if (depth > 12) throw new Error('Skill directory exceeds depth limit');
     const entries = await readdir(current, { withFileTypes: true });
     for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
-      if (ignoredDirectories.has(entry.name) || entry.name === '.DS_Store') continue;
+      if (skillFolderSkips.has(entry.name)) continue;
       const path = join(current, entry.name);
       const filePath = safeRelative(relative(root, path).split('\\').join('/'));
       if (sensitiveResource(filePath)) {

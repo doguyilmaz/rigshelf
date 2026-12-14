@@ -31,6 +31,22 @@ export const ignoredDirectories = new Set([
   'transcripts',
 ]);
 
+/** What the skills CLI leaves out when it installs or hashes a Skill folder. */
+export const skillsCliSkippedFiles = new Set(['metadata.json']);
+export const skillsCliSkippedFolders = new Set(['.git', '__pycache__', '__pypackages__']);
+
+const skillContentFolders = new Set(['build', 'dist', 'vendor', 'target', 'coverage']);
+
+/**
+ * Names left out of a Skill folder snapshot: dependency, cache and private folders, but not build
+ * output, which a Skill may run. Local scans and upstream imports share it so their hashes agree.
+ */
+export const skillFolderSkips = new Set([
+  ...[...ignoredDirectories].filter((name) => !skillContentFolders.has(name)),
+  ...skillsCliSkippedFolders,
+  '.DS_Store',
+]);
+
 export const skillPaths: [string, string][] = [
   ['.agents/skills', 'agents'],
   ['.claude/skills', 'claude'],

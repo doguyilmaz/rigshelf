@@ -414,11 +414,7 @@ test('upstream snapshots leave out what the skills CLI skips, so its installs re
   await Bun.write(join(installed, 'scripts/run.py'), script);
   await Bun.write(join(installed, 'scripts/__pycache__/run.pyc'), 'x');
   await Bun.write(join(installed, 'dist/out.js'), built);
-  const packed = await packDirectory(installed);
-  const lean = packed.files.filter((file) => !file.path.startsWith('dist/'));
-  expect(snapshotDigest(lean)).toBe(
-    snapshotDigest(store.files(imported.id).filter((file) => !file.path.startsWith('dist/'))),
-  );
+  expect(snapshotDigest((await packDirectory(installed)).files)).toBe(imported.digest);
 
   const refresh = async () =>
     (await refreshSourceSkills(store, source.id, ['skills/lean/SKILL.md'])).results[0]!;

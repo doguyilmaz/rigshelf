@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readBounded } from './bounded-read';
 import { publicArchive, publicHead, type RepositoryFile as TreeFile } from './github-archive';
 import { saveSkill, sensitiveResource } from './ingest';
+import { skillFolderSkips, skillsCliSkippedFiles } from './inventory-paths';
 import type { Entry, Finding, PackedFile, Source } from './model';
 import { MAX_BUNDLE_BYTES, MAX_FILES } from './model';
 import { hash, now, safeRelative, scanText } from './safety';
@@ -368,20 +369,14 @@ async function importSkillFromTree(
   return entry;
 }
 
-const installerSkippedFiles = new Set(['metadata.json', '.DS_Store']);
-const installerSkippedFolders = new Set(['.git', '__pycache__', '__pypackages__']);
-
 /**
- * Paths the skills CLI leaves out when it installs a Skill, so a copy it installed matches the
- * snapshot. Build output such as `dist/` stays: Skills may run it.
+ * Paths a local copy never holds: what local scans skip, plus `metadata.json`, which the skills
+ * CLI leaves out on install.
  */
 export function installerSkips(relativePath: string): boolean {
   const parts = relativePath.split('/').filter(Boolean);
-  return parts.some((part, index) =>
-    index === parts.length - 1
-      ? installerSkippedFiles.has(part)
-      : installerSkippedFolders.has(part),
-  );
+  const name = parts.at(-1) ?? '';
+  return skillsCliSkippedFiles.has(name) || parts.some((part) => skillFolderSkips.has(part));
 }
 
 /** Git's blob id, so archive downloads and API trees describe a folder identically. */

@@ -1,14 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { join, sep } from 'node:path';
+import { skillsCliSkippedFiles, skillsCliSkippedFolders } from '../core/inventory-paths';
 
 /**
  * Keeps a project's `skills-lock.json` (written by `bunx skills add`) in step with Skills that
  * Rigshelf updated, so `skills check` and `skills update` don't report them as modified.
  * The hash mirrors the skills CLI's `computeSkillFolderHash` (skills@1.9.1).
  */
-const EXCLUDED_FILES = new Set(['metadata.json']);
-const EXCLUDED_DIRECTORIES = new Set(['.git', '__pycache__', '__pypackages__']);
 const MAX_LOCK_BYTES = 1024 * 1024;
 
 async function collect(
@@ -22,15 +21,15 @@ async function collect(
   if (ancestors.has(real)) return;
   const branch = new Set(ancestors).add(real);
   for (const entry of await readdir(directory, { withFileTypes: true })) {
-    if (EXCLUDED_FILES.has(entry.name)) continue;
+    if (skillsCliSkippedFiles.has(entry.name)) continue;
     const full = join(directory, entry.name);
     let isDirectory = entry.isDirectory();
-    if (isDirectory && EXCLUDED_DIRECTORIES.has(entry.name)) continue;
+    if (isDirectory && skillsCliSkippedFolders.has(entry.name)) continue;
     if (entry.isSymbolicLink()) {
       const target = await realpath(full).catch(() => null);
       if (!target || (target !== root && !target.startsWith(root + sep))) continue;
       isDirectory = (await stat(target)).isDirectory();
-      if (isDirectory && EXCLUDED_DIRECTORIES.has(entry.name)) continue;
+      if (isDirectory && skillsCliSkippedFolders.has(entry.name)) continue;
     } else if (!isDirectory && !entry.isFile()) continue;
     if (isDirectory) await collect(full, `${prefix}${entry.name}/`, root, branch, files);
     else files.push({ path: `${prefix}${entry.name}`, content: await readFile(full) });
