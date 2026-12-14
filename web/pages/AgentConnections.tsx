@@ -23,10 +23,12 @@ export function AgentConnections(): ReactNode {
   });
   const connect = useMutation({
     mutationFn: (agent: string) => call('POST /api/v2/integrations', { agent }),
-    onSuccess: (status) =>
+    onSuccess: async (status) => {
+      await queryClient.cancelQueries({ queryKey: ['integrations'] });
       queryClient.setQueryData<readonly AgentIntegration[]>(['integrations'], (current) =>
         current?.map((item) => (item.agent === status.agent ? status : item)),
-      ),
+      );
+    },
   });
   if (agents.isPending) return <Spinner />;
   if (agents.isError)
