@@ -7,6 +7,7 @@ import {
   sshHostAliases,
   syncMachine,
 } from '../src/core/machine-routes';
+import { VERSION } from '../src/version';
 import { fixture } from './helpers';
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -31,7 +32,7 @@ test('machine routes compare, prepare and apply through the injected runner', as
   const data = await fixture();
   cleanups.push(data.cleanup);
   data.store.put('settings', { id: 'main', ...data.store.settings(), roots: [data.project] });
-  const remote: MachineInventory = { version: 1, rigshelf: '0.1.0', global: [], projects: [] };
+  const remote: MachineInventory = { version: 1, rigshelf: VERSION, global: [], projects: [] };
   const calls: string[] = [];
   const machineRunner = async (args: string[], input?: string) => {
     const command = args.at(-1)!;
@@ -40,7 +41,7 @@ test('machine routes compare, prepare and apply through the injected runner', as
       return {
         code: 0,
         stdout: JSON.stringify({
-          here: { rigshelf: '0.1.0', platform: 'linux-x64', harnesses: { claude: true } },
+          here: { rigshelf: VERSION, platform: 'linux-x64', harnesses: { claude: true } },
         }),
         stderr: '',
       };

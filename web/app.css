@@ -2749,7 +2749,6 @@ body {
   }
 }
 
-/* ui-ux-pro-max checklist: pointer cursor everywhere clickable, 44px targets on touch screens. */
 .rs-shell [role="radio"],
 .rs-shell label:has(> input[type="checkbox"]),
 .rs-shell label:has(> input[type="radio"]) {

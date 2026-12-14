@@ -25,6 +25,7 @@ import {
 } from '../src/core/self-update';
 import { checkVersion, newer, updateReminder } from '../src/core/version-check';
 import { runInit, runUpdate } from '../src/guide-cli';
+import { VERSION } from '../src/version';
 import { fixture } from './helpers';
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -51,6 +52,29 @@ const tar = (argv: string[]) => Bun.spawn(argv, { env: { ...process.env, COPYFIL
 
 const release = (tag: string) =>
   (async () => Response.json({ tag_name: tag })) as unknown as typeof fetch;
+
+test('both marketplaces distribute the CLI release with its Skill, MCP and hook', async () => {
+  const manifest = await Bun.file('plugin/plugin.json').json();
+  const claudeMarket = await Bun.file('.claude-plugin/marketplace.json').json();
+  const codexMarket = await Bun.file('.agents/plugins/marketplace.json').json();
+  expect(manifest.version).toBe(VERSION);
+  expect(claudeMarket.plugins).toContainEqual(
+    expect.objectContaining({
+      name: manifest.name,
+      source: './plugin',
+      version: VERSION,
+    }),
+  );
+  expect(codexMarket.plugins).toContainEqual(
+    expect.objectContaining({
+      name: manifest.name,
+      source: { source: 'local', path: './plugin' },
+    }),
+  );
+  for (const file of ['skills/rigshelf/SKILL.md', '.mcp.json', 'hooks/hooks.json']) {
+    expect(await Bun.file(join('plugin', file)).exists()).toBe(true);
+  }
+});
 
 test('compares release versions numerically', () => {
   expect(newer('0.10.0', '0.9.9')).toBe(true);
