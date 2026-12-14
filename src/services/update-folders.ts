@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { Effect } from 'effect';
 import { pluginPackageSource } from '../core/plugin-files';
 import { groupState, type InstallStatus, type UpdateGroup } from './update-status';
@@ -13,6 +15,16 @@ export interface UpdateFolder {
   copies: ObservedInstall[];
   conflicting: boolean;
   managed: boolean;
+}
+
+/** `<project>/<agent folder>/skills/<name>` written by `rulesync generate` from `.rulesync/skills/<name>`. */
+function generatedByRulesync(path: string): boolean {
+  const project = dirname(dirname(dirname(path)));
+  return (
+    basename(dirname(path)) === 'skills' &&
+    basename(dirname(dirname(path))) !== '.rulesync' &&
+    existsSync(join(project, '.rulesync', 'skills', basename(path), 'SKILL.md'))
+  );
 }
 
 /** Client paths are observations. Only a resolved directory identifies one write target. */
@@ -36,7 +48,8 @@ export const resolveUpdateFolders = Effect.fnUntraced(function* (copies: Observe
       managed:
         copy.group.kind === 'skill' &&
         (Boolean(pluginPackageSource(path)) ||
-          /\/(?:builtin|bundled)\//.test(path.replaceAll('\\', '/'))),
+          /\/(?:builtin|bundled)\//.test(path.replaceAll('\\', '/')) ||
+          generatedByRulesync(path)),
     };
     const first = folder.copies[0];
     if (

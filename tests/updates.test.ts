@@ -426,3 +426,23 @@ test('the auto policy leaves a copy alone when the newer snapshot only drops fil
   expect(await readFile(join(outdatedPath, 'SKILL.md'), 'utf8')).toBe(skill('3'));
   expect(await readFile(join(kept, 'metadata.json'), 'utf8')).toBe('{}');
 });
+
+test('rulesync-generated Skill folders are left to rulesync, also by the auto policy', async () => {
+  const { data, runtime, outdatedPath } = await setup();
+  await mkdir(join(data.project, '.rulesync', 'skills', 'demo-a'), { recursive: true });
+  await writeFile(join(data.project, '.rulesync', 'skills', 'demo-a', 'SKILL.md'), skill('1'));
+  await runtime.runPromise(
+    Updates.use((updates) => updates.setPolicy({ mode: 'auto', checkEveryHours: 0 })),
+  );
+  const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(async () => new Response('', { status: 404 }), { preconnect: fetch.preconnect }),
+  );
+  const result = await runtime
+    .runPromise(Updates.use((updates) => updates.check([])))
+    .finally(() => fetchSpy.mockRestore());
+  expect(result.applyFailed ?? []).toEqual([]);
+  expect(result.appliedReceipt).toBeUndefined();
+  expect(await readFile(join(outdatedPath, 'SKILL.md'), 'utf8')).toBe(skill('1'));
+  const manual = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
+  expect(manual.failed?.[0]?.error).toContain('rulesync');
+});

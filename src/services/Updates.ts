@@ -206,7 +206,7 @@ export class Updates extends Context.Service<
             if (visited.has(folder.path)) continue;
             visited.add(folder.path);
             if (folder.managed) {
-              skip('This folder is managed by its client or Plugin.');
+              skip('This folder is managed by its client, a Plugin or rulesync.');
               continue;
             }
             if (folder.conflicting) {
@@ -454,17 +454,22 @@ export class Updates extends Context.Service<
           { concurrency: 3, discard: true },
         );
         const current = policy();
-        const auto = groups()
+        const candidates = groups()
           .filter((group) => group.kind === 'skill')
           .filter((group) => current.mode === 'auto' || current.autoKeys.includes(group.key))
           .flatMap((group) =>
-            group.installs.filter(
-              (install) =>
-                install.state === 'update' &&
-                !(group.latestId && onlyInstallerSkipsDropped(install.entryId, group.latestId)),
-            ),
-          )
-          .map((install) => install.path);
+            group.installs
+              .filter(
+                (install) =>
+                  install.state === 'update' &&
+                  !(group.latestId && onlyInstallerSkipsDropped(install.entryId, group.latestId)),
+              )
+              .map((install) => ({ group, install })),
+          );
+        const candidateFolders = yield* resolveUpdateFolders(candidates);
+        const auto = candidates
+          .filter(({ install }) => !candidateFolders.get(install.path)?.managed)
+          .map(({ install }) => install.path);
         if (auto.length) {
           const outcome = yield* Effect.exit(apply(auto));
           if (Exit.isFailure(outcome)) {
