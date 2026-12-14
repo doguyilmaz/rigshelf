@@ -111,6 +111,7 @@ try {
   let detail = page.getByRole('dialog', { name: original.name, exact: true });
   await expect(detail.getByLabel('Version', { exact: true })).toBeVisible();
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await page.getByLabel('Search library', { exact: true }).fill('my-custom-guide');
   await expect(
     page.getByRole('region', { name: 'Items from Custom skills', exact: true }),
@@ -138,6 +139,7 @@ try {
   detail = page.getByRole('dialog', { name: source.name, exact: true });
   await expect(detail.getByRole('button', { name: 'Edit source', exact: true })).toBeVisible();
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await collection.getByRole('button', { name: `Open ${original.name}`, exact: true }).click();
   detail = page.getByRole('dialog', { name: original.name, exact: true });
   await detail.getByRole('button', { name: 'Details', exact: true }).click();
@@ -147,6 +149,7 @@ try {
   await detail.getByRole('button', { name: 'Save tags and source', exact: true }).click();
   await expect.poll(() => data.store.entry(revision.id)?.sourceId).toBe('custom');
   await detail.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(
     page.getByRole('region', { name: 'Items from Custom skills', exact: true }),
   ).toBeVisible();
@@ -155,7 +158,9 @@ try {
   checks.push(
     'Flat/grouped preferences survive reload, source details remain reachable and manual relationship changes regroup the item without altering its content or older Snapshot.',
   );
-  await page.getByLabel('Search library', { exact: true }).fill('');
+  await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+  await expect(page.getByLabel('Search library', { exact: true })).toHaveValue('');
+  await expect(page.locator('.library-source-group')).toHaveCount(12);
   for (const width of [1440, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 850 });
     await assertSurfaceFits(page, `source groups at ${width}`);
