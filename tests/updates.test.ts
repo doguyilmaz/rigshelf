@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, expect, spyOn, test } from 'bun:test';
 import { mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Layer, ManagedRuntime } from 'effect';
@@ -376,7 +376,53 @@ test('the auto policy reports its receipt and the copies it could not update', a
     Updates.use((updates) => updates.setPolicy({ mode: 'auto', checkEveryHours: 0 })),
   );
   await writeFile(join(outdatedPath, 'SKILL.md'), 'new local draft');
-  const blocked = await runtime.runPromise(Updates.use((updates) => updates.check([])));
+  const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(async () => new Response('', { status: 404 }), { preconnect: fetch.preconnect }),
+  );
+  const blocked = await runtime
+    .runPromise(Updates.use((updates) => updates.check([])))
+    .finally(() => fetchSpy.mockRestore());
   expect(blocked.applyFailed?.[0]?.path).toBe(outdatedPath);
   expect(blocked.appliedReceipt).toBeUndefined();
+});
+
+test('the auto policy leaves a copy alone when the newer snapshot only drops files the skills CLI skips', async () => {
+  const { data, runtime, outdatedPath } = await setup();
+  const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(async () => new Response('', { status: 404 }), { preconnect: fetch.preconnect }),
+  );
+  const upstream = data.store.sources().find((source) => source.id === 'demo-upstream')!;
+  const metadata = {
+    path: 'metadata.json',
+    content: Buffer.from('{}').toString('base64'),
+    executable: false,
+  };
+  const withMetadata = saveSkill(data.store, skill('3'), [...packed('3'), metadata], upstream, {
+    upstreamPath: 'skills/demo',
+  });
+  const lean = saveSkill(data.store, skill('3'), packed('3'), upstream, {
+    upstreamPath: 'skills/demo',
+  });
+  setUpdatedAt(data.store, withMetadata.id, '2026-03-01T00:00:00.000Z');
+  setUpdatedAt(data.store, lean.id, '2026-04-01T00:00:00.000Z');
+  const kept = join(data.project, '.claude', 'skills', 'demo-c');
+  await mkdir(kept, { recursive: true });
+  await writeFile(join(kept, 'SKILL.md'), skill('3'));
+  await writeFile(join(kept, 'metadata.json'), '{}');
+  data.store.installation({
+    entryId: withMetadata.id,
+    projectId: 'app',
+    provider: 'claude',
+    path: kept,
+    scope: 'project',
+    lastSeen: new Date().toISOString(),
+  });
+  await runtime.runPromise(
+    Updates.use((updates) => updates.setPolicy({ mode: 'auto', checkEveryHours: 0 })),
+  );
+  const result = await runtime.runPromise(Updates.use((updates) => updates.check([])));
+  fetchSpy.mockRestore();
+  expect(result.appliedReceipt).toBeDefined();
+  expect(await readFile(join(outdatedPath, 'SKILL.md'), 'utf8')).toBe(skill('3'));
+  expect(await readFile(join(kept, 'metadata.json'), 'utf8')).toBe('{}');
 });

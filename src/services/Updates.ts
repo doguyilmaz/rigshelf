@@ -30,6 +30,7 @@ import { assertWritePath, hash, inside, now, safeRelative } from '../core/safety
 import { updatedFolderCount } from '../core/update-receipt';
 import {
   githubRepository,
+  installerSkips,
   refreshSourceSkills,
   type SkillRefresh,
   setGithubToken,
@@ -163,6 +164,15 @@ export class Updates extends Context.Service<
           throw new Error('The project lock changed during the update.');
         await writeAtomic(path, Buffer.from(next), false);
         return { path, text, afterHash: hash(next) };
+      };
+      /** True when the latest snapshot only leaves out files the skills CLI skips; review, not auto. */
+      const onlyInstallerSkipsDropped = (installedId: string, latestId: string) => {
+        const before = store.files(installedId);
+        const kept = before.filter((file) => !installerSkips(file.path));
+        return (
+          kept.length < before.length &&
+          snapshotDigest(kept) === snapshotDigest(store.files(latestId))
+        );
       };
       const apply = Effect.fn('Updates.apply')(
         function* (paths: string[], options: ApplyOptions = {}) {
@@ -447,7 +457,13 @@ export class Updates extends Context.Service<
         const auto = groups()
           .filter((group) => group.kind === 'skill')
           .filter((group) => current.mode === 'auto' || current.autoKeys.includes(group.key))
-          .flatMap((group) => group.installs.filter((install) => install.state === 'update'))
+          .flatMap((group) =>
+            group.installs.filter(
+              (install) =>
+                install.state === 'update' &&
+                !(group.latestId && onlyInstallerSkipsDropped(install.entryId, group.latestId)),
+            ),
+          )
           .map((install) => install.path);
         if (auto.length) {
           const outcome = yield* Effect.exit(apply(auto));
