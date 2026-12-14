@@ -355,6 +355,7 @@ test('upstream snapshots leave out files an installed copy never holds, so a ski
             size: 1,
           },
           { path: 'skills/lean/.DS_Store', type: 'blob', mode: '100644', size: 1 },
+          { path: 'skills/lean/dist/out.js', type: 'blob', mode: '100644', size: 1 },
         ],
       });
     if (url.hostname === 'raw.githubusercontent.com' && url.pathname.endsWith('/SKILL.md'))
