@@ -1,8 +1,10 @@
-import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { Effect } from 'effect';
 import { pluginPackageSource } from '../core/plugin-files';
+import { inside } from '../core/safety';
 import { groupState, type InstallStatus, type UpdateGroup } from './update-status';
 
 export interface ObservedInstall {
@@ -17,14 +19,32 @@ export interface UpdateFolder {
   managed: boolean;
 }
 
-/** `<project>/<agent folder>/skills/<name>` written by `rulesync generate` from `.rulesync/skills/<name>`. */
-function generatedByRulesync(path: string): boolean {
-  const project = dirname(dirname(dirname(path)));
-  return (
-    basename(dirname(path)) === 'skills' &&
-    basename(dirname(dirname(path))) !== '.rulesync' &&
-    existsSync(join(project, '.rulesync', 'skills', basename(path), 'SKILL.md'))
-  );
+const instructions = (path: string) => {
+  try {
+    return readFileSync(path, 'utf8')
+      .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
+      .trim();
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * A `.rulesync/skills/<name>` source folder, or a copy `rulesync generate` wrote from one: the copy
+ * sits in `<root>/<agent folder>/skills/<name>` (or anywhere under the home folder for global
+ * output) and carries the source's instructions unchanged.
+ */
+function rulesyncOwned(path: string): boolean {
+  const name = basename(path);
+  if (basename(dirname(path)) !== 'skills') return false;
+  if (basename(dirname(dirname(path))) === '.rulesync') return true;
+  const roots = new Set([dirname(dirname(dirname(path)))]);
+  if (inside(homedir(), path)) roots.add(homedir());
+  const copy = instructions(join(path, 'SKILL.md'));
+  return [...roots].some((root) => {
+    const source = instructions(join(root, '.rulesync', 'skills', name, 'SKILL.md'));
+    return source !== undefined && source === copy;
+  });
 }
 
 /** Client paths are observations. Only a resolved directory identifies one write target. */
@@ -45,12 +65,16 @@ export const resolveUpdateFolders = Effect.fnUntraced(function* (copies: Observe
       path,
       copies: [],
       conflicting: !paths[i],
-      managed:
-        copy.group.kind === 'skill' &&
-        (Boolean(pluginPackageSource(path)) ||
-          /\/(?:builtin|bundled)\//.test(path.replaceAll('\\', '/')) ||
-          generatedByRulesync(path)),
+      managed: false,
     };
+    if (
+      copy.group.kind === 'skill' &&
+      (Boolean(pluginPackageSource(path)) ||
+        /\/(?:builtin|bundled)\//.test(path.replaceAll('\\', '/')) ||
+        rulesyncOwned(path) ||
+        rulesyncOwned(copy.install.path))
+    )
+      folder.managed = true;
     const first = folder.copies[0];
     if (
       first &&

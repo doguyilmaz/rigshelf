@@ -446,3 +446,24 @@ test('rulesync-generated Skill folders are left to rulesync, also by the auto po
   const manual = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
   expect(manual.failed?.[0]?.error).toContain('rulesync');
 });
+
+test('a same-name rulesync source with other instructions does not claim an installed Skill', async () => {
+  const { data, runtime, outdatedPath } = await setup();
+  await mkdir(join(data.project, '.rulesync', 'skills', 'demo-a'), { recursive: true });
+  await writeFile(join(data.project, '.rulesync', 'skills', 'demo-a', 'SKILL.md'), skill('other'));
+  const applied = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
+  expect(applied.failed ?? []).toEqual([]);
+  expect(await readFile(join(outdatedPath, 'SKILL.md'), 'utf8')).toBe(skill('2'));
+});
+
+test('a link into a rulesync source folder is never written through', async () => {
+  const { data, runtime, outdatedPath } = await setup();
+  const source = join(data.project, '.rulesync', 'skills', 'demo-a');
+  await mkdir(source, { recursive: true });
+  await writeFile(join(source, 'SKILL.md'), skill('1'));
+  await rm(outdatedPath, { recursive: true });
+  await symlink(source, outdatedPath);
+  const applied = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
+  expect(applied.failed?.[0]?.error).toContain('rulesync');
+  expect(await readFile(join(source, 'SKILL.md'), 'utf8')).toBe(skill('1'));
+});
