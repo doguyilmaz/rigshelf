@@ -180,7 +180,11 @@ function portableSkill(body: string, provider: string): string {
   return `---\n${stringifyYaml(metadata).trimEnd()}\n---\n${body.slice(match[0].length)}`;
 }
 
-export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan> {
+export async function createPlan(
+  store: Store,
+  raw: SetupRequest,
+  options: { remoteSync?: boolean } = {},
+): Promise<Plan> {
   const input = SetupSchema.parse(raw);
   const projectPath = await checkedProject(input.projectPath);
   const detected = await detectProject(projectPath, input.requirements);
@@ -232,7 +236,7 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
   const agentsTarget = input.includeRules
     ? await guidanceTarget(projectPath, 'AGENTS.md').catch((error) => {
         if (writesAgents) throw error;
-        warnings.push('Skipped the AGENTS.md import because its target could not be verified.');
+        warnings.push('Could not verify the AGENTS.md import. Existing imports are kept.');
         return undefined;
       })
     : undefined;
@@ -441,14 +445,24 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
         instructions !== spec.instructions &&
         !guidanceLinks.some((link) => link.source === spec.instructions)
       ) {
+        if (options.remoteSync && !['AGENTS.md', 'CLAUDE.md'].includes(instructions))
+          throw new Error(
+            `Review ${spec.instructions} → ${instructions} in the server workbench before applying project guidance.`,
+          );
         guidanceLinks.push({ source: spec.instructions, target: instructions });
         warnings.push(
           `Project guidance ${spec.instructions} links to ${instructions}. Review the target file before applying.`,
         );
       }
       const before = await readGuidance(projectPath, instructions);
-      const content =
-        instructions !== 'CLAUDE.md' || !agentsTarget || instructions === agentsTarget
+      const previousBlock = before?.split(START)[1]?.split(END)[0];
+      const keepImport =
+        !agentsTarget &&
+        instructions === 'CLAUDE.md' &&
+        previousBlock?.split(/\r?\n/).includes('@AGENTS.md');
+      const content = keepImport
+        ? `@AGENTS.md\n\n${rules}`
+        : instructions !== 'CLAUDE.md' || !agentsTarget || instructions === agentsTarget
           ? rules
           : writesAgents
             ? '@AGENTS.md'

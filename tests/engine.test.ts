@@ -442,10 +442,14 @@ describe('brownfield projects', () => {
     await Bun.write(target, 'Keep');
     await symlink(target, join(project, 'AGENTS.md'));
     const plan = await createPlan(store, request(project, [], { providers: ['claude'] }));
-    expect(plan.warnings.join(' ')).toContain('Skipped the AGENTS.md import');
+    expect(plan.warnings.join(' ')).toContain('Could not verify the AGENTS.md import');
     await executePlan(store, plan.id, 'apply');
     expect(await Bun.file(join(project, 'CLAUDE.md')).text()).not.toContain('@AGENTS.md');
     expect(await Bun.file(target).text()).toBe('Keep');
+    await Bun.write(join(project, 'CLAUDE.md'), managedBlock(null, '@AGENTS.md'));
+    const again = await createPlan(store, request(project, [], { providers: ['claude'] }));
+    await executePlan(store, again.id, 'apply');
+    expect(await Bun.file(join(project, 'CLAUDE.md')).text()).toContain('@AGENTS.md');
     await expect(createPlan(store, request(project, []))).rejects.toThrow('linked output');
   });
 
