@@ -694,17 +694,6 @@ textarea {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.workspace-heading > .inline-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: 13px;
-}
-.workspace-heading > .inline-button:hover {
-  color: var(--ink);
-}
 .workspace-path {
   display: flex;
   align-items: center;
@@ -1067,14 +1056,13 @@ textarea {
 }
 @media (max-width: 580px) {
   .workspace-heading {
+    flex-wrap: wrap;
     gap: 12px;
     align-items: flex-start;
   }
-  .workspace-heading > .inline-button {
-    max-width: 110px;
-    white-space: normal;
-    text-align: right;
-    font-size: 12.5px;
+  .rs-shell .workspace-project-identity.detection-result,
+  .experience-shell .workspace-project-identity.detection-result {
+    flex: 1 1 100%;
   }
   .experience-shell .workspace-project-identity h1 strong {
     font-size: 25px;
