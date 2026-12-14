@@ -1,6 +1,10 @@
 ---
 import Mark from './Mark.astro';
 import Icon from './Icon.astro';
+interface Props {
+  path: string;
+}
+const { path } = Astro.props;
 const links = [
   ['How it works', '/#how-it-works'],
   ['Agents', '/#agents'],
@@ -8,8 +12,8 @@ const links = [
   ['GitHub', 'https://github.com/doguyilmaz/rigshelf'],
 ] as const;
 function currentPage(href: string) {
-  if (href === Astro.url.pathname) return 'page';
-  if (href === '/docs' && Astro.url.pathname.startsWith('/docs/')) return 'location';
+  if (href === path) return 'page';
+  if (href === '/docs' && path.startsWith('/docs/')) return 'location';
 }
 const themes = [
   ['light', 'Light'],

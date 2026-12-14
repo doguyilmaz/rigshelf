@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readBounded } from './bounded-read';
 import { publicArchive, publicHead, type RepositoryFile as TreeFile } from './github-archive';
 import { saveSkill, sensitiveResource } from './ingest';
+import { skillFolderSkips, skillsCliSkippedFiles } from './inventory-paths';
 import type { Entry, Finding, PackedFile, Source } from './model';
 import { MAX_BUNDLE_BYTES, MAX_FILES } from './model';
 import { hash, now, safeRelative, scanText } from './safety';
@@ -284,7 +285,10 @@ async function importSkillFromTree(
   currentSource(store, tree.source);
   const root = path.slice(0, -'SKILL.md'.length);
   const candidates = tree.files.filter(
-    (file) => file.type === 'blob' && file.path.startsWith(root),
+    (file) =>
+      file.type === 'blob' &&
+      file.path.startsWith(root) &&
+      !installerSkips(file.path.slice(root.length)),
   );
   if (!candidates.some((file) => file.path === path))
     throw new Error('Selected skill does not exist in the repository.');
@@ -365,6 +369,16 @@ async function importSkillFromTree(
   return entry;
 }
 
+/**
+ * Paths a local copy never holds: what local scans skip, plus `metadata.json`, which the skills
+ * CLI leaves out on install.
+ */
+export function installerSkips(relativePath: string): boolean {
+  const parts = relativePath.split('/').filter(Boolean);
+  const name = parts.at(-1) ?? '';
+  return skillsCliSkippedFiles.has(name) || parts.some((part) => skillFolderSkips.has(part));
+}
+
 /** Git's blob id, so archive downloads and API trees describe a folder identically. */
 function gitBlobSha(data: Uint8Array): string {
   return createHash('sha1').update(`blob ${data.byteLength}\0`).update(data).digest('hex');
@@ -397,7 +411,12 @@ export async function refreshSourceSkills(
   for (const path of paths) {
     const root = path.slice(0, -'SKILL.md'.length);
     const files = tree.files
-      .filter((file) => file.type === 'blob' && file.path.startsWith(root))
+      .filter(
+        (file) =>
+          file.type === 'blob' &&
+          file.path.startsWith(root) &&
+          !installerSkips(file.path.slice(root.length)),
+      )
       .map((file) => {
         const blob =
           (file as TreeFile & { sha?: string }).sha ??

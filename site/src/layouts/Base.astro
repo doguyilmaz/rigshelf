@@ -9,9 +9,10 @@ interface Props {
   description: string;
 }
 const { title, description } = Astro.props;
-const canonical = Astro.site
-  ? new URL(Astro.url.pathname, Astro.site).href.replace(/\/$/, '')
-  : undefined;
+const path = Astro.url.pathname.replace(/(?:\/index)?\.html$/, '') || '/';
+const missing = path === '/404';
+const canonical =
+  Astro.site && !missing ? new URL(path, Astro.site).href.replace(/\/$/, '') : undefined;
 ---
 
 <!doctype html>
@@ -37,6 +38,8 @@ const canonical = Astro.site
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/instrument-sans.ttf" as="font" type="font/ttf" crossorigin />
     {canonical && <link rel="canonical" href={canonical} />}
+    {canonical && <meta property="og:url" content={canonical} />}
+    {missing && <meta name="robots" content="noindex" />}
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -54,7 +57,7 @@ const canonical = Astro.site
     <a class="skip-link" href="#main">
       Skip to content
     </a>
-    <Header />
+    <Header path={path} />
     <slot />
     <Footer />
     <Search />

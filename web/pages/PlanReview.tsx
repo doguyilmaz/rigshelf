@@ -21,6 +21,27 @@ const agentOf = (path: string) => {
   return root.startsWith('.') ? clientLabel(root.slice(1)) : root;
 };
 
+/** Project-root files that only one agent reads; `AGENTS.md` and the kit manifest stay shared. */
+const agentRootFiles: Record<string, string> = {
+  'CLAUDE.md': 'claude',
+  '.mcp.json': 'claude',
+  'GEMINI.md': 'gemini',
+  'opencode.json': 'opencode',
+};
+
+/** File counts per agent folder; files outside agent folders count as shared. */
+function agentTotals(changes: PlanView['changes']) {
+  const totals = new Map<string, number>();
+  for (const { path } of changes) {
+    const root = path.split('/')[0] ?? '';
+    const owner = agentRootFiles[path];
+    const agent = owner ? clientLabel(owner) : path.includes('/') ? agentOf(path) : root;
+    const label = agent === root || agent === root.slice(1) ? t('Shared files') : agent;
+    totals.set(label, (totals.get(label) ?? 0) + 1);
+  }
+  return [...totals].sort(([, left], [, right]) => right - left);
+}
+
 /** Files of one Skill across agent folders form one group; everything else stays a single row. */
 function groupChanges(changes: PlanView['changes']) {
   const groups: {
@@ -71,6 +92,7 @@ export function PlanReview({
   const [view, setView] = useState<'changes' | 'before' | 'after'>('changes');
   const change = plan.changes[file];
   const groups = groupChanges(plan.changes);
+  const totals = agentTotals(plan.changes);
   const entryFor = (skill?: string) =>
     state.entries.find(
       (entry) =>
@@ -158,6 +180,15 @@ export function PlanReview({
             },
           )}
         </p>
+      )}
+      {plan.status === 'planned' && totals.length > 1 && (
+        <ul className="plan-agent-totals" aria-label={t('Files per agent')}>
+          {totals.map(([agent, count]) => (
+            <li key={agent}>
+              {agent} <span>{countText(count, 'file')}</span>
+            </li>
+          ))}
+        </ul>
       )}
       <details className="plan-file-review" open={plan.status !== 'applied'}>
         <summary>{t('Inspect file changes')}</summary>

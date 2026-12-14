@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { constants } from 'node:fs';
 import { lstat, mkdir, open, realpath, rename, rmdir, unlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -12,6 +13,7 @@ import { planFile } from './plan-limits';
 import { projectMcpFile } from './project-config';
 import { preserveProjectInventory } from './project-inventory';
 import { adapter } from './providers';
+import { COPY_REMOVAL, verifyKeptGlobals } from './redundant-copies';
 import { assertWritePath, checkedProject, hash, inside, now, safeRelative, slug } from './safety';
 import type { Store } from './store';
 
@@ -32,7 +34,12 @@ async function verifyChanges(plan: Plan, direction: 'apply' | 'rollback'): Promi
         : change.after === null
           ? null
           : hash(Buffer.from(change.after, 'base64'));
-    if (actual !== expected)
+    const modeChanged =
+      direction === 'apply' &&
+      bytes &&
+      change.beforeMode !== undefined &&
+      ((await lstat(path)).mode & 0o777) !== change.beforeMode;
+    if (actual !== expected || modeChanged)
       throw new Error(
         `File changed since ${direction === 'apply' ? 'planning' : 'setup'}: ${change.path}. Create a new plan or resolve it manually.`,
       );
@@ -60,12 +67,10 @@ export async function writeChange(
   await assertWritePath(plan.projectPath, change.path);
   const temporary = `${target}.rigshelf-${randomUUID()}`;
   try {
-    const handle = await open(
-      temporary,
-      'wx',
-      direction === 'apply' ? change.afterMode || 0o600 : change.beforeMode || 0o600,
-    );
+    const mode = direction === 'apply' ? change.afterMode || 0o600 : change.beforeMode || 0o600;
+    const handle = await open(temporary, 'wx', mode);
     try {
+      await handle.chmod(mode);
       await handle.writeFile(Buffer.from(content, 'base64'));
       await handle.sync();
     } finally {
@@ -87,20 +92,75 @@ async function stillMissing(plan: Plan): Promise<string[]> {
   return missing;
 }
 
-export async function removeCreatedDirectories(plan: Plan): Promise<void> {
-  for (const path of plan.createdDirectories || []) {
-    const target = join(plan.projectPath, safeRelative(path));
-    const stats = await lstat(target).catch(() => null);
-    if (stats?.isDirectory()) await rmdir(target).catch(() => undefined);
+/** The project folder at `path` when it is a real folder reached without links; never outside the project. */
+async function ownDirectory(projectPath: string, path: string): Promise<string | undefined> {
+  try {
+    const target = join(projectPath, safeRelative(path));
+    if (!(await lstat(target)).isDirectory()) return undefined;
+    const [root, real] = await Promise.all([realpath(projectPath), realpath(target)]);
+    return real === join(root, path) ? target : undefined;
+  } catch {
+    return undefined;
   }
 }
 
-async function removeEmptiedDirectories(plan: Plan): Promise<void> {
-  for (const path of plan.removedDirectories || []) {
-    const target = join(plan.projectPath, safeRelative(path));
-    if ((await lstat(target).catch(() => null))?.isDirectory())
-      await rmdir(target).catch(() => undefined);
+export async function removeCreatedDirectories(plan: Plan): Promise<void> {
+  for (const path of plan.createdDirectories || []) {
+    const target = await ownDirectory(plan.projectPath, path);
+    if (target) await rmdir(target).catch(() => undefined);
   }
+}
+
+export async function removeEmptiedDirectories(plan: Plan): Promise<void> {
+  for (const folder of plan.removedDirectories || []) {
+    if (typeof folder !== 'object') continue;
+    const target = await ownDirectory(plan.projectPath, folder.path);
+    if (target) await rmdir(target).catch(() => undefined);
+  }
+}
+
+/** Removes the given folders, deepest first, when they are still empty folders inside the project. */
+export async function removeDirectories(projectPath: string, paths: string[]): Promise<void> {
+  for (const path of [...paths].reverse()) {
+    const target = await ownDirectory(projectPath, path);
+    if (target) await rmdir(target).catch(() => undefined);
+  }
+}
+
+/**
+ * Recreates missing folders of removed copies, parents first; folders that exist stay as they are.
+ * Returns the folders it created.
+ */
+export async function restoreRemovedDirectories(
+  plan: Plan,
+  onCreated: (path: string) => void = () => undefined,
+): Promise<string[]> {
+  const created: string[] = [];
+  for (const folder of [...(plan.removedDirectories || [])].reverse()) {
+    if (typeof folder !== 'object') continue;
+    const target = join(plan.projectPath, safeRelative(folder.path));
+    const existing = await lstat(target).catch(() => null);
+    if (existing && !(await ownDirectory(plan.projectPath, folder.path)))
+      throw new Error(`Cannot restore ${folder.path}: a file or link is in its place.`);
+    if (existing) continue;
+    const parent = dirname(folder.path);
+    if (parent !== '.' && !(await ownDirectory(plan.projectPath, parent)))
+      throw new Error(`Cannot restore ${folder.path}: its parent folder is missing or linked.`);
+    await mkdir(target, { mode: folder.mode });
+    created.push(folder.path);
+    onCreated(folder.path);
+    if (process.platform === 'win32') continue;
+    const handle = await open(
+      target,
+      constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+    );
+    try {
+      await handle.chmod(folder.mode);
+    } finally {
+      await handle.close();
+    }
+  }
+  return created;
 }
 
 interface Journal {
@@ -111,6 +171,8 @@ interface Journal {
   startedAt: string;
   completedAt?: string;
   errors?: string[];
+  /** Folders a rollback recreated, so an interrupted rollback removes only those. */
+  restoredDirectories?: string[];
 }
 
 async function applyChanges(
@@ -136,7 +198,9 @@ async function applyChanges(
         failures.push(change.path);
       }
     }
-    if (journal.direction === 'apply' && !failures.length) await removeCreatedDirectories(plan);
+    if (!failures.length)
+      if (journal.direction === 'apply') await removeCreatedDirectories(plan);
+      else await removeDirectories(plan.projectPath, journal.restoredDirectories ?? []);
     store.put('journal', {
       ...journal,
       state: failures.length ? 'needs-recovery' : 'reverted',
@@ -194,6 +258,11 @@ export async function executePlan(
     await guard?.();
     await verifyChanges(plan, direction);
     if (direction === 'apply') {
+      if (plan.changes.some((change) => change.reason === COPY_REMOVAL) && !plan.keptGlobals)
+        throw new Error('This plan was made by an older Rigshelf. Create a new plan.');
+      await verifyKeptGlobals(plan.keptGlobals ?? [], plan.projectPath);
+    }
+    if (direction === 'apply') {
       plan.createdDirectories = await stillMissing(plan);
       const projectId = `project-${hash(plan.projectPath).slice(0, 20)}`;
       plan.installationsBefore = store
@@ -209,6 +278,20 @@ export async function executePlan(
       startedAt: now(),
     };
     store.put('journal', journal);
+    if (direction === 'rollback') {
+      const restored: string[] = [];
+      journal.restoredDirectories = restored;
+      try {
+        await restoreRemovedDirectories(plan, (path) => {
+          restored.push(path);
+          store.put('journal', journal);
+        });
+      } catch (error) {
+        await removeDirectories(plan.projectPath, restored);
+        store.put('journal', { ...journal, state: 'reverted', errors: [String(error)] });
+        throw error;
+      }
+    }
     await applyChanges(store, plan, journal, guard);
     if (direction === 'rollback') await removeCreatedDirectories(plan);
     else await removeEmptiedDirectories(plan);

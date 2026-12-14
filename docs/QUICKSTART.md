@@ -1,12 +1,12 @@
 # Get started
 
-Run `rigshelf ui` after [installation](DISTRIBUTION.md), or try the workbench with Bun in one command.
+Run `rigshelf` after [installation](DISTRIBUTION.md) to open the workbench in your browser. To try it without installing, run this command with [Bun](https://bun.sh) 1.4.4 or newer.
 
 ```sh
-bunx @doguyilmaz/rigshelf ui
+bunx @doguyilmaz/rigshelf
 ```
 
-Open the private link printed in your terminal. Keep the process running while you work. You can use the Library without an account or a model.
+If the browser does not open, use the private link in your terminal. Leave the process running while you work. You can use the Library without an account or a model.
 
 ## Find what you already use
 

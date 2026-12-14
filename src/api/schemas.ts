@@ -101,6 +101,24 @@ export const Shelf = Schema.Struct({
 });
 export type Shelf = typeof Shelf.Type;
 
+/** The running version; `latest` and its update command only when a newer release exists. */
+export const Release = Schema.Struct({
+  version: Schema.String,
+  latest: Schema.optional(Schema.String),
+  command: Schema.optional(Schema.String),
+});
+
+/** An agent CLI and whether it has Rigshelf; `manual` agents are connected by hand. */
+export const AgentIntegration = Schema.Struct({
+  agent: Schema.String,
+  label: Schema.String,
+  provides: Schema.String,
+  state: Schema.Literals(['connected', 'incomplete', 'missing', 'unknown', 'no-cli', 'manual']),
+  managed: Schema.Boolean,
+  command: Schema.String,
+});
+export type AgentIntegration = typeof AgentIntegration.Type;
+
 export const assetKinds = [
   'skill',
   'mcp',
@@ -316,9 +334,18 @@ export const CheckSummary = Schema.Struct({
       error: Schema.String,
       /** Skill folder name when one item failed rather than the whole source. */
       item: Schema.optional(Schema.String),
+      sourceId: Schema.optional(Schema.String),
+      /** `skill` when one Skill failed and the source itself was reached. */
+      scope: Schema.optional(Schema.Literals(['source', 'skill'])),
     }),
   ),
   applied: Schema.Number,
+  /** Receipt of the updates the `auto` policy applied, for undo. */
+  appliedReceipt: Schema.optional(Schema.String),
+  /** Copies the `auto` policy could not update. */
+  applyFailed: Schema.optional(
+    Schema.Array(Schema.Struct({ path: Schema.String, error: Schema.String })),
+  ),
 });
 export type CheckSummary = typeof CheckSummary.Type;
 

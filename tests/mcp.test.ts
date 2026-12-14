@@ -499,3 +499,11 @@ test('MCP pages directives and large plan metadata without exposing bulk file bo
   expect(data.store.get<Plan>('plan', plan.id)?.status).toBe('planned');
   expect(data.store.list('approval')).toHaveLength(0);
 });
+
+test('agents without the Claude plugin get the Skill guidance as server instructions', async () => {
+  const { mcpInstructions } = await import('../src/mcp');
+  const instructions = mcpInstructions({});
+  expect(instructions?.startsWith('# Rigshelf integration')).toBe(true);
+  expect(instructions).not.toContain('description:');
+  expect(mcpInstructions({ RIGSHELF_SKILL_LOADED: '1' })).toBeUndefined();
+});

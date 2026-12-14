@@ -108,9 +108,28 @@ try {
   checks.push(
     'Native cross-document transitions produce real 180ms fade animations between the homepage and guides, retain fragment alignment and Back/Forward, and settle after interruption. Keyboard links, reduced motion and reload stay immediate; Search initializes after navigation.',
   );
+  const sitemap = Bun.file(join(root, 'sitemap.xml'));
+  const published = (await sitemap.exists())
+    ? new Set(
+        [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]!),
+      )
+    : undefined;
   for (const path of ['/', '/docs', ...guides.map((guide) => `/docs/${guide.slug}`)]) {
     const response = await page.goto(`${origin}${path}`);
     expect(response?.status()).toBe(200);
+    if (published) {
+      const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
+      if (!canonical) throw new Error(`Missing canonical URL for ${path}`);
+      expect(canonical, path).toBe(new URL(canonical).origin + (path === '/' ? '' : path));
+      expect(published.delete(canonical), path).toBe(true);
+      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', canonical);
+    }
+    if (path.startsWith('/docs')) {
+      await expect(page.locator('.desktop-nav a[href="/docs"]')).toHaveAttribute(
+        'aria-current',
+        path === '/docs' ? 'page' : 'location',
+      );
+    }
     if (path === '/') await page.screenshot({ path: join(evidence, 'home-viewport.png') });
     await fits(path);
     if (path.startsWith('/docs/')) {
@@ -125,6 +144,7 @@ try {
   checks.push(
     'Every published guide renders with one heading, no horizontal page overflow and no Axe violations under the production CSP.',
   );
+  if (published) expect([...published]).toEqual([]);
   for (const href of targets) {
     const url = new URL(href);
     const response = await page.request.get(href);
@@ -188,7 +208,7 @@ try {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
   await page.getByRole('button', { name: 'Copy launch command' }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    'bunx @doguyilmaz/rigshelf ui',
+    'bunx @doguyilmaz/rigshelf',
   );
   await page.context().clearPermissions();
   checks.push('Theme overrides persist across pages and system mode tracks appearance changes.');
@@ -268,6 +288,8 @@ try {
   await offline.close();
   const missing = await page.goto(`${origin}/no-such-page`);
   expect(missing?.status()).toBe(404);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
   checks.push(
     'Primary content and documentation navigation work without JavaScript; missing routes use the branded 404.',
   );

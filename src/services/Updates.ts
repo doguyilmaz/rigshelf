@@ -2,7 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Context, Effect, Layer, Schema, Semaphore, TextDiff, type Types } from 'effect';
+import {
+  Cause,
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  Schema,
+  Semaphore,
+  TextDiff,
+  type Types,
+} from 'effect';
 import type {
   CheckSummary,
   FileChange,
@@ -20,6 +30,7 @@ import { assertWritePath, hash, inside, now, safeRelative } from '../core/safety
 import { updatedFolderCount } from '../core/update-receipt';
 import {
   githubRepository,
+  installerSkips,
   refreshSourceSkills,
   type SkillRefresh,
   setGithubToken,
@@ -154,6 +165,15 @@ export class Updates extends Context.Service<
         await writeAtomic(path, Buffer.from(next), false);
         return { path, text, afterHash: hash(next) };
       };
+      /** True when the latest snapshot only leaves out files the skills CLI skips; review, not auto. */
+      const onlyInstallerSkipsDropped = (installedId: string, latestId: string) => {
+        const before = store.files(installedId);
+        const kept = before.filter((file) => !installerSkips(file.path));
+        return (
+          kept.length < before.length &&
+          snapshotDigest(kept) === snapshotDigest(store.files(latestId))
+        );
+      };
       const apply = Effect.fn('Updates.apply')(
         function* (paths: string[], options: ApplyOptions = {}) {
           const receipt: Types.DeepMutable<UpdateReceipt> = {
@@ -186,7 +206,7 @@ export class Updates extends Context.Service<
             if (visited.has(folder.path)) continue;
             visited.add(folder.path);
             if (folder.managed) {
-              skip('This folder is managed by its client or Plugin.');
+              skip('This folder is managed by its client, a Plugin or rulesync.');
               continue;
             }
             if (folder.conflicting) {
@@ -412,6 +432,8 @@ export class Updates extends Context.Service<
                     else
                       summary.failed.push({
                         source: sources.get(sourceId)?.name ?? sourceId,
+                        sourceId,
+                        scope: 'skill',
                         error: result.error ?? 'Could not refresh this Skill.',
                         item: skillFolderName(result.path),
                       });
@@ -422,6 +444,8 @@ export class Updates extends Context.Service<
                 Effect.sync(() => {
                   summary.failed.push({
                     source: (sources.get(sourceId) as Source | undefined)?.name ?? sourceId,
+                    sourceId,
+                    scope: 'source',
                     error: error instanceof Error ? error.message : String(error),
                   });
                 }),
@@ -430,14 +454,33 @@ export class Updates extends Context.Service<
           { concurrency: 3, discard: true },
         );
         const current = policy();
-        const auto = groups()
+        const candidates = groups()
           .filter((group) => group.kind === 'skill')
           .filter((group) => current.mode === 'auto' || current.autoKeys.includes(group.key))
-          .flatMap((group) => group.installs.filter((install) => install.state === 'update'))
-          .map((install) => install.path);
+          .flatMap((group) =>
+            group.installs
+              .filter(
+                (install) =>
+                  install.state === 'update' &&
+                  !(group.latestId && onlyInstallerSkipsDropped(install.entryId, group.latestId)),
+              )
+              .map((install) => ({ group, install })),
+          );
+        const candidateFolders = yield* resolveUpdateFolders(candidates);
+        const auto = candidates
+          .filter(({ install }) => !candidateFolders.get(install.path)?.managed)
+          .map(({ install }) => install.path);
         if (auto.length) {
-          const receipt = yield* apply(auto).pipe(Effect.catch(() => Effect.succeed(undefined)));
-          summary.applied = receipt ? updatedFolderCount(receipt) : 0;
+          const outcome = yield* Effect.exit(apply(auto));
+          if (Exit.isFailure(outcome)) {
+            const reason = String(Cause.squash(outcome.cause));
+            summary.applyFailed = auto.map((path) => ({ path, error: reason }));
+          } else {
+            const receipt = outcome.value;
+            summary.applied = updatedFolderCount(receipt);
+            if (receipt.items.length) summary.appliedReceipt = receipt.id;
+            if (receipt.failed?.length) summary.applyFailed = [...receipt.failed];
+          }
         }
         store.put('update-policy', { ...current, lastCheckAt: summary.at });
         store.put('update-check', { id: 'last', ...summary });

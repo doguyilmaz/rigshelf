@@ -20,10 +20,14 @@ const DraftAiSettings = lazy(() =>
   import('./DraftAiSettings').then((module) => ({ default: module.DraftAiSettings })),
 );
 const Backups = lazy(() => import('./Backups').then((module) => ({ default: module.Backups })));
+const AgentConnections = lazy(() =>
+  import('./AgentConnections').then((module) => ({ default: module.AgentConnections })),
+);
 const Machines = lazy(() => import('./Machines').then((module) => ({ default: module.Machines })));
 
 const sections = [
   { id: 'appearance', label: 'Appearance' },
+  { id: 'agents', label: 'Agents' },
   { id: 'ai', label: 'AI providers' },
   { id: 'updates', label: 'Updates' },
   { id: 'discovery', label: 'Discovery and data' },
@@ -432,6 +436,7 @@ export function SettingsHome(props: ShellProps): ReactNode {
           {section === 'ai' && <AiSettings />}
           {section === 'updates' && <UpdateSettings />}
           <Suspense fallback={<Spinner />}>
+            {section === 'agents' && <AgentConnections />}
             {section === 'ai' && <DraftAiSettings {...props} />}
             {section === 'discovery' && <LegacySettings {...props} embedded />}
             {section === 'backups' && <Backups {...props} embedded />}

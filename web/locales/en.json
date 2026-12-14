@@ -1871,5 +1871,22 @@
   "Start from a kit, then add or leave out single items.": "Start from a kit, then add or leave out single items.",
   "Directives written to this project ({{count}})": "Directives written to this project ({{count}})",
   "Things worth tidying in what is installed. Tick a redundant copy to remove it in this plan; nothing changes until you apply.": "Things worth tidying in what is installed. Tick a redundant copy to remove it in this plan; nothing changes until you apply.",
-  "Remove the project copy in this plan": "Remove the project copy in this plan"
+  "Remove the project copy in this plan": "Remove the project copy in this plan",
+  "Rigshelf {{version}} is available": "Rigshelf {{version}} is available",
+  "Shared files": "Shared files",
+  "Files per agent": "Files per agent",
+  "Not connected": "Not connected",
+  "Could not read its settings": "Could not read its settings",
+  "Add the MCP server by hand": "Add the MCP server by hand",
+  "added outside Rigshelf": "added outside Rigshelf",
+  "Connecting…": "Connecting…",
+  "No supported agent CLI was found.": "No supported agent CLI was found.",
+  "Connect an agent to search your Library and prepare kits from a session.": "Connect an agent to search your Library and prepare kits from a session.",
+  "Connected": "Connected",
+  "Adds: {{what}}": "Adds: {{what}}",
+  "Plugin files missing": "Plugin files missing",
+  "plugin (MCP server, Skill)": "plugin (MCP server, Skill)",
+  "Connect {{agent}}": "Connect {{agent}}",
+  "Copy the command for {{agent}}": "Copy the command for {{agent}}",
+  "{{agent}} is connected. Restart it to load Rigshelf.": "{{agent}} is connected. Restart it to load Rigshelf."
 }

@@ -58,5 +58,7 @@ jobs:
       - run: bun run --cwd site lint
       - run: bun run --cwd site test
       - run: bun run site:build
+        env:
+          RIGSHELF_SITE_URL: https://example.com
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:site

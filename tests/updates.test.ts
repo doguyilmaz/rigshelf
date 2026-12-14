@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, expect, spyOn, test } from 'bun:test';
 import { mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Layer, ManagedRuntime } from 'effect';
@@ -368,4 +368,123 @@ test('an update check keeps the keychain GitHub token out of the process environ
 test('a failed Skill is reported by its folder name', () => {
   expect(skillFolderName('skills/expo-router/SKILL.md')).toBe('expo-router');
   expect(skillFolderName('SKILL.md')).toBeUndefined();
+});
+
+test('the auto policy reports its receipt and the copies it could not update', async () => {
+  const { runtime, outdatedPath } = await setup();
+  await runtime.runPromise(
+    Updates.use((updates) => updates.setPolicy({ mode: 'auto', checkEveryHours: 0 })),
+  );
+  await writeFile(join(outdatedPath, 'SKILL.md'), 'new local draft');
+  const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(async () => new Response('', { status: 404 }), { preconnect: fetch.preconnect }),
+  );
+  const blocked = await runtime
+    .runPromise(Updates.use((updates) => updates.check([])))
+    .finally(() => fetchSpy.mockRestore());
+  expect(blocked.applyFailed?.[0]?.path).toBe(outdatedPath);
+  expect(blocked.appliedReceipt).toBeUndefined();
+});
+
+test('the auto policy leaves a copy alone when the newer snapshot only drops files the skills CLI skips', async () => {
+  const { data, runtime, outdatedPath } = await setup();
+  const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(async () => new Response('', { status: 404 }), { preconnect: fetch.preconnect }),
+  );
+  const upstream = data.store.sources().find((source) => source.id === 'demo-upstream')!;
+  const metadata = {
+    path: 'metadata.json',
+    content: Buffer.from('{}').toString('base64'),
+    executable: false,
+  };
+  const withMetadata = saveSkill(data.store, skill('3'), [...packed('3'), metadata], upstream, {
+    upstreamPath: 'skills/demo',
+  });
+  const lean = saveSkill(data.store, skill('3'), packed('3'), upstream, {
+    upstreamPath: 'skills/demo',
+  });
+  setUpdatedAt(data.store, withMetadata.id, '2026-03-01T00:00:00.000Z');
+  setUpdatedAt(data.store, lean.id, '2026-04-01T00:00:00.000Z');
+  const kept = join(data.project, '.claude', 'skills', 'demo-c');
+  await mkdir(kept, { recursive: true });
+  await writeFile(join(kept, 'SKILL.md'), skill('3'));
+  await writeFile(join(kept, 'metadata.json'), '{}');
+  data.store.installation({
+    entryId: withMetadata.id,
+    projectId: 'app',
+    provider: 'claude',
+    path: kept,
+    scope: 'project',
+    lastSeen: new Date().toISOString(),
+  });
+  await runtime.runPromise(
+    Updates.use((updates) => updates.setPolicy({ mode: 'auto', checkEveryHours: 0 })),
+  );
+  const result = await runtime.runPromise(Updates.use((updates) => updates.check([])));
+  fetchSpy.mockRestore();
+  expect(result.appliedReceipt).toBeDefined();
+  expect(await readFile(join(outdatedPath, 'SKILL.md'), 'utf8')).toBe(skill('3'));
+  expect(await readFile(join(kept, 'metadata.json'), 'utf8')).toBe('{}');
+});
+
+test('rulesync-generated Skill folders are left to rulesync, also by the auto policy', async () => {
+  const { data, runtime, outdatedPath } = await setup();
+  await mkdir(join(data.project, '.rulesync', 'skills', 'demo-a'), { recursive: true });
+  await writeFile(join(data.project, '.rulesync', 'skills', 'demo-a', 'SKILL.md'), skill('1'));
+  await runtime.runPromise(
+    Updates.use((updates) => updates.setPolicy({ mode: 'auto', checkEveryHours: 0 })),
+  );
+  const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(async () => new Response('', { status: 404 }), { preconnect: fetch.preconnect }),
+  );
+  const result = await runtime
+    .runPromise(Updates.use((updates) => updates.check([])))
+    .finally(() => fetchSpy.mockRestore());
+  expect(result.applyFailed ?? []).toEqual([]);
+  expect(result.appliedReceipt).toBeUndefined();
+  expect(await readFile(join(outdatedPath, 'SKILL.md'), 'utf8')).toBe(skill('1'));
+  const manual = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
+  expect(manual.failed?.[0]?.error).toContain('rulesync');
+});
+
+test('a same-name rulesync source with other instructions does not claim an installed Skill', async () => {
+  const { data, runtime, outdatedPath } = await setup();
+  await mkdir(join(data.project, '.rulesync', 'skills', 'demo-a'), { recursive: true });
+  await writeFile(join(data.project, '.rulesync', 'skills', 'demo-a', 'SKILL.md'), skill('other'));
+  const applied = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
+  expect(applied.failed ?? []).toEqual([]);
+  expect(await readFile(join(outdatedPath, 'SKILL.md'), 'utf8')).toBe(skill('2'));
+});
+
+test('a link into a rulesync source folder is never written through', async () => {
+  const { data, runtime, outdatedPath } = await setup();
+  const source = join(data.project, '.rulesync', 'skills', 'demo-a');
+  await mkdir(source, { recursive: true });
+  await writeFile(join(source, 'SKILL.md'), skill('1'));
+  await rm(outdatedPath, { recursive: true });
+  await symlink(source, outdatedPath);
+  const applied = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
+  expect(applied.failed?.[0]?.error).toContain('rulesync');
+  expect(await readFile(join(source, 'SKILL.md'), 'utf8')).toBe(skill('1'));
+});
+
+test('rulesync matching ignores BOM and line endings, and anything inside .rulesync stays protected', async () => {
+  const { data, runtime, outdatedPath } = await setup();
+  const source = join(data.project, '.rulesync', 'skills', 'demo-a');
+  await mkdir(source, { recursive: true });
+  await writeFile(join(source, 'SKILL.md'), `﻿${skill('1').replaceAll('\n', '\r\n')}`);
+  const generated = await runtime.runPromise(
+    Updates.use((updates) => updates.apply([outdatedPath])),
+  );
+  expect(generated.failed?.[0]?.error).toContain('rulesync');
+
+  const nested = join(data.project, '.RuleSync', 'skills', 'group', 'demo-a');
+  await mkdir(nested, { recursive: true });
+  await writeFile(join(nested, 'SKILL.md'), skill('1'));
+  await rm(source, { recursive: true });
+  await rm(outdatedPath, { recursive: true });
+  await symlink(nested, outdatedPath);
+  const linked = await runtime.runPromise(Updates.use((updates) => updates.apply([outdatedPath])));
+  expect(linked.failed?.[0]?.error).toContain('rulesync');
+  expect(await readFile(join(nested, 'SKILL.md'), 'utf8')).toBe(skill('1'));
 });

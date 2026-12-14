@@ -21,9 +21,12 @@ One local library for everything your coding agents use: Skills, MCP servers, Pl
 
 ```sh
 brew install doguyilmaz/tap/rigshelf
+rigshelf
 ```
 
-Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executables for macOS, Linux and Windows are on the [releases page](https://github.com/doguyilmaz/rigshelf/releases).
+`rigshelf init` connects Claude Code, Codex and your other agents; `rigshelf update` keeps Rigshelf and those connections current, and `rigshelf doctor` says what to fix.
+
+Or run it without installing: `bunx @doguyilmaz/rigshelf`. Prebuilt executables for macOS, Linux and Windows are on the [releases page](https://github.com/doguyilmaz/rigshelf/releases).
 
 ## What you can do
 
@@ -36,7 +39,7 @@ Or run it without installing: `bunx @doguyilmaz/rigshelf ui`. Prebuilt executabl
 
 ## Quick start
 
-1. **Open the workbench:** `rigshelf ui` prints a private link such as `http://rigshelf.localhost:47471/#access=…`. It runs on your machine only.
+1. Run `rigshelf` to open the workbench in your browser. Use `rigshelf --no-open` to print the private link without opening a tab. Press Ctrl-C to stop the server.
 2. **Scan this machine** from the Inbox. Your projects, global agent folders and their Skills, MCP servers, rules and memories land in the Library. Nothing is moved or activated.
 3. **Check for updates** in the Inbox, then **Add from a link** for anything new.
 4. **Set up a project** with a kit, review the plan and apply it. Reopen your agent so it picks up new files.
@@ -59,11 +62,10 @@ Rigshelf runs locally without an account or database. The workbench uses a local
 
 ## Use it from your agent
 
-The plugin lets Claude Code or Codex search your Library and prepare kits from a session. Its hook reports every Skill, MCP, rule or memory file an agent writes, so the change shows up in your Inbox:
+`rigshelf init` (or Settings → Agents in the workbench) lets your agents search your Library and prepare kits from a session. Claude Code gets the plugin with the MCP server and Skill. Versions with a PostToolUse hook also report supported file changes to your Inbox. Codex, Kiro and Grok CLI get the MCP server, which carries the same guidance as the plugin's Skill. `rigshelf update` updates Rigshelf, applies the Skill updates you approve and repairs what `init` connected; `rigshelf doctor --fix` connects what is missing. The Claude Code plugin by hand:
 
 ```sh
 claude plugin marketplace add doguyilmaz/rigshelf && claude plugin install rigshelf@rigshelf
-codex plugin marketplace add doguyilmaz/rigshelf && codex plugin add rigshelf@rigshelf
 ```
 
 ## CLI

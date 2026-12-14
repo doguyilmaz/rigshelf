@@ -27,6 +27,7 @@ test('finds redundant, drifting, broken, invalid and oversized setup', async () 
   const local = join(data.project, '.claude/skills');
   const agents = join(data.project, '.agents/skills');
   for (const folder of [global, local, agents]) await mkdir(folder, { recursive: true });
+  await mkdir(join(global, 'shared'));
   await symlink(join(data.home, 'gone'), join(local, 'dangling'));
   await mkdir(join(local, 'shared'));
   await writeFile(join(data.project, 'CLAUDE.md'), 'x'.repeat(LARGE_INSTRUCTIONS_BYTES + 1));

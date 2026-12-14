@@ -21,6 +21,7 @@ import { readText } from './core/detect';
 import { referencedEnvironment, resolveDefinition } from './core/mcp-compat';
 import { type Mcp, McpSchema } from './core/model';
 import { safeRelative } from './core/safety';
+import { VERSION } from './version';
 
 const forwardedEnvironment = [
   'PATH',
@@ -94,11 +95,11 @@ export async function serveProxy(path: string): Promise<void> {
         : new StreamableHTTPClientTransport(new URL(expanded.url!), {
             requestInit: { headers: expanded.headers },
           });
-  const client = new Client({ name: `${brand.slug}-mcp-bridge`, version: '0.1.0' });
+  const client = new Client({ name: `${brand.slug}-mcp-bridge`, version: VERSION });
   await client.connect(transport);
   const capabilities = client.getServerCapabilities() || {};
   const server = new Server(
-    { name: `${brand.slug}-mcp-bridge`, version: '0.1.0' },
+    { name: `${brand.slug}-mcp-bridge`, version: VERSION },
     {
       capabilities: {
         ...(capabilities.tools ? { tools: {} } : {}),

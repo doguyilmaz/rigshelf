@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { join } from 'node:path';
 import { discoverSkills } from '../src/core/discovery';
+import { packDirectory, snapshotDigest } from '../src/core/ingest';
 import { createPlan, executePlan } from '../src/core/planner';
 import { addSource } from '../src/core/source-library';
 import {
@@ -331,4 +332,96 @@ test('plugin commands remain native recipes and are never translated into execut
   expect(entry).toBeDefined();
   expect(store.entry(entry!.id)?.body).toBe('/plugin marketplace add example/agent-skills');
   expect(store.files(entry!.id)).toHaveLength(0);
+});
+
+test('upstream snapshots leave out what the skills CLI skips, so its installs read as current', async () => {
+  const { store, project } = await setup();
+  const body = '---\nname: lean\ndescription: Use for installer parity.\n---\n';
+  const script = 'print("ok")\n';
+  const built = 'run();\n';
+  let metadataSha = 'c'.repeat(40);
+  let head = 'a'.repeat(40);
+  const downloads: string[] = [];
+  mockFetch(async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/commits/HEAD')) return Response.json({ sha: head });
+    if (url.pathname.includes('/git/trees/'))
+      return Response.json({
+        truncated: false,
+        tree: [
+          {
+            path: 'skills/lean/SKILL.md',
+            type: 'blob',
+            mode: '100644',
+            sha: '1'.repeat(40),
+            size: body.length,
+          },
+          {
+            path: 'skills/lean/metadata.json',
+            type: 'blob',
+            mode: '100644',
+            sha: metadataSha,
+            size: 2,
+          },
+          {
+            path: 'skills/lean/scripts/run.py',
+            type: 'blob',
+            mode: '100644',
+            sha: '2'.repeat(40),
+            size: script.length,
+          },
+          {
+            path: 'skills/lean/scripts/__pycache__/run.pyc',
+            type: 'blob',
+            mode: '100644',
+            size: 1,
+          },
+          {
+            path: 'skills/lean/scripts/__pypackages__/lib.py',
+            type: 'blob',
+            mode: '100644',
+            size: 1,
+          },
+          { path: 'skills/lean/.DS_Store', type: 'blob', mode: '100644', size: 1 },
+          {
+            path: 'skills/lean/dist/out.js',
+            type: 'blob',
+            mode: '100644',
+            sha: '3'.repeat(40),
+            size: built.length,
+          },
+        ],
+      });
+    if (url.hostname === 'raw.githubusercontent.com') {
+      downloads.push(url.pathname);
+      if (url.pathname.endsWith('/SKILL.md')) return new Response(body);
+      if (url.pathname.endsWith('/run.py')) return new Response(script);
+      if (url.pathname.endsWith('/out.js')) return new Response(built);
+      throw new Error(`Skipped file was downloaded: ${url.pathname}`);
+    }
+    return Response.json({});
+  });
+  const source = await addSource(store, { input: 'example/lean', research: false });
+  const imported = await importUpstreamSkill(store, source.id, 'skills/lean/SKILL.md');
+  expect(store.files(imported.id).map((file) => file.path)).toEqual([
+    'SKILL.md',
+    'dist/out.js',
+    'scripts/run.py',
+  ]);
+
+  const installed = join(project, '.claude/skills/lean');
+  await Bun.write(join(installed, 'SKILL.md'), body);
+  await Bun.write(join(installed, 'scripts/run.py'), script);
+  await Bun.write(join(installed, 'scripts/__pycache__/run.pyc'), 'x');
+  await Bun.write(join(installed, 'dist/out.js'), built);
+  expect(snapshotDigest((await packDirectory(installed)).files)).toBe(imported.digest);
+
+  const refresh = async () =>
+    (await refreshSourceSkills(store, source.id, ['skills/lean/SKILL.md'])).results[0]!;
+  expect((await refresh()).entryId).toBe(imported.id);
+  downloads.length = 0;
+  metadataSha = 'd'.repeat(40);
+  head = 'b'.repeat(40);
+  expect((await refresh()).status).toBe('unchanged');
+  expect(downloads).toEqual([]);
 });

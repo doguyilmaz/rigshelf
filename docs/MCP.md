@@ -4,7 +4,9 @@ Rigshelf ships a stdio catalog MCP server, an optional project-local MCP forward
 
 ## Connect the catalog
 
-After [installation](DISTRIBUTION.md), use the plugin for Claude Code or Codex, or generate the configuration for your agent manually.
+After [installation](DISTRIBUTION.md), run `rigshelf init` or open **Settings → Agents** in the workbench. Claude Code uses the plugin. Codex, Kiro and Grok CLI use a direct MCP connection.
+
+To set up an agent manually, use the [plugin commands](DISTRIBUTION.md#connect-your-agents) for Claude Code or Codex, or generate a configuration snippet for your agent.
 
 ```sh
 rigshelf connection --agents claude

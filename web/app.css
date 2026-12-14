@@ -144,6 +144,43 @@ body {
 .rs-sidebar-foot .rs-nav-link {
   flex: 1;
 }
+.rs-release {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: auto;
+  padding: 8px 10px;
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-decoration: none;
+  transition:
+    background 120ms var(--ease-out),
+    color 120ms var(--ease-out);
+}
+.rs-release:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.rs-release svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+.rs-release span {
+  min-width: 0;
+}
+.rs-release code {
+  display: block;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rs-release + .rs-sidebar-foot {
+  margin-top: 4px;
+}
 .rs-icon-button {
   display: grid;
   place-items: center;
@@ -593,6 +630,9 @@ body {
 }
 
 @media (max-width: 960px) {
+  .rs-release {
+    display: none;
+  }
   .app-shell.rs-shell {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
@@ -1858,6 +1898,70 @@ body {
   font-size: 12px;
   font-weight: 400;
 }
+.rs-agent-list {
+  container-type: inline-size;
+  padding-block: 4px;
+}
+.rs-agent-intro,
+.rs-agent-row {
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  padding-block: 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.rs-agent-intro p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  max-width: 52ch;
+}
+.rs-agent-row {
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  border-top: 1px solid var(--line);
+}
+.rs-agent-details {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.rs-agent-details strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.rs-agent-details small,
+.rs-agent-details code {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.rs-agent-details small {
+  color: var(--muted);
+}
+.rs-agent-row[data-state="incomplete"] small {
+  color: var(--warn);
+}
+.rs-agent-details code {
+  white-space: pre-wrap;
+  user-select: all;
+}
+@container (max-width: 440px) {
+  .rs-agent-intro {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+  .rs-agent-row {
+    gap: 10px;
+    align-items: start;
+  }
+  .rs-agent-row:has(code) .rs-agent-details {
+    grid-column: 2 / -1;
+  }
+  .rs-agent-row:has(code) > button {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+}
 .rs-field .select-control {
   max-width: 280px;
 }
@@ -2645,7 +2749,6 @@ body {
   }
 }
 
-/* ui-ux-pro-max checklist: pointer cursor everywhere clickable, 44px targets on touch screens. */
 .rs-shell [role="radio"],
 .rs-shell label:has(> input[type="checkbox"]),
 .rs-shell label:has(> input[type="radio"]) {
@@ -3059,6 +3162,18 @@ body {
     bottom: calc(72px + env(safe-area-inset-bottom));
   }
 }
+@media (max-width: 380px) {
+  .rs-nav:not(.rs-nav-secondary) .rs-nav-link span:not(.rs-nav-count) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    text-align: center;
+    font-size: 10.5px;
+    line-height: 1.15;
+  }
+}
 @media (max-width: 719px) {
   .rs-chat {
     height: calc(100dvh - 230px - env(safe-area-inset-bottom));
@@ -3140,4 +3255,41 @@ body {
 }
 .rs-shell .inline-button:hover {
   text-decoration-color: currentColor;
+}
+
+@supports selector(::details-content) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    overflow-clip-margin: 6px;
+    transition:
+      block-size 240ms var(--ease-out),
+      content-visibility 240ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
+@keyframes rs-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rs-update-body,
+  .rs-update-nested,
+  .rs-folder-list,
+  .facet-refinements,
+  .library-source-content[data-revealed]:not([hidden]) {
+    animation: rs-reveal 220ms var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  details::details-content {
+    transition: none;
+  }
 }
