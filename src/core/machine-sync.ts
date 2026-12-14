@@ -146,10 +146,23 @@ const SyncRequestSchema = z.object({
         ),
     )
     .max(MAX_COPY_FILES)
-    .refine(
-      (files) => new Set(files.map((file) => `${file.root}/${file.path}`)).size === files.length,
-      'A global file may appear only once in a sync request.',
-    )
+    .transform((files, context) => {
+      // Older senders could include a rule both through an @import and a directory scan.
+      const unique = new Map<string, (typeof files)[number]>();
+      for (const file of files) {
+        const key = `${file.root}/${file.path}`;
+        const previous = unique.get(key);
+        if (
+          previous &&
+          (previous.content !== file.content || previous.executable !== file.executable)
+        ) {
+          context.addIssue({ code: 'custom', message: 'Conflicting copies of a global file.' });
+          return z.NEVER;
+        }
+        unique.set(key, file);
+      }
+      return [...unique.values()];
+    })
     .optional(),
 });
 export type SyncRequest = z.infer<typeof SyncRequestSchema>;
@@ -693,7 +706,12 @@ export async function prepareSync(
           { remoteSync: true },
         );
         Object.assign(result, {
-          planId: plan.changes.length || plan.requiresAdoption ? plan.id : undefined,
+          planId:
+            plan.changes.length ||
+            plan.requiresAdoption ||
+            plan.ownershipBefore?.manifestHash !== plan.manifestHash
+              ? plan.id
+              : undefined,
           files: plan.changes.length,
           warnings: plan.warnings,
         });

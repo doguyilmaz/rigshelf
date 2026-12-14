@@ -88,6 +88,7 @@ const machineRunner: RemoteRunner = async (args, input) => {
           memoryPlanId,
           memoryFiles: 1,
         },
+        { repository: 'github.com/owner/unchanged', path: '/srv/unchanged', files: 0 },
       ],
       global: [{ root: '.claude', planId: guidancePlanId, files: 1 }],
     });
@@ -148,6 +149,9 @@ try {
   await audit('compare-1440');
   await page.getByRole('button', { name: 'Prepare sync', exact: true }).click();
   await expect(page.getByText('4 file changes')).toBeVisible();
+  await expect(
+    page.locator('.machine-plans li').filter({ hasText: 'github.com/owner/unchanged' }),
+  ).toContainText('in sync');
   await expect(page.getByText('memory: 1 files')).toBeVisible();
   await expect(page.getByText('local files: 3')).toBeVisible();
   await expect(page.getByText('~/.claude', { exact: true })).toBeVisible();

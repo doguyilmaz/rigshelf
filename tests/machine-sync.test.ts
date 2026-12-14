@@ -12,6 +12,7 @@ import {
 } from '../src/core/machine-sync';
 import { claudeMemoryKey } from '../src/core/memory-locations';
 import type { Rule } from '../src/core/model';
+import { ownedProject } from '../src/core/ownership';
 import { createPlan, executePlan } from '../src/core/planner';
 import { seed } from '../src/core/seeds';
 import { Store } from '../src/core/store';
@@ -79,6 +80,16 @@ test('a server receives the applied kit through its own reviewed plan', async ()
     ]),
   );
   await executePlan(server, result!.planId!, 'apply');
+  const current = (await ownedProject(server, serverProject))!;
+  const same = await prepareSync(server, request, [serverRoot]);
+  expect(same.projects[0]?.files).toBe(0);
+  expect(same.projects[0]?.planId).toBeUndefined();
+  server.put('ownership', { ...current, manifestHash: '0'.repeat(64) });
+  const stale = await prepareSync(server, request, [serverRoot]);
+  expect(stale.projects[0]?.files).toBe(0);
+  expect(stale.projects[0]?.planId).toBeDefined();
+  await executePlan(server, stale.projects[0]!.planId!, 'apply');
+  expect((await ownedProject(server, serverProject))?.manifestHash).toBe(current.manifestHash);
   expect(await Bun.file(join(serverProject, '.claude/skills/deploy-guide/SKILL.md')).text()).toBe(
     await Bun.file(join(laptop.project, '.claude/skills/deploy-guide/SKILL.md')).text(),
   );
@@ -676,7 +687,10 @@ test('MCP approvals and Codex trust never travel, whatever the laptop sends', as
     content: encoded('{}'),
     executable: false,
   };
-  await expect(bundle([settings, settings])).rejects.toThrow('only once');
+  expect((await bundle([settings, settings])).global).toHaveLength(1);
+  await expect(
+    bundle([settings, { ...settings, content: encoded('{"theme":"light"}') }]),
+  ).rejects.toThrow('Conflicting copies');
   await expect(
     bundle([{ root: '.codex', path: 'config.toml', content: encoded('x'), executable: false }]),
   ).rejects.toThrow();
