@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { readBounded } from './bounded-read';
 import { publicArchive, publicHead, type RepositoryFile as TreeFile } from './github-archive';
 import { saveSkill, sensitiveResource } from './ingest';
-import { ignoredDirectories } from './inventory-paths';
 import type { Entry, Finding, PackedFile, Source } from './model';
 import { MAX_BUNDLE_BYTES, MAX_FILES } from './model';
 import { hash, now, safeRelative, scanText } from './safety';
@@ -369,17 +368,19 @@ async function importSkillFromTree(
   return entry;
 }
 
+const installerSkippedFiles = new Set(['metadata.json', '.DS_Store']);
+const installerSkippedFolders = new Set(['.git', '__pycache__', '__pypackages__']);
+
 /**
- * Paths a local copy never holds: folders the local scan skips, and `metadata.json`, which the
- * skills CLI leaves out on install. Skipping them keeps installed copies equal to their snapshot.
+ * Paths the skills CLI leaves out when it installs a Skill, so a copy it installed matches the
+ * snapshot. Build output such as `dist/` stays: Skills may run it.
  */
 export function installerSkips(relativePath: string): boolean {
   const parts = relativePath.split('/').filter(Boolean);
-  const name = parts.at(-1);
-  return (
-    name === 'metadata.json' ||
-    name === '.DS_Store' ||
-    parts.some((part) => ignoredDirectories.has(part))
+  return parts.some((part, index) =>
+    index === parts.length - 1
+      ? installerSkippedFiles.has(part)
+      : installerSkippedFolders.has(part),
   );
 }
 
