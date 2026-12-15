@@ -4,6 +4,7 @@ import { lstat, mkdir, open, realpath, rename, rmdir, unlink } from 'node:fs/pro
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { detectProject } from './detect';
+import { guidanceTarget } from './guidance-paths';
 import { importSkillDirectory } from './ingest';
 import { parseKit, readKit } from './kit';
 import { checkedMcpDefinition } from './mcp-definition';
@@ -17,14 +18,23 @@ import { COPY_REMOVAL, verifyKeptGlobals } from './redundant-copies';
 import { assertWritePath, checkedProject, hash, inside, now, safeRelative, slug } from './safety';
 import type { Store } from './store';
 
-async function verifyChanges(plan: Plan, direction: 'apply' | 'rollback'): Promise<void> {
+async function verifyChanges(
+  plan: Plan,
+  direction: 'apply' | 'rollback',
+  only?: Change,
+): Promise<void> {
   await checkedProject(plan.projectPath);
   if (
     plan.rootIdentity !== undefined &&
     plan.rootIdentity !== (await rootIdentity(plan.projectPath))
   )
     throw new Error('Project root changed during the operation. Create a new plan.');
-  for (const change of plan.changes) {
+  for (const { source, target } of plan.guidanceLinks ?? []) {
+    if (only && only.path !== target) continue;
+    if ((await guidanceTarget(plan.projectPath, source)) !== target)
+      throw new Error(`Guidance link changed: ${source}. Review the project before continuing.`);
+  }
+  for (const change of only ? [only] : plan.changes) {
     const path = await assertWritePath(plan.projectPath, change.path);
     const bytes = await planFile(path);
     const actual = bytes ? hash(bytes) : null;
@@ -53,11 +63,11 @@ export async function writeChange(
   guard?: () => Promise<void>,
 ): Promise<void> {
   const target = await assertWritePath(plan.projectPath, change.path);
-  await verifyChanges({ ...plan, changes: [change] }, direction);
+  await verifyChanges(plan, direction, change);
   const content = direction === 'apply' ? change.after : change.before;
   if (content === null) {
     await guard?.();
-    await verifyChanges({ ...plan, changes: [change] }, direction);
+    await verifyChanges(plan, direction, change);
     await unlink(target).catch((error) => {
       if (error.code !== 'ENOENT') throw error;
     });
@@ -77,7 +87,7 @@ export async function writeChange(
       await handle.close();
     }
     await guard?.();
-    await verifyChanges({ ...plan, changes: [change] }, direction);
+    await verifyChanges(plan, direction, change);
     await rename(temporary, target);
   } finally {
     await unlink(temporary).catch(() => undefined);

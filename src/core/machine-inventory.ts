@@ -18,7 +18,7 @@ import {
   SETTINGS_COMMAND_KEYS,
 } from './machine-scope';
 import { claudeMemoryKey } from './memory-locations';
-import { inside, redact } from './safety';
+import { hash, inside, redact } from './safety';
 import type { Store } from './store';
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -26,6 +26,8 @@ const MAX_ITEMS = 50_000;
 const MAX_FILES_PER_FOLDER = 2_000;
 const MAX_PROJECTS = 300;
 const MAX_PROJECT_DEPTH = 4;
+const MAX_NESTED_FOLDERS = 6000;
+const MAX_FOLDERS_PER_REPO = 600;
 const MAX_INVENTORY_TEXT = 32 * 1024 * 1024;
 
 export const machineGroups = ['skill', 'guidance', 'mcp', 'settings', 'rules', 'memory'] as const;
@@ -53,11 +55,17 @@ const ItemSchema = z.object({
   files: z.number().int().min(0).max(MAX_FILES_PER_FOLDER),
   bytes: z.number().int().min(0),
   privacy: z.enum(privacyLevels),
+  linked: z.literal(true).optional(),
 });
 const InventorySchema = z.object({
   version: z.literal(1),
   rigshelf: z.string().max(50),
   global: z.array(ItemSchema).max(MAX_ITEMS),
+  subfoldersLimited: z.literal(true).optional(),
+  folderKeys: z
+    .array(z.string().regex(/^[a-f0-9]{64}$/))
+    .max(MAX_NESTED_FOLDERS)
+    .optional(),
   projects: z
     .array(
       z.object({
@@ -94,12 +102,18 @@ const globalFiles: [string, MachineGroup, string][] = [
 const MAX_IMPORTS = 50;
 const MAX_IMPORT_DEPTH = 4;
 
-/** Markdown files that global guidance imports with `@file`, kept inside the importing agent's folder. */
+export async function withinFolder(root: string, path: string): Promise<boolean> {
+  const [base, target] = await Promise.all([realpath(root), realpath(path)]).catch(() => []);
+  return Boolean(base && target && base !== target && inside(base, target));
+}
+
+/** Markdown imports stay inside the importing agent's folder. */
 export async function importedGuidance(home: string): Promise<[GlobalRoot, string, string][]> {
   const found: [GlobalRoot, string, string][] = [];
   const seen = new Set<string>();
   const visit = async (root: GlobalRoot, file: string, agent: string, depth: number) => {
     const folder = join(home, root);
+    if (!(await withinFolder(home, join(folder, file)))) return;
     const text = await readLocalBytes(join(folder, file), MAX_FILE_BYTES)
       .then((bytes) => bytes.toString('utf8'))
       .catch(() => '');
@@ -110,7 +124,8 @@ export async function importedGuidance(home: string): Promise<[GlobalRoot, strin
         : isAbsolute(spec)
           ? spec
           : join(folder, dirname(file), spec);
-      if (!inside(folder, target) || seen.has(target)) continue;
+      if (!inside(folder, target) || seen.has(target) || !(await withinFolder(home, target)))
+        continue;
       seen.add(target);
       if (!(await lstat(target).catch(() => undefined))?.isFile()) continue;
       const path = relative(folder, target).split('\\').join('/');
@@ -139,6 +154,7 @@ const globalSkillRoots: [string, string][] = [
 const ruleFolders = ['rules', 'agents', 'commands', 'hooks'];
 const privateName = /(^|\/)(?:\.claude\.json|settings\.local\.json|\.env(?:\.[^/]*)?)$/;
 interface Hashed {
+  linked?: true;
   digest: string;
   bytes: number;
   privacy: Privacy;
@@ -171,7 +187,11 @@ async function hashFile(
   globalFile = false,
 ): Promise<Hashed | undefined> {
   const info = await lstat(path).catch(() => undefined);
+  if (globalFile && info?.isSymbolicLink())
+    return { linked: true, privacy: 'private', digest: hash('linked'), bytes: 0 };
   if (!info?.isFile() || info.size > MAX_FILE_BYTES) return;
+  if (globalFile && !(await withinFolder(roots[0]!, path)))
+    return { linked: true, privacy: 'private', digest: hash('linked'), bytes: 0 };
   const read = await readLocalBytes(path, MAX_FILE_BYTES);
   const bytes = globalFile ? comparable(key, read) : read;
   const privacy = privacyOf(key, bytes, roots, scanSecrets);
@@ -324,7 +344,7 @@ export async function repositoryKey(project: string): Promise<string | undefined
     .then((bytes) => bytes.toString('utf8'))
     .catch(() => '');
   const url = text.match(/\[remote "origin"\][^[]*?^\s*url\s*=\s*(\S+)/m)?.[1];
-  if (!url) return;
+  if (!url || /[#?]/.test(url)) return;
   const hostAndPath = /^[a-z][\w+.-]*:\/\//i.test(url)
     ? url.replace(/^[a-z][\w+.-]*:\/\/(?:[^@/]+@)?/i, '').replace(/^([^/:]+):\d+\//, '$1/')
     : url.replace(/^(?:[^@/]+@)?([^:/]+):/, '$1/');
@@ -351,26 +371,114 @@ async function findProjects(root: string, depth = 0, out: string[] = []): Promis
 export async function inventoryRoots(store: Store, roots?: string[]): Promise<string[]> {
   const candidates = roots?.length ? roots : store.settings().roots;
   const existing = [];
-  for (const root of candidates)
-    if ((await lstat(root).catch(() => undefined))?.isDirectory()) existing.push(root);
-  return existing.length ? existing : [homedir()];
+  for (const root of candidates) {
+    const canonical = await realpath(root).catch(() => undefined);
+    if (canonical && (await lstat(canonical).catch(() => undefined))?.isDirectory())
+      existing.push(canonical);
+  }
+  if (roots?.length && existing.length !== roots.length)
+    throw new Error('A requested project root is unavailable. Check each --root path.');
+  if (
+    !roots?.length &&
+    candidates.length === 1 &&
+    candidates[0] === join(homedir(), 'Developer') &&
+    !existing.length
+  )
+    return [homedir()];
+  if (existing.length !== candidates.length)
+    throw new Error('A saved project root is unavailable. Check scan folders or specify --root.');
+  return candidates.length ? [...new Set(existing)] : [homedir()];
 }
 
-export async function machineProjects(
-  roots: string[],
-): Promise<{ path: string; name: string; repository: string | null }[]> {
-  const projects: string[] = [];
-  for (const root of roots) await findProjects(resolve(root), 0, projects);
-  return Promise.all(
-    projects.slice(0, MAX_PROJECTS).map(async (path) => ({
+interface ProjectLocation {
+  gitRoot?: string;
+  path: string;
+  name: string;
+  repository: string | null;
+}
+
+export const folderKey = (repository: string) => hash(`subproject:${repository}`);
+
+/** Use local directory entries for all destinations, never a path supplied by the sender. */
+export async function projectLocations(roots: string[], requested?: Set<string>) {
+  const repositories: string[] = [];
+  for (const root of roots) await findProjects(resolve(root), 0, repositories);
+  const projects: ProjectLocation[] = await Promise.all(
+    [...new Set(repositories)].map(async (path) => ({
       path,
       name: basename(path),
       repository: (await repositoryKey(path)) ?? null,
     })),
   );
+  const folderKeys = new Set<string>();
+  let remaining = MAX_NESTED_FOLDERS;
+  let subfoldersLimited = false;
+  const origins = projects.filter((project) => project.repository);
+  for (const [index, root] of origins.entries()) {
+    if (projects.length >= MAX_PROJECTS) {
+      subfoldersLimited = true;
+      break;
+    }
+    // Reserve discovery capacity for each later clone, redistributing unused slots.
+    const limit = Math.min(MAX_FOLDERS_PER_REPO, Math.floor(remaining / (origins.length - index)));
+    const pending = [{ path: root.path, suffix: '', depth: 0 }];
+    for (let i = 0; i < pending.length && projects.length < MAX_PROJECTS; i++) {
+      const current = pending[i]!;
+      const entries = await readdir(current.path, { withFileTypes: true }).catch(() => undefined);
+      if (!entries) continue;
+      if (current.depth) {
+        if (entries.some((entry) => entry.name.toLowerCase() === '.git')) continue;
+        const repository = `${root.repository}#${current.suffix}`;
+        const name = `${root.name}/${current.suffix}`;
+        if (repository.length > 300 || name.length > 255) continue;
+        const marker = entries.some((entry) => entry.name === '.rigshelf' && entry.isDirectory());
+        const hasKit =
+          marker &&
+          (await lstat(join(current.path, '.rigshelf/kit.json')).catch(() => undefined))?.isFile();
+        if (hasKit || requested?.has(repository))
+          projects.push({ path: current.path, name, repository, gitRoot: root.path });
+        else folderKeys.add(folderKey(repository));
+      }
+      if (current.depth >= MAX_PROJECT_DEPTH) continue;
+      for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+        if (
+          !entry.isDirectory() ||
+          entry.name.startsWith('.') ||
+          ignoredDirectories.has(entry.name) ||
+          /[\\#:]|\p{Cc}/u.test(entry.name)
+        )
+          continue;
+        if (pending.length > limit) {
+          subfoldersLimited = true;
+          break;
+        }
+        pending.push({
+          path: join(current.path, entry.name),
+          suffix: current.suffix ? `${current.suffix}/${entry.name}` : entry.name,
+          depth: current.depth + 1,
+        });
+        remaining--;
+      }
+    }
+  }
+  return {
+    projects,
+    folderKeys: [...folderKeys],
+    subfoldersLimited: subfoldersLimited || projects.length >= MAX_PROJECTS,
+  };
 }
 
-async function projectInventory(project: string, home: string): Promise<MachineProject> {
+export async function machineProjects(
+  roots: string[],
+  requested?: Set<string>,
+): Promise<ProjectLocation[]> {
+  return (await projectLocations(roots, requested)).projects;
+}
+
+async function projectInventory(
+  { path: project, name, repository }: ProjectLocation,
+  home: string,
+): Promise<MachineProject> {
   const identity = [home, project];
   const memory = join(home, '.claude/projects', claudeMemoryKey(project), 'memory');
   const memoryItems: MachineItem[] = [];
@@ -387,8 +495,8 @@ async function projectInventory(project: string, home: string): Promise<MachineP
       });
   }
   return {
-    name: basename(project),
-    repository: (await repositoryKey(project)) ?? null,
+    name,
+    repository,
     items: [
       ...(await skillItems(project, skillPaths, identity)),
       ...(await fileItems(
@@ -412,12 +520,13 @@ export async function buildMachineInventory(options: {
   roots: string[];
 }): Promise<MachineInventory> {
   const { home } = options;
-  const projects: string[] = [];
-  for (const root of options.roots) await findProjects(resolve(root), 0, projects);
+  const { projects, folderKeys, subfoldersLimited } = await projectLocations(options.roots);
   const identity = [home, ...options.roots.map((root) => resolve(root))];
   return {
     version: 1,
     rigshelf: VERSION,
+    ...(subfoldersLimited ? { subfoldersLimited: true } : {}),
+    ...(folderKeys.length ? { folderKeys } : {}),
     global: [
       ...(await skillItems(home, globalSkillRoots, identity)),
       ...(await fileItems(

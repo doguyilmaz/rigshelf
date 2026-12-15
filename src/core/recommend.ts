@@ -1,5 +1,6 @@
-import type { Entry, Preset, Project, Rule } from './model';
+import type { Entry, Preset, Project, Rule, Source } from './model';
 import { slug } from './names';
+import { defaultSelector } from './seeds';
 import type { Store } from './store';
 
 export function presetChain(store: Store, id: string, visited = new Set<string>()): Preset[] {
@@ -128,6 +129,7 @@ function dependencyTerm(name: string): string | undefined {
 }
 interface ScoreContext {
   selectors: string[];
+  partial: Set<string>;
   explicit: Map<string, number>;
   existing: Set<string>;
   dependencies: string[];
@@ -136,16 +138,21 @@ interface ScoreContext {
   stacks: Set<string>;
 }
 type RankedRecommendation = Recommendation & { targets: string[] };
+function selectorMatches(name: string, selector: string, partial: Set<string>) {
+  const term = normalize(selector);
+  return partial.has(selector) ? name.includes(term) : containsParts(name, term);
+}
+
 function scoreEntry(entry: Omit<Entry, 'body'>, context: ScoreContext): RankedRecommendation {
   const reasons: string[] = [];
   const targets: string[] = [];
   let score = 0;
   const name = normalize(entry.name);
   for (const selector of context.selectors)
-    if (name.includes(normalize(selector))) {
+    if (selectorMatches(name, selector, context.partial)) {
       score += name === normalize(selector) ? 90 : 55;
       reasons.push(`Included by ${context.presetId}: ${selector}`);
-      targets.push(`selector:${normalize(selector)}`);
+      targets.push(`technology:${normalize(selector)}`);
     }
   if (context.explicit.has(entry.id)) {
     score += 200 + context.explicit.get(entry.id)!;
@@ -185,6 +192,43 @@ function scoreEntry(entry: Omit<Entry, 'body'>, context: ScoreContext): RankedRe
 }
 const needsReview = (entry: Omit<Entry, 'body'>) =>
   entry.findings.some((finding) => finding.level === 'review');
+function requiresReview(entry: Recommendation['entry']) {
+  return entry.findings.some((finding) => finding.level === 'block') || needsReview(entry);
+}
+
+/** Pick one Skill per source and matched topic set before applying the suggestion limit. */
+function representatives(
+  ranked: RankedRecommendation[],
+  pinned: Map<string, number>,
+  local: Set<string>,
+) {
+  const families = new Set<string>();
+  const preferred = (item: RankedRecommendation) => item.selected || pinned.has(item.entry.id);
+  const choices = ranked.toSorted(
+    (a, b) =>
+      Number(preferred(b)) - Number(preferred(a)) ||
+      Number(requiresReview(a.entry)) - Number(requiresReview(b.entry)) ||
+      b.score - a.score ||
+      a.entry.name.length - b.entry.name.length ||
+      a.entry.name.localeCompare(b.entry.name, 'en') ||
+      a.entry.id.localeCompare(b.entry.id, 'en'),
+  );
+  return choices.filter((item) => {
+    if (
+      item.entry.kind !== 'skill' ||
+      item.entry.custom ||
+      local.has(item.entry.sourceId) ||
+      !item.targets.length ||
+      requiresReview(item.entry)
+    )
+      return true;
+    const key = JSON.stringify([item.entry.sourceId, [...new Set(item.targets)].sort()]);
+    if (!preferred(item) && families.has(key)) return false;
+    families.add(key);
+    return true;
+  });
+}
+
 export function recommend(
   store: Store,
   project: Project,
@@ -238,6 +282,12 @@ export function recommend(
     .filter((term) => term.length >= 3 && !genericTerms.has(term));
   const context = {
     selectors,
+    // Hand-authored selectors retain substring matching.
+    partial: new Set(
+      chain.flatMap((preset) =>
+        preset.selectors.filter((selector) => !defaultSelector(preset.id, selector)),
+      ),
+    ),
     explicit,
     existing,
     dependencies,
@@ -258,7 +308,7 @@ export function recommend(
     );
   const seen = new Set<string>();
   const warnings: string[] = [];
-  const recommendations: Recommendation[] = [];
+  const candidates: RankedRecommendation[] = [];
   let automaticPicks = 0;
   const coveredTargets = new Set<string>();
   for (const value of ranked) {
@@ -271,31 +321,44 @@ export function recommend(
       continue;
     }
     seen.add(key);
-    if (
-      !existing.has(value.entry.id) &&
-      !explicit.has(value.entry.id) &&
-      recommendations.filter((item) => !existing.has(item.entry.id)).length >= 20
-    )
-      continue;
+    candidates.push(value);
+  }
+  const recommendations: Recommendation[] = [];
+  const alternatives: Recommendation[] = [];
+  let suggested = 0;
+  const local = new Set(
+    store
+      .list<Source>('source')
+      .filter((source) => source.type === 'local')
+      .map((source) => source.id),
+  );
+  for (const value of representatives(candidates, explicit, local)) {
     if (
       !value.selected &&
       (explicit.has(value.entry.id) ||
         (value.score >= 55 &&
           automaticPicks < 10 &&
           value.targets.some((target) => !coveredTargets.has(target)))) &&
-      !value.entry.findings.some((finding) => finding.level === 'block') &&
-      !needsReview(value.entry)
+      !requiresReview(value.entry)
     ) {
       value.selected = true;
       if (!explicit.has(value.entry.id)) automaticPicks++;
     } else if (value.selected && !explicit.has(value.entry.id)) automaticPicks++;
     if (value.selected) for (const target of value.targets) coveredTargets.add(target);
     const { targets: _targets, ...recommendation } = value;
-    recommendations.push(recommendation);
+    if (existing.has(value.entry.id) || explicit.has(value.entry.id)) {
+      recommendations.push(recommendation);
+    } else if (value.selected) {
+      recommendations.push(recommendation);
+      suggested++;
+    } else if (alternatives.length < 20) alternatives.push(recommendation);
   }
+  // A long list of alternatives for one topic must not consume the slots for other picks.
+  recommendations.push(...alternatives.slice(0, 20 - suggested));
   const missing = [
     ...selectors.filter(
-      (selector) => !catalog.some((entry) => normalize(entry.name).includes(normalize(selector))),
+      (selector) =>
+        !catalog.some((entry) => selectorMatches(normalize(entry.name), selector, context.partial)),
     ),
     ...[...explicit.keys()]
       .filter((id) => !store.entry(id))

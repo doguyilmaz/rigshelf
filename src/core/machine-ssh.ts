@@ -47,7 +47,8 @@ function remoteCommand(command: string): string {
     !/^rigshelf ui --port \d{4,5} --attached --public-port \d{4,5}$/.test(command)
   )
     throw new Error('Unsupported remote command.');
-  return `exec "$SHELL" -lc '${command}'`;
+  // csh and tcsh read their rc file with -c but reject -l combined with a command.
+  return `exec /bin/sh -c 'case "$SHELL" in */tcsh|*/csh) exec "$SHELL" -c "$1";; *) exec "$SHELL" -lc "$1";; esac' sh '${command}'`;
 }
 
 export function sshArguments(alias: string, command: string): string[] {
@@ -143,9 +144,14 @@ async function runRigshelf(
   const result = await run(sshArguments(alias, command), input);
   const detail =
     printable(result.stderr).trim().split('\n').at(-1)?.slice(0, 300) || `exit ${result.code}`;
-  if (result.code === 0) return result.stdout;
+  if (result.code === 0) {
+    // Login profiles sometimes print a welcome line. Keep the complete JSON response
+    // (including any trailing bytes) for the caller's schema validation.
+    const start = result.stdout.search(/^[ \t]*\{/m);
+    return start < 0 ? result.stdout : result.stdout.slice(start);
+  }
   if (result.code === 255) throw new Error(`Could not connect to ${alias}: ${detail}`);
-  if (result.code === 127 || /command not found|not found: rigshelf/.test(result.stderr))
+  if (result.code === 127 || /command not found|not found: rigshelf/i.test(result.stderr))
     throw new Error(`Rigshelf is not installed on ${alias}. Install it there: ${INSTALL_HINT}.`);
   throw new Error(`Rigshelf on ${alias} failed: ${detail}`);
 }

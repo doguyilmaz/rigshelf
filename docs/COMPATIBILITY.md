@@ -15,6 +15,8 @@ In an agent manager such as [T3 Code](https://t3.codes), the selected model is s
 
 ## Existing files
 
+For project guidance, `CLAUDE.md` or `AGENTS.md` may link directly to an existing regular `.md` file inside the project. A direct link between these two filenames can also create the missing sibling. The plan shows the target, writes a shared target once and leaves the links in place on rollback. Changing the destination invalidates the review. Hidden paths, parent traversal, chained links, hard links, nested Git repositories, `node_modules` and `SKILL.md` are excluded.
+
 Setup keeps unrelated settings and authored guidance. Review the file diff before replacing an existing Skill. Rigshelf can adopt a matching copy, including copies recorded by `skills-lock.json`. If two agents share a Skill folder, choose a revision both can use.
 
 Claude Code can import shared `AGENTS.md` guidance from `CLAUDE.md`. Codex may prefer `AGENTS.override.md` or truncate long guidance. Check the plan for warnings and reopen the agent after setup.

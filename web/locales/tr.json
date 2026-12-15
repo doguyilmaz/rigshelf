@@ -1191,6 +1191,7 @@
   "none": "yok",
   "Global": "Global",
   "matched by folder name": "klasör adıyla eşleşti",
+  "Folder matched. Files were not compared because one side has no kit.": "Klasör eşleşti. Bir tarafta kit olmadığı için dosyalar karşılaştırılmadı.",
   "Only on this machine": "Yalnızca bu makinede",
   "Only on {{alias}}": "Yalnızca {{alias}} üzerinde",
   "Preparing…": "Hazırlanıyor…",

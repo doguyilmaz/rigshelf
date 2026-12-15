@@ -1,7 +1,11 @@
 import { expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
 import { join, sep } from 'node:path';
-import { createDirectoryPicker, directoryPickerCommand } from '../src/platform/folder-picker';
+import {
+  createDirectoryPicker,
+  directoryPickerCommand,
+  pickerCancelled,
+} from '../src/platform/folder-picker';
 import { fixture } from './helpers';
 
 test('folder dialog commands keep Unicode, quotes and shell syntax out of executable script source', () => {
@@ -143,4 +147,16 @@ test('closing a picker aborts and drains the active dialog and refuses later req
     await picker.close();
     await data.cleanup();
   }
+});
+
+test('Linux picker cancellation tolerates toolkit notices but keeps launch errors visible', () => {
+  const exit = (stderr: string, code = 1) => Object.assign(new Error(), { code, stderr });
+  const gtk = 'Gtk-Message: GtkDialog mapped without a transient parent.';
+  const qt = 'Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.';
+  for (const notice of ['', gtk, qt]) expect(pickerCancelled(exit(notice), 1)).toBe(true);
+  expect(pickerCancelled(exit('Failed to open display'), 1)).toBe(false);
+  expect(pickerCancelled(exit(`${qt}\nCould not connect to display`), 1)).toBe(false);
+  expect(pickerCancelled(exit('Unknown option'), 1)).toBe(false);
+  expect(pickerCancelled(exit(gtk, 2), 1)).toBe(false);
+  expect(pickerCancelled(exit(gtk))).toBe(false);
 });

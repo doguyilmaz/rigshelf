@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { lstat, readlink } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { lstat } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { detectProject, readText } from './detect';
 import { guidanceFindings } from './guidance';
+import { type GuidanceLink, guidanceTarget, readGuidance } from './guidance-paths';
 import { recoverFrontmatter } from './ingest';
 import { readKit } from './kit';
 import { bridgeDefinition, bridgeReason } from './mcp-compat';
@@ -34,25 +35,6 @@ const SHARED_RENDER_ORDER: Provider[] = [
   'grok',
   'claude',
 ];
-
-type GuidanceFile = 'AGENTS.md' | 'CLAUDE.md';
-const guidanceLinks: [GuidanceFile, GuidanceFile][] = [
-  ['CLAUDE.md', 'AGENTS.md'],
-  ['AGENTS.md', 'CLAUDE.md'],
-];
-
-async function sharedGuidance(projectPath: string): Promise<GuidanceFile | null> {
-  for (const [link, target] of guidanceLinks) {
-    const path = join(projectPath, link);
-    const stats = await lstat(path).catch(() => null);
-    if (
-      stats?.isSymbolicLink() &&
-      resolve(projectPath, await readlink(path)) === join(projectPath, target)
-    )
-      return target;
-  }
-  return null;
-}
 
 /** Maps portable skill folder names to the source recorded by the skills CLI lock (version 1). */
 async function readSkillsLock(projectPath: string): Promise<Map<string, string>> {
@@ -198,7 +180,11 @@ function portableSkill(body: string, provider: string): string {
   return `---\n${stringifyYaml(metadata).trimEnd()}\n---\n${body.slice(match[0].length)}`;
 }
 
-export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan> {
+export async function createPlan(
+  store: Store,
+  raw: SetupRequest,
+  options: { remoteSync?: boolean } = {},
+): Promise<Plan> {
   const input = SetupSchema.parse(raw);
   const projectPath = await checkedProject(input.projectPath);
   const detected = await detectProject(projectPath, input.requirements);
@@ -245,7 +231,15 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
       );
   }
   const installedSkills = new Set<string>();
-  const shared = await sharedGuidance(projectPath);
+  const guidanceLinks: GuidanceLink[] = [];
+  const writesAgents = input.providers.some((value) => adapter(value).instructions === 'AGENTS.md');
+  const agentsTarget = input.includeRules
+    ? await guidanceTarget(projectPath, 'AGENTS.md').catch((error) => {
+        if (writesAgents) throw error;
+        warnings.push('Could not verify the AGENTS.md import. Existing imports are kept.');
+        return undefined;
+      })
+    : undefined;
   const skillsLock = await readSkillsLock(projectPath);
   async function sharedRenderer(provider: Provider, name: string): Promise<Provider> {
     const skillFile = (value: Provider) =>
@@ -280,6 +274,7 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
     reason: string,
     replaceManaged = false,
     executable = false,
+    reviewedText?: string | null,
   ): Promise<void> {
     const resolved = await skillOutputPath(projectPath, path);
     if (resolved !== path) {
@@ -296,7 +291,13 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
         throw new Error(`Conflicting output for ${path}. Select one version of each skill.`);
       return;
     }
-    const bytes = await planFile(target);
+    // Bind the precondition to the same bytes used to render a managed block.
+    const bytes =
+      reviewedText === undefined
+        ? await planFile(target)
+        : reviewedText === null
+          ? null
+          : Buffer.from(reviewedText);
     const beforeHash = bytes ? hash(bytes) : null;
     if (bytes && bytes.toString('base64') === content) return;
     if (bytes && !replaceManaged && !input.replaceExisting && previousHashes[path] !== beforeHash)
@@ -436,14 +437,36 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
       );
     }
     if (input.includeRules && spec.instructions) {
-      const instructions = shared ?? spec.instructions;
-      const before = await readText(await assertWritePath(projectPath, instructions));
-      const content =
-        shared || spec.instructions !== 'CLAUDE.md'
+      const instructions =
+        spec.instructions === 'AGENTS.md'
+          ? agentsTarget!
+          : await guidanceTarget(projectPath, spec.instructions);
+      if (
+        instructions !== spec.instructions &&
+        !guidanceLinks.some((link) => link.source === spec.instructions)
+      ) {
+        if (options.remoteSync && !['AGENTS.md', 'CLAUDE.md'].includes(instructions))
+          throw new Error(
+            `Review ${spec.instructions} → ${instructions} in the server workbench before applying project guidance.`,
+          );
+        guidanceLinks.push({ source: spec.instructions, target: instructions });
+        warnings.push(
+          `Project guidance ${spec.instructions} links to ${instructions}. Review the target file before applying.`,
+        );
+      }
+      const before = await readGuidance(projectPath, instructions);
+      const previousBlock = before?.split(START)[1]?.split(END)[0];
+      const keepImport =
+        !agentsTarget &&
+        instructions === 'CLAUDE.md' &&
+        previousBlock?.split(/\r?\n/).includes('@AGENTS.md');
+      const content = keepImport
+        ? `@AGENTS.md\n\n${rules}`
+        : instructions !== 'CLAUDE.md' || !agentsTarget || instructions === agentsTarget
           ? rules
-          : input.providers.some((value) => adapter(value).instructions === 'AGENTS.md')
+          : writesAgents
             ? '@AGENTS.md'
-            : (await readText(join(projectPath, 'AGENTS.md')))?.trim()
+            : (await readGuidance(projectPath, agentsTarget))?.trim()
               ? `@AGENTS.md\n\n${rules}`
               : rules;
       await add(
@@ -453,14 +476,15 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
           ? 'Create with the Rigshelf directive block'
           : 'Update Rigshelf directive block; preserve authored text',
         true,
+        false,
+        before ?? null,
       );
     }
   }
-  if (input.includeRules && input.providers.includes('codex'))
-    warnings.push(
-      ...(await codexGuidanceWarnings(projectPath, intended.get(shared ?? 'AGENTS.md') || '')),
-    );
+  if (agentsTarget && input.providers.includes('codex'))
+    warnings.push(...(await codexGuidanceWarnings(projectPath, intended.get(agentsTarget) || '')));
   const hashes: Record<string, string> = { ...previousHashes };
+  for (const link of guidanceLinks) delete hashes[link.source];
   for (const [path, content] of intended) hashes[path] = hash(Buffer.from(content, 'base64'));
   for (const [path, expectedHash] of Object.entries(previousHashes))
     if (
@@ -578,6 +602,7 @@ export async function createPlan(store: Store, raw: SetupRequest): Promise<Plan>
     manifestHash: hash(manifest),
     requiresAdoption: !ownership,
     createdDirectories,
+    ...(guidanceLinks.length ? { guidanceLinks } : {}),
     ...(removedDirectories.length ? { removedDirectories, keptGlobals } : {}),
   };
   store.put('plan', plan);

@@ -23,6 +23,8 @@ Select **Set up a project**. Pick a known project or browse to an existing folde
 1. **Which agents?** Choose the agents you run in this folder. In T3 Code, choose the agent behind the session, such as Codex.
 2. **What should change?** Start from a kit, remove anything you don't need and use **Add from library** for individual Skills or MCP servers. Read any **Setup health** findings alongside the selection.
 
+When several Skills from one publisher match the same technologies, setup suggests one. Custom and local Skills, existing selections and pins stay available. Use **Add from library** to choose a different one.
+
 Select **Review setup**. Expand **Inspect file changes** to compare the proposed files by group. Check compatibility notes and resolve any conflicts. Apply the changes when ready, then reopen your agent so it can find the new files.
 
 ## Return to a setup

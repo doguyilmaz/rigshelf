@@ -310,8 +310,16 @@ export function Machines({
                         : project.repository}
                     </small>
                   </h3>
-                  <GroupBadges section={project} />
-                  <Differences section={project} />
+                  {project.notCompared ? (
+                    <p className="machine-muted">
+                      {t('Folder matched. Files were not compared because one side has no kit.')}
+                    </p>
+                  ) : (
+                    <>
+                      <GroupBadges section={project} />
+                      <Differences section={project} />
+                    </>
+                  )}
                 </section>
               ))}
               <NameLine
@@ -365,11 +373,13 @@ export function Machines({
                 {prepared.prepared.projects.map((project) => (
                   <li key={project.repository}>
                     <strong>{project.repository}</strong>
-                    <span>
-                      {project.planId
-                        ? t('{{count}} file changes', { count: project.files ?? 0 })
-                        : project.error}
-                    </span>
+                    {(project.planId || project.error || project.files === 0) && (
+                      <span>
+                        {project.planId
+                          ? t('{{count}} file changes', { count: project.files ?? 0 })
+                          : (project.error ?? t('in sync'))}
+                      </span>
+                    )}
                     {project.localPlanId && (
                       <span>{t('local files: {{count}}', { count: project.localFiles ?? 0 })}</span>
                     )}

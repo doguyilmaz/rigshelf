@@ -1191,6 +1191,7 @@
   "none": "none",
   "Global": "Global",
   "matched by folder name": "matched by folder name",
+  "Folder matched. Files were not compared because one side has no kit.": "Folder matched. Files were not compared because one side has no kit.",
   "Only on this machine": "Only on this machine",
   "Only on {{alias}}": "Only on {{alias}}",
   "Preparing…": "Preparing…",

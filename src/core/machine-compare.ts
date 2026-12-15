@@ -1,4 +1,9 @@
-import type { MachineGroup, MachineInventory, MachineItem } from './machine-inventory';
+import {
+  folderKey,
+  type MachineGroup,
+  type MachineInventory,
+  type MachineItem,
+} from './machine-inventory';
 import { skillRoots, syncsGlobalItem } from './machine-scope';
 
 export const syncStatuses = ['same', 'different', 'missing-remote', 'missing-local'] as const;
@@ -19,12 +24,16 @@ export interface SyncSection {
   otherAgents?: string[];
 }
 export interface ProjectSync extends SyncSection {
+  notCompared?: true;
   repository: string | null;
   local: string | null;
   remote: string | null;
   matchedBy: 'repository' | 'name' | null;
 }
+export const SUBFOLDER_LIMIT =
+  'Some subfolders were not checked. Narrow the scan to fewer repositories.';
 export interface SyncReport {
+  warning?: string;
   global: SyncSection;
   projects: ProjectSync[];
 }
@@ -59,7 +68,10 @@ function itemRows(local: MachineItem[], remote: MachineItem[]): SyncRow[] {
   for (const item of local) {
     const other = remaining.get(item.key);
     remaining.delete(item.key);
-    add(item, !other ? 'missing-remote' : other.digest === item.digest ? 'same' : 'different');
+    if (item.linked || other?.linked) {
+      add({ ...item, privacy: 'private' }, other ? 'different' : 'missing-remote');
+    } else
+      add(item, !other ? 'missing-remote' : other.digest === item.digest ? 'same' : 'different');
   }
   for (const item of remaining.values()) add(item, 'missing-local');
   return rows;
@@ -151,31 +163,46 @@ export function compareInventories(
   remoteAgents?: string[],
 ): SyncReport {
   const unmatched = new Set(remote.projects);
+  const remoteFolders = new Set(remote.folderKeys);
+  const localFolders = new Set(local.folderKeys);
+  function unscannedName(side: MachineInventory, folders: Set<string>, repository: string | null) {
+    if (!repository?.includes('#') || !folders.has(folderKey(repository))) return;
+    const [origin, suffix] = repository.split('#');
+    const root = side.projects.find((project) => project.repository === origin);
+    if (root && suffix) return `${root.name}/${suffix}`;
+  }
   const projects: ProjectSync[] = [];
   for (const project of local.projects) {
-    const byRepository = project.repository
-      ? remote.projects.find((other) => other.repository === project.repository)
-      : undefined;
-    const byName = project.repository
-      ? undefined
-      : remote.projects.find((other) => !other.repository && other.name === project.name);
-    const match = byRepository || byName;
+    const match = remote.projects.find((other) =>
+      project.repository
+        ? other.repository === project.repository
+        : !other.repository && other.name === project.name,
+    );
     if (match) unmatched.delete(match);
+    const folder = !match && unscannedName(remote, remoteFolders, project.repository);
     projects.push({
       repository: project.repository,
       local: project.name,
-      remote: match?.name ?? null,
-      matchedBy: byRepository ? 'repository' : byName ? 'name' : null,
-      ...section(project.items, match?.items ?? []),
+      remote: match?.name ?? (folder || null),
+      matchedBy: match || folder ? (project.repository ? 'repository' : 'name') : null,
+      ...(folder
+        ? { notCompared: true, ...section([], []) }
+        : section(project.items, match?.items ?? [])),
     });
   }
-  for (const project of unmatched)
+  for (const project of unmatched) {
+    const folder = unscannedName(local, localFolders, project.repository);
     projects.push({
       repository: project.repository,
-      local: null,
+      local: folder ?? null,
       remote: project.name,
-      matchedBy: null,
-      ...section([], project.items),
+      matchedBy: folder ? 'repository' : null,
+      ...(folder ? { notCompared: true, ...section([], []) } : section([], project.items)),
     });
-  return { global: globalSection(local.global, remote.global, remoteAgents), projects };
+  }
+  return {
+    ...(local.subfoldersLimited || remote.subfoldersLimited ? { warning: SUBFOLDER_LIMIT } : {}),
+    global: globalSection(local.global, remote.global, remoteAgents),
+    projects,
+  };
 }

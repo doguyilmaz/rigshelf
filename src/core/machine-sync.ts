@@ -10,9 +10,11 @@ import { MAX_PROJECT_KIT_ENTRIES } from './kit-limits';
 import { readLocalBytes } from './local-files';
 import {
   folderFiles,
+  folderKey,
   importedGuidance,
   type MachineInventory,
-  machineProjects,
+  projectLocations,
+  withinFolder,
 } from './machine-inventory';
 import { replacePaths } from './machine-paths';
 import {
@@ -27,7 +29,7 @@ import {
 } from './machine-scope';
 import { claudeMemoryKey } from './memory-locations';
 import { type Change, type Plan, ProvidersSchema, type Rule, RuleSchema } from './model';
-import { rootIdentity } from './ownership';
+import { matchesManifest, ownedProject, rootIdentity } from './ownership';
 import { planFile } from './plan-limits';
 import { createPlan, missingDirectories } from './planner';
 import {
@@ -144,6 +146,23 @@ const SyncRequestSchema = z.object({
         ),
     )
     .max(MAX_COPY_FILES)
+    .transform((files, context) => {
+      // Older senders could include a rule both through an @import and a directory scan.
+      const unique = new Map<string, (typeof files)[number]>();
+      for (const file of files) {
+        const key = `${file.root}/${file.path}`;
+        const previous = unique.get(key);
+        if (
+          previous &&
+          (previous.content !== file.content || previous.executable !== file.executable)
+        ) {
+          context.addIssue({ code: 'custom', message: 'Conflicting copies of a global file.' });
+          return z.NEVER;
+        }
+        unique.set(key, file);
+      }
+      return [...unique.values()];
+    })
     .optional(),
 });
 export type SyncRequest = z.infer<typeof SyncRequestSchema>;
@@ -177,9 +196,13 @@ class FileBudget {
   private count = 0;
   constructor(private readonly withheld: Withheld[]) {}
   /** Skill files are reference text, so only recognizable credential formats hold them back. */
-  async read(absolute: string, name: string, reference = false) {
+  async read(absolute: string, name: string, root: string, reference = false) {
     const info = await lstat(absolute).catch(() => undefined);
+    if (info?.isSymbolicLink())
+      return this.hold(name, 'Linked file; review and transfer it manually.');
     if (!info?.isFile()) return;
+    if (!(await withinFolder(root, absolute)))
+      return this.hold(name, 'File outside the selected folder.');
     if (privateName.test(name)) return this.hold(name, 'Private file; set it up by hand.');
     if (info.size > MAX_FILE_BYTES) return this.hold(name, 'Larger than 1 MiB.');
     if (this.count >= MAX_COPY_FILES || this.bytes + info.size > MAX_BUNDLE_FILE_BYTES)
@@ -243,6 +266,7 @@ async function collectLocalFiles(
     const read = await budget.read(
       join(project.path, path),
       `${project.name}/${path}`,
+      project.path,
       skillDoc(path),
     );
     if (read) files.push({ path, ...read });
@@ -280,7 +304,7 @@ async function collectMemory(home: string, project: string, budget: FileBudget) 
   const folder = join(home, '.claude/projects', claudeMemoryKey(project), 'memory');
   const files: CopiedFiles = [];
   for (const path of await folderFiles(folder, folder, Infinity)) {
-    const read = await budget.read(join(folder, path), `memory/${path}`);
+    const read = await budget.read(join(folder, path), `memory/${path}`, home);
     if (read) files.push({ path, ...read });
   }
   return files;
@@ -300,6 +324,7 @@ interface SyncScope {
   remoteAgents?: string[];
   /** Repository keys the server has a clone of; other projects are never read. */
   onlyRepositories?: Iterable<string>;
+  remoteLimited?: boolean;
 }
 
 function parsedSettings(base64: string): Record<string, unknown> | undefined {
@@ -326,7 +351,10 @@ function withoutCommands(base64: string): { content: string; removed: string[] }
 }
 
 export function serverRepositories(inventory: MachineInventory): string[] {
-  return inventory.projects.flatMap((project) => (project.repository ? [project.repository] : []));
+  return [
+    ...inventory.projects.flatMap((project) => (project.repository ? [project.repository] : [])),
+    ...(inventory.folderKeys ?? []).map((key) => `#${key}`),
+  ];
 }
 
 export async function buildSyncRequest(
@@ -344,12 +372,26 @@ export async function buildSyncRequest(
   const budget = new FileBudget(withheld);
   const projects: SyncRequest['projects'] = [];
   const onServer = options.onlyRepositories && new Set(options.onlyRepositories);
-  for (const project of await machineProjects(roots)) {
+  const locations = await projectLocations(roots);
+  if (locations.subfoldersLimited || options.remoteLimited)
+    skipped.push({
+      name: 'Subfolder discovery',
+      reason: 'Folder limit reached. Scan fewer repositories at once.',
+    });
+  for (const project of locations.projects) {
     if (!project.repository) {
       skipped.push({ name: project.name, reason: 'no Git origin to match on the server' });
       continue;
     }
-    if (onServer && !onServer.has(project.repository)) {
+    if (
+      onServer &&
+      !onServer.has(project.repository) &&
+      !(
+        project.repository.includes('#') &&
+        onServer.has(project.repository.split('#')[0]!) &&
+        onServer.has(`#${folderKey(project.repository)}`)
+      )
+    ) {
       skipped.push({ name: project.name, reason: 'no matching project on the server' });
       continue;
     }
@@ -360,7 +402,16 @@ export async function buildSyncRequest(
       });
       continue;
     }
-    const kit = await readKit(project.path).catch(() => undefined);
+    const nested = project.repository.includes('#');
+    const owner = nested ? await ownedProject(store, project.path) : undefined;
+    if (nested && (!owner || !(await matchesManifest(owner)))) {
+      skipped.push({
+        name: project.name,
+        reason: 'review and apply the subfolder kit locally before syncing',
+      });
+      continue;
+    }
+    const kit = owner?.kit ?? (await readKit(project.path).catch(() => undefined));
     const local =
       options.localFiles === false
         ? undefined
@@ -394,8 +445,17 @@ export async function buildSyncRequest(
     });
   }
   const globalFiles: NonNullable<SyncRequest['globalFiles']> = [];
+  const seenGlobal = new Set<string>();
   const addGlobal = async (root: GlobalRoot, path: string) => {
-    const read = await budget.read(join(home, root, path), `~/${root}/${path}`, skillDoc(path));
+    const key = `${root}/${path}`;
+    if (seenGlobal.has(key)) return;
+    seenGlobal.add(key);
+    const read = await budget.read(
+      join(home, root, path),
+      `~/${root}/${path}`,
+      home,
+      skillDoc(path),
+    );
     if (read) globalFiles.push({ root, path, ...read });
   };
   if (options.global ?? true) {
@@ -561,17 +621,13 @@ async function copyResult(
 
 /** A folder to write into; a link is followed only to a folder inside the same home, such as a dotfiles checkout. */
 async function writableFolder(path: string, home: string, missing: string): Promise<string> {
-  const info = await lstat(path).catch(() => undefined);
-  if (info?.isSymbolicLink()) {
-    const target = await realpath(path).catch(() => undefined);
-    const realHome = await realpath(home).catch(() => home);
-    if (!target || target === realHome || !inside(realHome, target))
-      throw new Error(`${path} links outside the home folder; Rigshelf does not write there.`);
-    if (!(await lstat(target)).isDirectory()) throw new Error(missing);
-    return target;
-  }
-  if (!info?.isDirectory()) throw new Error(missing);
-  return path;
+  // Canonicalize the whole path: ~/.claude may be a link even when projects/ is not.
+  const target = await realpath(path).catch(() => undefined);
+  if (!target || !(await lstat(target)).isDirectory()) throw new Error(missing);
+  const realHome = await realpath(home);
+  if (target === realHome || !inside(realHome, target))
+    throw new Error(`${path} links outside the home folder; Rigshelf does not write there.`);
+  return target;
 }
 
 /** `.agents` is a plain shared folder, so an empty one is created when missing; agent folders must exist first. */
@@ -610,14 +666,19 @@ export async function prepareSync(
     .parse(request.library);
   const library = importLibrary(store, { ...bundle, rules: [], presets: [] }, true);
   const directives = syncDirectives(store, bundle.rules, options.replaceDirectives ?? false);
-  const clones = await machineProjects(roots);
+  const { projects: clones, subfoldersLimited } = await projectLocations(
+    roots,
+    new Set(request.projects.map((p) => p.repository)),
+  );
   const projects: PreparedProject[] = [];
   for (const project of request.projects) {
     const clone = clones.find((candidate) => candidate.repository === project.repository);
     if (!clone) {
       projects.push({
         repository: project.repository,
-        error: `No clone of ${project.repository} under ${roots.join(', ')}.`,
+        error: subfoldersLimited
+          ? 'Folder limit reached. Narrow the server scan.'
+          : `No clone of ${project.repository} under ${roots.join(', ')}.`,
       });
       continue;
     }
@@ -628,20 +689,29 @@ export async function prepareSync(
     const result: PreparedProject = { repository: project.repository, path: clone.path };
     if (project.kit)
       try {
-        const plan = await createPlan(store, {
-          projectPath: clone.path,
-          providers: project.kit.providers,
-          entryIds: project.kit.entryIds,
-          presetId:
-            project.kit.presetId && store.get('preset', project.kit.presetId)
-              ? project.kit.presetId
-              : undefined,
-          requirements: project.kit.requirements ?? '',
-          includeRules: true,
-          allowReviewed: true,
-        });
+        const plan = await createPlan(
+          store,
+          {
+            projectPath: clone.path,
+            providers: project.kit.providers,
+            entryIds: project.kit.entryIds,
+            presetId:
+              project.kit.presetId && store.get('preset', project.kit.presetId)
+                ? project.kit.presetId
+                : undefined,
+            requirements: project.kit.requirements ?? '',
+            includeRules: true,
+            allowReviewed: true,
+          },
+          { remoteSync: true },
+        );
         Object.assign(result, {
-          planId: plan.id,
+          planId:
+            plan.changes.length ||
+            plan.requiresAdoption ||
+            plan.ownershipBefore?.manifestHash !== plan.manifestHash
+              ? plan.id
+              : undefined,
           files: plan.changes.length,
           warnings: plan.warnings,
         });
@@ -699,11 +769,19 @@ export async function prepareSync(
     const files = (request.globalFiles ?? []).filter((file) => file.root === root);
     const copied = await copyResult(async () => {
       const folder = await globalTarget(home, root);
-      if (root === '.claude' && !request.settingsCommands)
-        for (const file of files)
-          if (file.path === CLAUDE_SETTINGS)
-            file.content = await keepServerCommands(file, join(folder, CLAUDE_SETTINGS));
-      return copyPlan(
+      const skipped: string[] = [];
+      if (root === '.claude' && !request.settingsCommands) {
+        const settings = files.find((file) => file.path === CLAUDE_SETTINGS);
+        if (settings) {
+          const target = await assertWritePath(folder, CLAUDE_SETTINGS).catch((error: Error) => {
+            skipped.push(`${CLAUDE_SETTINGS}: ${error.message}`);
+            return undefined;
+          });
+          if (target) settings.content = await keepServerCommands(settings, target);
+          else files.splice(files.indexOf(settings), 1);
+        }
+      }
+      const result = await copyPlan(
         store,
         folder,
         '',
@@ -711,6 +789,7 @@ export async function prepareSync(
         [[request.sourceHome, home]],
         'Copy global agent configuration from the other machine',
       );
+      return { ...result, skipped: [...skipped, ...result.skipped] };
     });
     global.push({
       root,
